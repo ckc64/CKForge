@@ -1,7 +1,77 @@
 // The ledger: a project's story files, in one folder, `stories` inside the workspace. It only reads.
-import { type Dirent, readdirSync, readFileSync } from "node:fs";
+import { type Dirent, lstatSync, readdirSync, readFileSync } from "node:fs";
 import { join } from "node:path";
 import { readConfig } from "./config.ts";
+import { CHECKPOINTS_DIR, readCheckpoint } from "./evidence.ts";
+import { readProjectFile } from "./fsx.ts";
+import { parseStory, type Story, StoryError } from "./story.ts";
+
+// A story the ledger cannot find, or whose local state cannot be read. Says what to do.
+export class LedgerError extends Error {
+  constructor(message: string) {
+    super(message);
+    this.name = "LedgerError";
+  }
+}
+
+export interface StoryFile {
+  // The file, relative to the project root.
+  path: string;
+  // Its text as read, so that a later write can say what it expects to find (TD-47 item 9).
+  text: string;
+  story: Story;
+}
+
+// The story with this id. Its file is the one whose name starts with the id. A file that does not read as a story
+// is an error with its line, never skipped, because the story it holds may be the one asked for.
+export function findStory(root: string, id: string): StoryFile {
+  const folder = storiesFolder(root);
+  let names: string[];
+  try {
+    names = readdirSync(join(root, folder)).filter((name) => name.startsWith(`${id}-`) && name.endsWith(".md"));
+  } catch (error) {
+    const code = (error as NodeJS.ErrnoException).code;
+    if (code !== "ENOENT" && code !== "ENOTDIR") throw error;
+    names = [];
+  }
+  if (names.length === 0) throw new LedgerError(`there is no story ${id} in ${folder}.`);
+  if (names.length > 1) throw new LedgerError(`${id} has more than one file in ${folder}: ${names.sort().join(", ")}.`);
+  const path = `${folder}/${names[0]}`;
+  const file = readProjectFile(root, path);
+  if (!file) throw new LedgerError(`there is no story ${id} in ${folder}.`);
+  const text = file.content.toString("utf8");
+  const story = parseStory(text, path);
+  if (story.id !== id) throw new StoryError(path, null, `its file name says ${id}, and its id says ${story.id}.`);
+  return { path, text, story };
+}
+
+// The story being worked on: the one whose checkpoint records a start and that is not Done. Null when there is none.
+// A checkpoint that cannot be read is an error, because the story it belongs to may be the one being worked on.
+export function startedStory(root: string): StoryFile | null {
+  const folder = lstatSync(join(root, CHECKPOINTS_DIR), { throwIfNoEntry: false });
+  if (!folder) return null;
+  // A link is never followed, and anything else in the folder's place hides what is started.
+  if (!folder.isDirectory())
+    throw new LedgerError(`${CHECKPOINTS_DIR} is not a folder, so what is started cannot be read. Remove it.`);
+  const names = readdirSync(join(root, CHECKPOINTS_DIR)).filter((name) => /^S-\d{3,}\.json$/.test(name));
+  const started: StoryFile[] = [];
+  for (const name of names.sort()) {
+    const id = name.slice(0, -".json".length);
+    const read = readCheckpoint(root, id);
+    if (read.state === "unreadable")
+      throw new LedgerError(
+        `the checkpoint of ${id} cannot be read (${read.why}). Delete ${CHECKPOINTS_DIR}/${name} and start ${id} again.`,
+      );
+    if (read.state !== "ok" || read.checkpoint.start === null) continue;
+    const file = findStory(root, id);
+    if (file.story.status !== "Done") started.push(file);
+  }
+  if (started.length > 1)
+    throw new LedgerError(
+      `more than one story is started: ${started.map((file) => file.story.id).join(", ")}. One story is worked on at a time.`,
+    );
+  return started[0] ?? null;
+}
 
 export const storiesFolder = (root: string) => `${readConfig(root).paths.workspace}/stories`;
 

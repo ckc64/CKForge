@@ -1,39 +1,91 @@
 // `doggo-stack gate`: the checks every story must pass, set in the config (TD-27, TD-37, TD-46).
-// S-011 adds `approve`. Running the gates, `--red` and the baseline join it in S-013.
+// `gate` runs them and records what it saw. `gate --red` runs the started story's test files and records that they
+// failed. `gate baseline` records, in a terminal, the checks that fail before any story starts. `gate approve` shows
+// how the gates differ from the approved ones and approves them, in a terminal.
 import { APPROVALS_PATH, ApprovalsError, approvalsText, gatesHash, readApprovals } from "../../core/approvals.ts";
 import { CONFIG_PATH } from "../../core/bundle.ts";
 import { today } from "../../core/clock.ts";
 import { type Gate, readConfig } from "../../core/config.ts";
 import { detect } from "../../core/detect.ts";
-import { applyTransaction, readProjectFile, withProject } from "../../core/fsx.ts";
+import {
+  type Bindings,
+  type Evidence,
+  evidenceChange,
+  logPath,
+  logsOf,
+  type Outcome,
+  readEvidence,
+} from "../../core/evidence.ts";
+import { type Fingerprint, takeFingerprint } from "../../core/fingerprint.ts";
+import { applyTransaction, type FileChange, readProjectFile, withProject } from "../../core/fsx.ts";
+import {
+  type CheckSummary,
+  filesCommand,
+  type GateSummary,
+  howItEnded,
+  passed,
+  renderSummary,
+  runCheck,
+} from "../../core/gates.ts";
+import { LedgerError, type StoryFile, startedStory } from "../../core/ledger.ts";
+import { specHash } from "../../core/story.ts";
 import { adapters } from "../adapters.ts";
 import { EXIT, type Io, parseFlags, saidYes, UsageError } from "../io.ts";
 import { gateLines } from "../show.ts";
 import { cannotRun, isExpected, reportRecovery } from "./shared.ts";
 
-type Subcommand = (args: string[], io: Io) => number;
+type Subcommand = (args: string[], io: Io) => number | Promise<number>;
 
-const subcommands: Record<string, Subcommand> = { approve: gateApprove };
+const subcommands: Record<string, Subcommand> = { approve: gateApprove, baseline: gateBaseline };
 
-export function gate(args: string[], io: Io): number {
+export async function gate(args: string[], io: Io): Promise<number> {
   const [name, ...rest] = args;
-  const names = Object.keys(subcommands).join(", ");
-  if (name === undefined) throw new UsageError(`doggo-stack gate: say what to do. It takes: ${names}.`);
-  const run = Object.hasOwn(subcommands, name) ? subcommands[name] : undefined;
-  if (!run) throw new UsageError(`doggo-stack gate: unknown subcommand "${name}". It takes: ${names}.`);
+  const sub = name !== undefined && Object.hasOwn(subcommands, name) ? subcommands[name] : undefined;
+  if (name !== undefined && !name.startsWith("-") && !sub)
+    throw new UsageError(
+      `doggo-stack gate: unknown subcommand "${name}". It takes: ${Object.keys(subcommands).join(", ")}, or --red.`,
+    );
+  const label = sub ? `gate ${name}` : "gate";
   try {
-    return run(rest, io);
+    return sub ? await sub(rest, io) : await gateRun(args, io);
   } catch (error) {
     if (!isExpected(error)) throw error;
-    io.err(`doggo-stack gate ${name}: ${error.message}`);
+    io.err(`doggo-stack ${label}: ${error.message}`);
     return EXIT.failed;
   }
+}
+
+// The project root, once it is known that DOGGO Stack is set up here and an interrupted run has been put right.
+// Null, with the reason already said, when the command cannot run here.
+function setUp(io: Io, label: string): string | null {
+  const found = detect(io.cwd, adapters, io.nodeVersion);
+  const problem = cannotRun(label, found);
+  if (problem) {
+    io.err(problem);
+    return null;
+  }
+  const install = found.install;
+  if (install.state === "none") {
+    io.err(`doggo-stack ${label}: DOGGO Stack is not set up in this project. Run "doggo-stack init" first.`);
+    return null;
+  }
+  if (install.state === "newer" || install.state === "unreadable") {
+    io.err(`doggo-stack ${label}: ${install.why}`);
+    return null;
+  }
+  const root = found.root as string;
+  if (found.interrupted)
+    reportRecovery(
+      io,
+      withProject(root, label, (recovered) => recovered),
+    );
+  return root;
 }
 
 // The gates as approved, and as they are now, line by line: kept lines, lines taken away (-) and lines added (+).
 // Order is part of what is approved, so a gate that moved shows as taken away and added.
 export function gateDiff(before: Gate[], after: Gate[]): string[] {
-  const key = (gate: Gate) => JSON.stringify([gate.name, gate.command, gate.timeoutMinutes]);
+  const key = (gate: Gate) => JSON.stringify([gate.name, gate.command, gate.timeoutMinutes, gate.files ?? null]);
   const a = before.map(key);
   const b = after.map(key);
   // The longest common subsequence, counted from the end.
@@ -156,4 +208,376 @@ function gateApprove(args: string[], io: Io): number {
     io.out(`Approved. Stories can now be approved against these gates. Commit ${APPROVALS_PATH} with the config.`);
     return EXIT.ok;
   });
+}
+
+// ---------------------------------------------------------------- running the gates
+
+// A name for the story's own tests that no gate can have, since gate names have no underscore.
+const STORY_TESTS = "story_tests";
+// A minute, which tests shorten through the environment, as they do for crashes (S-003). A shorter minute only
+// makes a check fail sooner, so it cannot let anything pass.
+const MINUTE_MS =
+  Number(process.env.DOGGO_STACK_TEST_MINUTE_MS) > 0 ? Number(process.env.DOGGO_STACK_TEST_MINUTE_MS) : 60_000;
+const minutes = (gate: Gate) => gate.timeoutMinutes * MINUTE_MS;
+
+// What is running, for a person watching. An agent sees only the summary, which has a budget (TD-14).
+const progress = (io: Io, text: string) => {
+  if (io.terminal) io.out(text);
+};
+
+// What one run of a check left: the line in the evidence, and the log beside it.
+function checkRecord(check: CheckSummary, command: string): Record<string, unknown> {
+  const run = check.run;
+  return {
+    name: check.name,
+    command,
+    result: check.result,
+    exit: run?.exit ?? null,
+    signal: run?.signal ?? null,
+    timedOut: run?.timedOut ?? false,
+    ms: run ? Math.round(run.ms) : null,
+    log: check.log,
+  };
+}
+
+const logChanges = (root: string, story: string | null, kind: string, checks: CheckSummary[]) => {
+  const writes: FileChange[] = checks.flatMap((check) =>
+    check.run && check.log ? [{ path: check.log, content: check.run.output }] : [],
+  );
+  // The logs of an earlier run of the same kind go, so that every log on disk belongs to the record beside it.
+  const removes = logsOf(root, story, kind).filter((path) => !writes.some((write) => write.path === path));
+  return { writes, removes };
+};
+
+// The files the checks themselves changed, which makes what they saw out of date as soon as they finish.
+function changedDuring(before: Fingerprint, after: Fingerprint): string[] {
+  const paths = new Set([...before.files.keys(), ...after.files.keys()]);
+  return [...paths].filter((path) => before.files.get(path) !== after.files.get(path)).sort();
+}
+
+function changedNote(changed: string[]): string[] {
+  if (changed.length === 0) return [];
+  const shown = changed.slice(0, 3).join(", ");
+  const more = changed.length > 3 ? ` and ${changed.length - 3} more` : "";
+  return [
+    `The checks changed ${shown}${more}, so this result is out of date already. Make the checks leave files alone, then run the gate again.`,
+  ];
+}
+
+// The gate whose `files` command runs a story's test files, or why there is none.
+function filesGate(gates: Gate[], story: StoryFile): Gate {
+  const found = gates.find((gate) => gate.files !== undefined);
+  if (!found)
+    throw new LedgerError(
+      `${story.story.id} lists test files, and no gate in ${CONFIG_PATH} says how to run some test files. ` +
+        'Add "files" to the test gate, such as "files": "npm test {files}", then approve the gates with "doggo-stack gate approve".',
+    );
+  return found;
+}
+
+// The baseline, where it was taken with the gates as they are now (TD-46 item 6).
+function baselineNow(root: string, gates: string): { failing: Set<string>; note: string | null } {
+  const read = readEvidence(root, null, "baseline", { fingerprint: "", gates, spec: null });
+  if (read.state === "missing") return { failing: new Set(), note: null };
+  const again = 'Take it again in a terminal with "doggo-stack gate baseline".';
+  if (read.state === "unreadable")
+    return { failing: new Set(), note: `The baseline cannot be read (${read.why}), so it is not used. ${again}` };
+  // It was taken on other content, which is what a baseline is. Only other gates make it out of date.
+  if (read.state === "stale" && read.changed.includes("gates"))
+    return { failing: new Set(), note: `The baseline was taken with other gates, so it is not used. ${again}` };
+  const failing = read.evidence.detail.failing;
+  if (!Array.isArray(failing) || !failing.every((name) => typeof name === "string"))
+    return { failing: new Set(), note: `The baseline does not list its failing checks, so it is not used. ${again}` };
+  return { failing: new Set(failing as string[]), note: null };
+}
+
+function approvalNote(root: string, hash: string): string[] {
+  let approved: string | null = null;
+  try {
+    approved = readApprovals(root).gates?.hash ?? null;
+  } catch (error) {
+    if (!(error instanceof ApprovalsError)) throw error;
+  }
+  if (approved === hash) return [];
+  return [
+    'These gates are not approved, so this result cannot close a story. Approve them in a terminal with "doggo-stack gate approve".',
+  ];
+}
+
+// Writes a piece of evidence with its logs and the fingerprint's cache, as one transaction.
+function record(root: string, command: string, evidence: Evidence, checks: CheckSummary[], after: Fingerprint): void {
+  const logs = logChanges(root, evidence.story, evidence.kind, checks);
+  withProject(root, command, () =>
+    applyTransaction(root, command, {
+      writes: [evidenceChange(evidence), ...logs.writes, after.cache],
+      removes: logs.removes,
+    }),
+  );
+}
+
+const interruptedRun = (io: Io, checks: CheckSummary[]) => {
+  if (!checks.some((check) => check.run?.interrupted)) return false;
+  io.err("doggo-stack gate: interrupted. The checks were stopped, and nothing was recorded.");
+  return true;
+};
+
+async function gateRun(args: string[], io: Io): Promise<number> {
+  const flags = parseFlags("gate", args, ["--red"]);
+  const root = setUp(io, flags.has("--red") ? "gate --red" : "gate");
+  if (!root) return EXIT.failed;
+  if (flags.has("--red")) return gateRed(root, io);
+
+  const { gates } = readConfig(root);
+  const started = startedStory(root);
+  const scope = started?.story.id ?? null;
+  const subject = scope ?? "the project";
+  const hash = gatesHash(gates);
+  const bindings = (fingerprint: string): Bindings => ({
+    fingerprint,
+    gates: hash,
+    spec: started ? specHash(started.story) : null,
+  });
+
+  // Nothing to run is not a pass, and is recorded as what it is (TD-21).
+  if (gates.length === 0) {
+    const now = takeFingerprint(root);
+    const evidence: Evidence = {
+      kind: "gate",
+      story: scope,
+      bindings: bindings(now.fingerprint),
+      outcome: "not-run",
+      at: new Date().toISOString(),
+      detail: { checks: [] },
+    };
+    record(root, "gate", evidence, [], now);
+    io.out(`Gate not run for ${subject}: no checks are set in ${CONFIG_PATH}, so nothing here can count as a pass.`);
+    io.out('Add the project\'s checks under "gates", then approve them with "doggo-stack gate approve".');
+    return EXIT.failed;
+  }
+
+  const storyTests = started && started.story.tests.length > 0 ? started : null;
+  const testsGate = storyTests ? filesGate(gates, storyTests) : null;
+  const before = takeFingerprint(root);
+  const baseline = baselineNow(root, hash);
+  const checks: CheckSummary[] = [];
+  const commands: string[] = [];
+  let stopped = false;
+
+  // The story's own tests first, so they are seen passing on the content where the gate runs (TD-46 item 7).
+  if (storyTests && testsGate) {
+    const command = filesCommand(testsGate.files as string, storyTests.story.tests);
+    progress(io, `Running ${storyTests.story.id}'s tests...`);
+    const run = await runCheck(root, command, minutes(testsGate));
+    const ok = passed(run);
+    checks.push({
+      name: "story tests",
+      result: ok ? "pass" : "fail",
+      run,
+      timeoutMinutes: testsGate.timeoutMinutes,
+      log: logPath(scope, "gate", STORY_TESTS),
+    });
+    commands.push(command);
+    stopped = !ok;
+  }
+  for (const gate of gates) {
+    commands.push(gate.command);
+    if (stopped) {
+      checks.push({ name: gate.name, result: "not-run", run: null, timeoutMinutes: gate.timeoutMinutes, log: null });
+      continue;
+    }
+    progress(io, `Running ${gate.name}...`);
+    const run = await runCheck(root, gate.command, minutes(gate));
+    const result = passed(run) ? "pass" : baseline.failing.has(gate.name) && !run.interrupted ? "baseline" : "fail";
+    checks.push({
+      name: gate.name,
+      result,
+      run,
+      timeoutMinutes: gate.timeoutMinutes,
+      log: logPath(scope, "gate", gate.name),
+    });
+    // A failure the baseline already had does not stop the rest (TD-46 item 6).
+    stopped = result === "fail";
+  }
+  if (interruptedRun(io, checks)) return EXIT.failed;
+
+  const after = takeFingerprint(root);
+  const changed = changedDuring(before, after);
+  const outcome: Outcome = checks.some((check) => check.result === "fail") ? "fail" : "pass";
+  const evidence: Evidence = {
+    kind: "gate",
+    story: scope,
+    bindings: bindings(before.fingerprint),
+    outcome,
+    at: new Date().toISOString(),
+    detail: {
+      checks: checks.map((check, index) => checkRecord(check, commands[index] as string)),
+      changedDuringRun: changed,
+    },
+  };
+  record(root, "gate", evidence, checks, after);
+
+  const counts = (["pass", "fail", "baseline", "not-run"] as const)
+    .map((result) => [result, checks.filter((check) => check.result === result).length] as const)
+    .filter(([, count]) => count > 0)
+    .map(
+      ([result, count]) =>
+        `${count} ${{ pass: "passed", fail: "failed", baseline: "failed as in the baseline", "not-run": "not run" }[result]}`,
+    );
+  const notes: string[] = [];
+  const inBaseline = checks.filter((check) => check.result === "baseline").map((check) => check.name);
+  if (inBaseline.length > 0)
+    notes.push(
+      `${inBaseline.join(", ")} failed as in the baseline, which does not stop the gate. A new failure inside a check that already fails cannot be seen, because only exit codes are read.`,
+    );
+  if (baseline.note && checks.some((check) => check.result === "fail")) notes.push(baseline.note);
+  notes.push(...changedNote(changed), ...approvalNote(root, hash));
+  const summary: GateSummary = {
+    headline: `Gate ${outcome === "pass" ? "passed" : "failed"} for ${subject}. ${checks.length === 1 ? "1 check" : `${checks.length} checks`}: ${counts.join(", ")}.`,
+    checks,
+    notes,
+  };
+  for (const line of renderSummary(summary)) io.out(line);
+  return outcome === "pass" ? EXIT.ok : EXIT.failed;
+}
+
+// ---------------------------------------------------------------- red
+
+const RED_TYPES = ["feature", "fix"];
+
+async function gateRed(root: string, io: Io): Promise<number> {
+  const started = startedStory(root);
+  if (!started)
+    throw new LedgerError(
+      'no story is started, so there are no tests to see fail. Start one with "doggo-stack story start <id>".',
+    );
+  const { id, type, tests } = started.story;
+  if (!RED_TYPES.includes(type)) {
+    io.out(
+      `${id} is a ${type}, and only a feature or a fix must show its tests failing first (TD-27). Nothing was run.`,
+    );
+    return EXIT.ok;
+  }
+  if (tests.length === 0)
+    throw new LedgerError(
+      `${id} lists no test files, so there is nothing to see fail. Name them in its "tests" field.`,
+    );
+  // A test file that is not there fails for the wrong reason, and would look like red.
+  for (const test of tests)
+    if (!readProjectFile(root, test))
+      throw new LedgerError(`${test}, which ${id} lists, does not exist. Write the test first, then run this again.`);
+  const { gates } = readConfig(root);
+  const testsGate = filesGate(gates, started);
+  const command = filesCommand(testsGate.files as string, tests);
+
+  const before = takeFingerprint(root);
+  progress(io, `Running ${id}'s tests, which should fail...`);
+  const run = await runCheck(root, command, minutes(testsGate));
+  const check: CheckSummary = {
+    name: "story tests",
+    result: passed(run) ? "pass" : "fail",
+    run,
+    timeoutMinutes: testsGate.timeoutMinutes,
+    log: logPath(id, "red", STORY_TESTS),
+  };
+  if (interruptedRun(io, [check])) return EXIT.failed;
+  // Only a failure of the tests themselves is red. A hang, or a command that could not start, is not.
+  const failedForReal =
+    run.exit !== null && run.exit !== 0 && run.exit !== 126 && run.exit !== 127 && !run.timedOut && run.error === null;
+  const after = takeFingerprint(root);
+  const changed = changedDuring(before, after);
+  const evidence: Evidence = {
+    kind: "red",
+    story: id,
+    bindings: { fingerprint: before.fingerprint, gates: gatesHash(gates), spec: specHash(started.story) },
+    outcome: failedForReal ? "pass" : "fail",
+    at: new Date().toISOString(),
+    detail: { seen: failedForReal, files: tests, ...checkRecord(check, command), changedDuringRun: changed },
+  };
+  record(root, "gate --red", evidence, [check], after);
+
+  const ended = howItEnded(check);
+  const headline = failedForReal
+    ? `Red seen for ${id}: its tests failed (${ended}), as they should before the code is written.`
+    : passed(run)
+      ? `Red not seen for ${id}: its tests passed. A test must fail before the code that makes it pass is written (TD-27).`
+      : `Red not seen for ${id}: its tests ${ended}, which is not a test failing.`;
+  for (const line of renderSummary({ headline, checks: [check], notes: changedNote(changed) })) io.out(line);
+  return failedForReal ? EXIT.ok : EXIT.failed;
+}
+
+// ---------------------------------------------------------------- the baseline
+
+async function gateBaseline(args: string[], io: Io): Promise<number> {
+  parseFlags("gate baseline", args, []);
+  const root = setUp(io, "gate baseline");
+  if (!root) return EXIT.failed;
+  // Checked before anything runs, so nobody waits for checks that cannot be recorded.
+  if (!io.terminal) {
+    io.err(
+      "doggo-stack gate baseline: recording a baseline needs a person at a terminal, and this is not one. Nothing was run or recorded. " +
+        'Run "doggo-stack gate baseline" yourself, in a terminal.',
+    );
+    return EXIT.failed;
+  }
+  const started = startedStory(root);
+  if (started)
+    throw new LedgerError(
+      `${started.story.id} is started. The baseline is what fails before any story starts, so it is taken with no story started.`,
+    );
+  const { gates } = readConfig(root);
+  if (gates.length === 0)
+    throw new LedgerError(`there are no gates in ${CONFIG_PATH}, so there is nothing to take a baseline of.`);
+  const hash = gatesHash(gates);
+
+  // Every check runs, whatever fails, since the baseline is the list of what fails.
+  const before = takeFingerprint(root);
+  const checks: CheckSummary[] = [];
+  for (const gate of gates) {
+    io.out(`Running ${gate.name}...`);
+    const run = await runCheck(root, gate.command, minutes(gate));
+    checks.push({
+      name: gate.name,
+      result: passed(run) ? "pass" : "fail",
+      run,
+      timeoutMinutes: gate.timeoutMinutes,
+      log: logPath(null, "baseline", gate.name),
+    });
+  }
+  if (interruptedRun(io, checks)) return EXIT.failed;
+  const after = takeFingerprint(root);
+  const failing = checks.filter((check) => check.result === "fail").map((check) => check.name);
+
+  io.out("");
+  for (const check of checks) io.out(`  ${check.result.padEnd(4)}  ${check.name}  ${howItEnded(check)}`);
+  io.out("");
+  for (const line of changedNote(changedDuring(before, after))) io.out(line);
+  const question =
+    failing.length === 0
+      ? "Every check passes. Record that as the baseline, so that each must keep passing? [y/N] "
+      : `Record ${failing.join(", ")} as failing before any story starts? A check in the baseline may keep failing without stopping a story, and every other check must pass. [y/N] `;
+  if (!saidYes(io.ask(question))) {
+    io.out("Nothing was recorded.");
+    return EXIT.failed;
+  }
+  if (gatesHash(readConfig(root).gates) !== hash) {
+    io.err(
+      'doggo-stack gate baseline: the gates changed while the checks ran. Nothing was recorded. Run "doggo-stack gate baseline" again.',
+    );
+    return EXIT.failed;
+  }
+  const evidence: Evidence = {
+    kind: "baseline",
+    story: null,
+    bindings: { fingerprint: before.fingerprint, gates: hash, spec: null },
+    outcome: failing.length === 0 ? "pass" : "fail",
+    at: new Date().toISOString(),
+    detail: { failing, checks: checks.map((check, index) => checkRecord(check, gates[index]?.command ?? "")) },
+  };
+  record(root, "gate baseline", evidence, checks, after);
+  io.out(
+    failing.length === 0
+      ? "Recorded: every check passes before any story starts."
+      : `Recorded: ${failing.join(", ")} failing before any story starts.`,
+  );
+  return EXIT.ok;
 }

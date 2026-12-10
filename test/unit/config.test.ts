@@ -137,7 +137,7 @@ test("AC-1: a wrong value is refused, with the setting and what is wrong", () =>
     ],
     [
       config({ gates: [{ ...ok, cmd: "npm test" }] }),
-      /^the "test" gate in \.doggo-stack\/config\.json has "cmd", which is not a gate setting\. A gate has: name, command, timeoutMinutes\.$/,
+      /^the "test" gate in \.doggo-stack\/config\.json has "cmd", which is not a gate setting\. A gate has: name, command, timeoutMinutes and files\.$/,
     ],
     [
       config({ gates: [{ name: "test" }] }),
@@ -309,13 +309,15 @@ test("AC-2: the lint and test scripts become gates, lint first, run with the pac
     [pkg({ ...scripts, packageManager: "yarn@4.5.0" }), "yarn run lint", "yarn test"],
     [pkg({ ...scripts, packageManager: "something@1.0.0" }), "npm run lint", "npm test"],
   ];
+  // The test gate also says how to run some test files only: the same command, with the files at the end.
+  const testGate = (command: string) => ({ ...gate("test", command), files: `${command} {files}` });
   for (const [files, lint, testCommand] of cases) {
     assert.deepEqual(proposeGates(folder(t, files)), {
-      gates: [gate("lint", lint), gate("test", testCommand)],
+      gates: [gate("lint", lint), testGate(testCommand)],
       note: null,
     });
   }
-  assert.deepEqual(proposeGates(folder(t, pkg({ scripts: { test: "vitest run" } }))).gates, [gate("test", "npm test")]);
+  assert.deepEqual(proposeGates(folder(t, pkg({ scripts: { test: "vitest run" } }))).gates, [testGate("npm test")]);
   assert.deepEqual(proposeGates(folder(t, pkg({ scripts: { lint: "eslint ." } }))).gates, [
     gate("lint", "npm run lint"),
   ]);
@@ -425,6 +427,37 @@ test("an approval binds each gate's name, command and time limit, and their orde
     [],
   ];
   for (const changed of changes) assert.notEqual(gatesHash(changed), hash, JSON.stringify(changed));
+});
+
+test("S-013: a gate's files command holds {files} once, on one line, and only one gate may have one", () => {
+  const read = (gates: object[]) => parseConfig(JSON.stringify({ schema: 1, gates }));
+  const withFiles = { name: "test", command: "npm test", files: "  npm test {files}  " };
+  assert.deepEqual(read([withFiles]).gates, [{ ...gate("test", "npm test"), files: "npm test {files}" }]);
+  for (const files of ["npm test", "npm test {files} {files}", "npm test\n{files}", 5, ""])
+    assert.throws(
+      () => read([{ ...withFiles, files }]),
+      /^ConfigError: the "test" gate in \.doggo-stack\/config\.json needs a "files" of one line with \{files\} in it once/,
+      String(files),
+    );
+  assert.throws(
+    () => read([withFiles, { name: "e2e", command: "npm run e2e", files: "npm run e2e {files}" }]),
+    /^ConfigError: the "e2e" gate in \.doggo-stack\/config\.json has "files", and so has the "test" gate\./,
+  );
+});
+
+test("S-013: what runs a story's tests is approved with the gates, and a gate without it hashes as before", () => {
+  const plain = [gate("test", "npm test")];
+  const withFiles = [{ ...gate("test", "npm test"), files: "npm test {files}" }];
+  // The hash of a gate without files is the one approvals made before files existed.
+  assert.equal(
+    gatesHash(plain),
+    gatesHash(JSON.parse('[{ "name": "test", "command": "npm test", "timeoutMinutes": 10 }]') as Gate[]),
+  );
+  assert.notEqual(gatesHash(withFiles), gatesHash(plain));
+  assert.notEqual(gatesHash([{ ...gate("test", "npm test"), files: "npx vitest run {files}" }]), gatesHash(withFiles));
+  // An approval with files reads back whole.
+  const approval = { hash: gatesHash(withFiles), date: "2026-12-10", gates: withFiles };
+  assert.deepEqual(parseApprovals(approvalsText(approval)), approval);
 });
 
 test("an approval record is read only when it is whole and matches itself", () => {

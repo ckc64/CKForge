@@ -47,7 +47,7 @@ The founder's original brief, shared later, lists more: sixteen skills, eight su
 | Stories | `docs/stories/S-nnn-slug.md` (path configurable) | Criteria with ids, status line, final verification record. Optional `feature` and `points` (TD-43). |
 | `story new, approve, start, block, unblock, done` | CLI | `approve` works only in an interactive terminal. |
 | Spec lock | CLI | Hash of criteria and verification commands at approval, recorded in the story file (TD-36). |
-| `gate` | CLI | Runs checks itself. Records exit codes, log, fingerprint. `--red` records the expected failure. Gate settings are approved by hash from a terminal (TD-37). |
+| `gate` | CLI | Runs checks itself. Records exit codes, log, fingerprint. `--red` records the expected failure. `gate baseline` records, in a terminal, the checks that fail before any story starts. Gate settings are approved by hash from a terminal (TD-37). |
 | Baseline | CLI | Known failing checks in an existing project. |
 | Protection of tests and settings | CLI | A story that changes an existing test, the gate settings, the agent's settings or CI files needs a person to confirm at sign off. See TD-37. |
 | Run limits | CLI | Stories, fix attempts, time, gate runs and changed files, counted by the CLI. See TD-35. |
