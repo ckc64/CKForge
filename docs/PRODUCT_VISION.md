@@ -92,7 +92,7 @@ It does not compete on the number of skills, personas or supported agents. Other
 
 ### Build or adopt
 
-The question was asked seriously: if GSD Core or `bmad-loop` already does what is needed, contributing to it is cheaper than a new project. The decision is to build (TD-21 in [TECHNICAL_DECISIONS.md](TECHNICAL_DECISIONS.md)). GSD Core brings a full planning method of its own and gates the red phase, not story completion. `bmad-loop` is an external orchestrator tied to one method. Neither can carry the founder's own loop without replacing it. This judgement rests on their documentation, not on hands on use. So both are studied as prior art before the gate is designed. The founder reviewed the decision on 2026-12-10 and let it stand.
+The question was asked seriously: if GSD Core or `bmad-loop` already does what is needed, contributing to it is cheaper than a new project. The decision is to build (TD-21 in [TECHNICAL_DECISIONS.md](TECHNICAL_DECISIONS.md)). GSD Core brings a full planning method of its own and gates the red phase, not story completion. `bmad-loop` is an external orchestrator tied to one method. Neither can carry the founder's own loop without replacing it. This judgement first rested on their documentation. A hands on check on 2026-12-10 confirmed it: neither tool observes its own checks, uninstalls cleanly and stops for a person, all three (TD-21). Both remain prior art, and a few of their ideas are taken into the build. The founder reviewed the decision on 2026-12-10 and let it stand.
 
 ## Why this can work
 

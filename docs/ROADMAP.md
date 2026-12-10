@@ -42,6 +42,8 @@ The order follows risk, not the lifecycle in the brief.
 
 **Stories:** S-001 to S-009 in [stories/](stories/), approved by the founder on 2026-12-10. Together they cover all sixteen exit criteria below (TD-42).
 
+**Status on 2026-12-10.** Built on the branch `m1-safe-install`, not yet committed. Each of the sixteen exit criteria has a passing automated test, out of 212 in all. Four criteria in the stories need a person: CI on GitHub (S-001), that the fixtures are synthetic (S-002), that the plan reads easily (S-005), and that each `doctor` finding says what to do (S-009). Details settled along the way are in TD-44. The extra fixtures that TD-41 lists (an install of the same version and of an older one, edited managed files and edited entries) are built inside the tests from the base fixtures, not kept as fixtures of their own.
+
 **Scope**
 
 - Repo scaffold: `package.json` marked private until a release is approved, TypeScript config, test runner, lint, CI on macOS and Linux, and a Windows job that reports without failing the build (TD-23).
@@ -99,6 +101,7 @@ The order follows risk, not the lifecycle in the brief.
 11. The time, gate run and changed file limits each end or block a run, tested with a fake clock.
 12. `uninstall` refuses to run while a loop is armed.
 13. With a feature as the goal, `next` picks that feature's eligible stories in dependency order. `status` shows progress per feature and for the project, weighted by points only when every story in scope has them.
+14. A gate with no check configured reports "not run" and cannot close a story. Stored evidence that does not match reads as `stale`, `missing` or `unreadable`, never as a pass (TD-21).
 
 **Risks retired:** R6 in its deterministic part, R7 (limits and blockers exist before any loop runs).
 
@@ -189,7 +192,7 @@ Each later release starts with the same question: did anyone need this while usi
 |---|---|---|
 | Before M5 | The npm name is taken | Publish a scoped package that keeps the command name (TD-22). |
 | End of M1 | The settings merge cannot be made reliably reversible | Move hooks to a plugin and keep files for the rest. |
-| Before M2 | The hands on check finds an existing kit that already observes its own checks, uninstalls cleanly and stops at human gates | TD-21 goes back to the founder as a vision question (TD-41). |
+| Before M2 | The hands on check finds an existing kit that already observes its own checks, uninstalls cleanly and stops at human gates | TD-21 goes back to the founder as a vision question (TD-41). Checked on 2026-12-10: neither kit does all three, so nothing changes (TD-21). |
 | End of M3a | The native `/goal` feature covers the stop gate well enough | Drop our stop hook and document the pairing instead. |
 | During M3b | The work runs past its upper estimate | Report to the founder with options. Unattended mode is not dropped quietly. |
 | End of M3b | In some permission mode nothing reliably refuses an approval class command | Unattended loops are not armed in that mode, and the README says so (TD-35). |
