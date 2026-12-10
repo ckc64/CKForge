@@ -2,7 +2,7 @@
 
 | | |
 |---|---|
-| Status | Sequenced by the CTO on 2026-12-10. The founder approved the v0.1 scope the same day and added unattended mode. Work starts on the founder's go ahead. Revised the same day after an independent review: M3 is split and the estimate is about a week longer (TD-41). The founder gave the go ahead for M1 on 2026-12-10 by approving its stories. |
+| Status | Sequenced by the CTO on 2026-12-10. The founder approved the v0.1 scope the same day and added unattended mode. Work starts on the founder's go ahead. Revised the same day after an independent review: M3 is split and the estimate is about a week longer (TD-41). The founder gave the go ahead for M1 on 2026-12-10 by approving its stories. M1 was merged into `main` the same day. The founder approved M2's stories the same day, which is the go ahead for M2. |
 | Date | 2026-12-10 |
 | Related | [MVP_SCOPE.md](MVP_SCOPE.md), [ARCHITECTURE.md](ARCHITECTURE.md), [OPEN_QUESTIONS.md](OPEN_QUESTIONS.md) |
 
@@ -42,7 +42,7 @@ The order follows risk, not the lifecycle in the brief.
 
 **Stories:** S-001 to S-009 in [stories/](stories/), approved by the founder on 2026-12-10. Together they cover all sixteen exit criteria below (TD-42).
 
-**Status on 2026-12-10.** Built on the branch `m1-safe-install`, not yet merged into `main`. Each of the sixteen exit criteria has a passing automated test, out of 226 in all. Four criteria in the stories need a person: CI on GitHub (S-001), that the fixtures are synthetic (S-002), that the plan reads easily (S-005), and that each `doctor` finding says what to do (S-009). CI first ran on pull request #1. It passed on macOS and Linux with Node 22 and 24, and the Windows job, which only reports, failed 22 of the 226 tests for reasons recorded in TD-23. Details settled along the way are in TD-44. An independent review of the code was answered in TD-45, which tightened the rebuild, the lock and recovery. The extra fixtures that TD-41 lists (an install of the same version and of an older one, edited managed files and edited entries) are built inside the tests from the base fixtures, not kept as fixtures of their own.
+**Done on 2026-12-10.** Merged into `main` in pull request #1. Each of the sixteen exit criteria has a passing automated test, out of 226 in all. CI passed on macOS and Linux with Node 22 and 24, as S-001 asks. The Windows job, which only reports, failed 22 of the 226 tests for reasons recorded in TD-23. Three criteria in the stories wait for the founder's word: that the fixtures are synthetic (S-002), that the plan reads easily (S-005), and that each `doctor` finding says what to do (S-009). Details settled along the way are in TD-44. An independent review of the code was answered in TD-45, which tightened the rebuild, the lock and recovery. The extra fixtures that TD-41 lists (an install of the same version and of an older one, edited managed files and edited entries) are built inside the tests from the base fixtures, not kept as fixtures of their own.
 
 **Scope**
 
@@ -84,7 +84,9 @@ The order follows risk, not the lifecycle in the brief.
 
 **Size:** 7 to 10 days.
 
-**Scope:** story file format and parser, checkpoint and evidence store, the fingerprint as a content hash of the working tree (TD-36), `story` subcommands, `gate` (with `--red`), baseline, spec lock, terminal only `approve`, `next`, `status` and `status --brief`, the run mode recorded in the armed loop, the router's split between what the agent can do and what needs a person, approval recorded in the story file, gate settings approved by hash, the checks on existing tests and sensitive paths at Done (TD-37), the run limits counted by the CLI (TD-35), and a feature as the loop's goal with progress per feature (TD-43). Before M2 starts: the one day hands on check of GSD Core and `bmad-loop`, if the founder agrees (TD-41, OQ-35). Before the gate is designed: read how GSD Core parses test reports and how its guards block, and record what to borrow (TD-21).
+**Stories:** S-010 to S-019 in [stories/](stories/), approved by the founder on 2026-12-10. Together they cover all fourteen exit criteria below (TD-46).
+
+**Scope:** story file format and parser, checkpoint and evidence store, the fingerprint as a content hash of the working tree (TD-36), `story` subcommands, `gate` (with `--red`), baseline, spec lock, terminal only `approve`, `next`, `status` and `status --brief`, the run mode recorded in the armed loop, the router's split between what the agent can do and what needs a person, approval recorded in the story file, gate settings approved by hash, the checks on existing tests and sensitive paths at Done (TD-37), the run limits counted by the CLI (TD-35), and a feature as the loop's goal with progress per feature (TD-43). The two checks the plan set before M2 were done on 2026-12-10: the hands on check of GSD Core and `bmad-loop` (TD-41), and how GSD Core parses test reports and how its guards block (TD-21).
 
 **Exit criteria**
 

@@ -2,7 +2,7 @@
 
 | | |
 |---|---|
-| Status | Decided by the CTO under delegated authority on 2026-12-10. The founder approved the v0.1 scope the same day, so no entry is waiting on scope. The founder can reopen any entry. TD-35 to TD-41 were added the same day, in answer to an independent review. TD-42 checks the plan against the founder's original brief. The founder gave the go ahead for M1 the same day. TD-44 records details settled while building M1, and TD-45 answers a review of its code. |
+| Status | Decided by the CTO under delegated authority on 2026-12-10. The founder approved the v0.1 scope the same day, so no entry is waiting on scope. The founder can reopen any entry. TD-35 to TD-41 were added the same day, in answer to an independent review. TD-42 checks the plan against the founder's original brief. The founder gave the go ahead for M1 the same day. TD-44 records details settled while building M1, and TD-45 answers a review of its code. M1 was merged the same day. TD-46 records how M2 is sliced into stories, which the founder approved. |
 | Date | 2026-12-10 |
 | Related | [ARCHITECTURE.md](ARCHITECTURE.md), [OPEN_QUESTIONS.md](OPEN_QUESTIONS.md) |
 
@@ -70,6 +70,7 @@ Status values used below:
 | TD-43 | A goal can be a group of stories: optional `feature` and `points`, progress per feature. | Decided by the founder (OQ-36) |
 | TD-44 | Details settled while building M1: the merge, the manifest's shape, collisions, the hook command, doctor. | Decided. Its weak point is closed by TD-45. |
 | TD-45 | The M1 code review answered: a strict rebuild, a lock without races, a journal checked in full, permissions kept, `.git` never written. | Decided, after review |
+| TD-46 | M2 as ten stories. Gates proposed and approved at `init`, their approval kept in its own file, the baseline per check, a review recorded through the CLI. | Decided |
 
 ---
 
@@ -1151,6 +1152,37 @@ None ships in v0.1, and TD-16 stands: an integration is an optional descriptor. 
 
 **Cost.** The suite grew from 212 to 226 tests and takes about half a minute.
 
+<a id="td-46"></a>
+## TD-46. M2 as ten stories, and what drafting them settled
+
+**Origin.** M1 was merged into `main` on 2026-12-10. As TD-42 set out, each milestone's work is written as stories before its code. Drafting M2's stories settled some points the plan had left open.
+
+**Decision.**
+
+1. **Ten stories, S-010 to S-019,** in three features named after the milestone: `ledger` (the story file, the fingerprint and evidence, approving, starting and closing a story, and a story taken through by hand), `gates` (the config and `gate`) and `router` (`next`, the armed loop and `status`). Together they cover all fourteen exit criteria of M2. Approving them is the go ahead for M2, as it was for M1. The founder approved them on 2026-12-10.
+2. **`init` proposes gates, and confirming its plan approves them.** In v0.1 it proposes them only from a Node project's `test` and `lint` scripts. Other projects add theirs to the config and run `gate approve`. With `--yes` nothing is approved, because an approval needs a person at a terminal (T9).
+3. **The approved gate hash is kept in `.ckforge/approvals.json`,** a committed file that only the CLI writes. Like a story's approval, it travels with the repo.
+4. **A story cannot be approved while the gate settings are not.** A story's approval binds a gate settings hash (TD-36), and that should be a hash a person has approved.
+5. **The spec hash covers the criteria, their kinds and the story type,** as TD-36 lists. The `tests` list, the title, the notes, `priority`, `feature` and `points` are outside it.
+6. **The baseline is kept per check.** v0.1 trusts exit codes (TD-27). A check that failed when the baseline was taken may keep failing, and one that passed must pass. A new failure inside a check that already fails cannot be seen, and the output says so.
+7. **While a story is started, `gate` also runs that story's test files,** so they are seen passing on the same content where they were seen failing (T5), even if the project's test command would not pick them up.
+8. **A review is recorded through the CLI** against the current content. The reviewer subagent that finds problems comes in M3a. This lets a story be closed by hand in M2.
+9. **Three subcommands join the six of `story` in MVP_SCOPE.md:** `verify` maps criteria to tests, `signoff` records a person's sign off and their confirmation of protected changes, and `review` records a review. The command count stays about ten, because they sit under `story`.
+
+**Alternatives.**
+
+| Option | Against |
+|---|---|
+| Keep the approved gate hash in `config.json` | The config is the project's file and agents edit it, so the approval would sit beside what it approves. |
+| Keep it in the manifest | The manifest records what was installed. A lost manifest is rebuilt from the files (TD-39), and an approval cannot be rebuilt that way. |
+| Put the `tests` list in the spec hash | Renaming a test file during red would need a new approval. A new test file must still be seen failing and then passing, and the reviewer checks that each named test shows its criterion (TD-38). |
+| Propose gates for every stack | One rule per tool chain. Node covers CKForge's own use and its first users, and for other stacks it is one line of config. |
+| Close a story without a review until M3a | Exit criterion 5 asks for every phase by hand, and the review is a phase. |
+
+**Still open.** The router cases are ported from the reference loop (S-016). If that project is client work, whether its tooling may be reused is the founder's check (OQ-16).
+
+**Cost.** None beyond the estimate. M2 stays at 7 to 10 days.
+
 ---
 
 ## Independent review on record
@@ -1207,5 +1239,6 @@ Product owner decisions are the founder's. They are listed here so that the tech
 | 2026-12-10 | The nine M1 stories, S-001 to S-009, are approved. This is the go ahead to start implementation with M1. Nothing is published. | The go ahead |
 | 2026-12-10 | The planning documents and the stories may be committed as the first commit. | |
 | 2026-12-10 | GSD Core and `bmad-loop` may be installed in a disposable folder outside the founder's projects for a one day comparison. The folder is deleted afterwards. | OQ-35 |
+| 2026-12-10 | The ten M2 stories, S-010 to S-019, are approved, after M1 was merged into `main`. This is the go ahead for M2. Nothing is published. | TD-46 |
 
 Still the founder's, every time: each publish or release, any change of vision or large change of scope, and any destructive operation.

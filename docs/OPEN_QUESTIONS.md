@@ -2,7 +2,7 @@
 
 | | |
 |---|---|
-| Status | Updated 2026-12-10. The founder has given the go ahead for M1. Two items wait for the founder, and neither blocks the work. |
+| Status | Updated 2026-12-10. M1 is merged into `main`, and the founder approved M2's stories. Waiting for the founder: one check left from OQ-16, and two questions. None of them holds up the start of M2. |
 | Related | [TECHNICAL_DECISIONS.md](TECHNICAL_DECISIONS.md), [ROADMAP.md](ROADMAP.md) |
 
 The rule for who decides what is at the top of [TECHNICAL_DECISIONS.md](TECHNICAL_DECISIONS.md). In short: the CTO decides technical questions and records them. The founder decides vision, scope, legal and financial matters, releases and destructive operations.
@@ -12,7 +12,7 @@ Where the 36 questions stand:
 | | Count | Where |
 |---|---|---|
 | Waiting for the founder | 2 | Section 1 |
-| Decided by the founder | 9, and the go ahead | Section 2 |
+| Decided by the founder | 9, and the go ahead for M1 and M2 | Section 2 |
 | Decided by the CTO | 22 | Section 3 |
 | Turned into scheduled tests | 3 | Section 4 |
 
@@ -24,8 +24,15 @@ Question ids are stable and are never reused.
 
 | Item | Why it is yours | Needed by | Blocks |
 |---|---|---|---|
-| OQ-33. The name on the licence's copyright line | Legal | Before release | M5 |
-| OQ-34. Whether to secure the npm name before v0.1.0 | Publishing | End of M1 | Nothing |
+| OQ-16, the check left with you | Legal | Before S-016 | The router cases ported from the reference loop |
+| OQ-33. The name on the licence's copyright line | Legal | Before release, or before OQ-34's alpha | M5 |
+| OQ-34. Whether to secure the npm name before v0.1.0 | Publishing | Now, at the end of M1 | Nothing |
+
+### OQ-16, the check left with you
+
+You agreed that the reference loop's content may be reused in general form, with one check left with you: if that project is client work, that its tooling is yours to reuse. S-016 ports cases from its router tests, so the check is needed before S-016.
+
+**Recommendation.** Confirm it. If you cannot, the router cases are written from CKForge's own design instead, which changes exit criterion 2 of M2 and costs about half a day.
 
 ### OQ-33. The name on the licence's copyright line
 
@@ -37,7 +44,7 @@ The MIT licence names a copyright holder. I do not want to guess your legal name
 
 `ckforge` was free on the public registry on 2026-12-10, but a free name is not a reserved one. Someone else could take it before the release.
 
-**Recommendation.** Do not publish an empty placeholder, which the registry discourages. Publish a first alpha at the end of M1, when `init` and `uninstall` really work. That is a publish, so it needs your approval at that point.
+**Recommendation.** Do not publish an empty placeholder, which the registry discourages. Publish a first alpha at the end of M1, when `init` and `uninstall` really work. That is a publish, so it needs your approval at that point. The package carries the licence, so OQ-33 is needed first. `ckforge` was still free on the registry when M1 was merged.
 
 ### Standing approvals
 
@@ -65,6 +72,7 @@ On 2026-12-10 the founder accepted the CTO's recommendation on each of these and
 | OQ-35 | A one day hands on comparison with GSD Core and `bmad-loop` | Approved on 2026-12-10. It ran the same day in a disposable folder outside the founder's projects, which was deleted afterwards. Neither tool changes the decision to build (TD-21, TD-41). |
 | OQ-36 | Should a goal be a group of stories again, as in the original brief? | Yes, in the light form recommended: optional `feature` and `points` on a story, a feature as the loop's goal, progress per feature (TD-43). |
 | The go ahead | Start of implementation | Given on 2026-12-10 by approving the nine M1 stories. The planning documents were committed first. Nothing is published. |
+| The go ahead for M2 | Start of M2 | Given on 2026-12-10 by approving the ten M2 stories, S-010 to S-019, after M1 was merged (TD-46). |
 
 ---
 

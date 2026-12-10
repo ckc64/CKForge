@@ -1,0 +1,30 @@
+---
+id: S-018
+title: "`status`, progress per feature, and the session digest"
+type: feature
+feature: router
+after: [S-016]
+priority: 1
+tests: [test/e2e/status.test.ts]
+status: Approved
+---
+
+## Story
+As a developer I want one board that shows every story, what blocks it and what needs me, with progress per feature, so that I can see where the project stands at a glance.
+
+## Acceptance criteria
+| ID | Criterion | Verified by |
+|---|---|---|
+| AC-1 | `status` lists every story with its phase, any blocker and what needs the developer | test |
+| AC-2 | It shows progress for each feature and for the project: Done stories over all stories, weighted by `points` only when every story in scope has them. It says which of the two it shows | test |
+| AC-3 | Progress is worked out from the story files each time and stored nowhere | test |
+| AC-4 | `status --brief` gives the active story, its phase, the last gate result, the next action and any blocker, in 300 tokens or less | test |
+| AC-5 | The board reads easily: a person can tell at a glance what needs them | manual |
+
+## Notes
+- Milestone M2. Covers the second half of exit criterion 13.
+- TD-14 and TD-43 item 6. The hook that gives the digest to the agent at session start comes in M3a.
+
+<!-- ckforge:record:start -->
+<!-- written by the CLI at Done. Do not edit. -->
+<!-- ckforge:record:end -->
