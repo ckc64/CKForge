@@ -5,8 +5,8 @@ type: feature
 feature: ledger
 after: [S-013, S-014]
 priority: 1
-tests: [test/e2e/story-done.test.ts, test/e2e/protected-changes.test.ts]
-status: Approved
+tests: [test/e2e/story-done.test.ts, test/e2e/protected-changes.test.ts, test/unit/closing.test.ts]
+status: Done
 ---
 
 ## Story

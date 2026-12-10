@@ -1,11 +1,12 @@
 // `doggo-stack story`: the commands that work on story files and on a story's local progress (TD-25, TD-46).
 // `new` writes a Draft (S-010). `approve` locks a story's criteria, in a terminal, and `start` records the content it
 // starts from (S-014). `block` records why a story cannot go on, and `unblock`, in a terminal, clears it.
+// `verify`, `signoff`, `review` and `done` close a story (S-015), in story-close.ts.
 import { gatesHash, readApprovals } from "../../core/approvals.ts";
 import { CONFIG_PATH } from "../../core/bundle.ts";
 import { today } from "../../core/clock.ts";
 import { type Gate, readConfig } from "../../core/config.ts";
-import { blockerTextProblem, type Checkpoint, checkpointChange } from "../../core/evidence.ts";
+import { blockerTextProblem, checkpointChange } from "../../core/evidence.ts";
 import { takeFingerprint } from "../../core/fingerprint.ts";
 import { applyTransaction, withProject } from "../../core/fsx.ts";
 import {
@@ -24,7 +25,6 @@ import {
   newStoryText,
   nextStoryId,
   parseStory,
-  type Story,
   setApproval,
   setStatus,
   slugify,
@@ -32,6 +32,8 @@ import {
 } from "../../core/story.ts";
 import { EXIT, type Io, saidYes, UsageError } from "../io.ts";
 import { isExpected, needsPerson, projectRoot, reportRecovery } from "./shared.ts";
+import { storyDone, storyReview, storySignoff, storyVerify } from "./story-close.ts";
+import { blockedWhy, requireApproval, staleWhy, storyArgs } from "./story-shared.ts";
 
 type Subcommand = (args: string[], io: Io) => number;
 
@@ -41,6 +43,10 @@ const subcommands: Record<string, Subcommand> = {
   start: storyStart,
   block: storyBlock,
   unblock: storyUnblock,
+  verify: storyVerify,
+  signoff: storySignoff,
+  review: storyReview,
+  done: storyDone,
 };
 
 export function story(args: string[], io: Io): number {
@@ -103,55 +109,7 @@ function storyNew(args: string[], io: Io): number {
   });
 }
 
-// ---------------------------------------------------------------- the arguments of the other subcommands
-
-const STORY_ID = /^S-\d{3,}$/;
-
-// The one story id a subcommand takes, and the values of the options it allows, given as `--name value` or
-// `--name=value`. Anything else is a usage error: a typo must not be ignored.
-function storyArgs(
-  command: string,
-  args: string[],
-  options: string[] = [],
-): { id: string; values: Map<string, string> } {
-  const label = `doggo-stack story ${command}`;
-  const values = new Map<string, string>();
-  const ids: string[] = [];
-  for (let index = 0; index < args.length; index += 1) {
-    const arg = args[index] as string;
-    if (!arg.startsWith("-")) {
-      ids.push(arg);
-      continue;
-    }
-    const equals = arg.indexOf("=");
-    const name = equals < 0 ? arg : arg.slice(0, equals);
-    if (!options.includes(name)) {
-      const known = options.length > 0 ? ` It takes: ${options.join(", ")}.` : "";
-      throw new UsageError(`${label}: unknown option "${arg}".${known}`);
-    }
-    if (values.has(name)) throw new UsageError(`${label}: ${name} is given twice.`);
-    const value = equals < 0 ? args[++index] : arg.slice(equals + 1);
-    if (value === undefined) throw new UsageError(`${label}: ${name} needs a value after it.`);
-    values.set(name, value);
-  }
-  if (ids.length === 0)
-    throw new UsageError(`${label}: say which story, for example: doggo-stack story ${command} S-001`);
-  if (ids.length > 1) throw new UsageError(`${label}: it takes one story id, and was given ${ids.join(", ")}.`);
-  const id = ids[0] as string;
-  if (!STORY_ID.test(id))
-    throw new UsageError(`${label}: "${id}" is not a story id. A story id is S- and a number, such as S-001.`);
-  return { id, values };
-}
-
 // ---------------------------------------------------------------- approve
-
-// Why an approval no longer holds, in words.
-function staleWhy(check: ApprovalCheck & { state: "stale" }): string {
-  const parts = check.changed.map((part) =>
-    part === "spec" ? "its criteria, their kinds or its type changed" : "the gate settings changed",
-  );
-  return `${parts.join(", and ")} after it was approved on ${check.approval.date}`;
-}
 
 // The gates as approved, which a story's approval binds. Refuses while the gates in the config are not those
 // (TD-46 item 4).
@@ -264,23 +222,6 @@ function storyApprove(args: string[], io: Io): number {
 
 // ---------------------------------------------------------------- start
 
-// Refuses a story that a person has not approved as it reads now, with what to do.
-function requireApproval(story: Story, gates: string): void {
-  const { id, status } = story;
-  if (status === "Done") throw new LedgerError(`${id} is Done.`);
-  const again = `Approve it in a terminal with "doggo-stack story approve ${id}".`;
-  if (status === "Draft") throw new LedgerError(`${id} is in Draft, and only an approved story can start. ${again}`);
-  const check = checkApproval(story, gates);
-  if (check.state === "none") throw new LedgerError(`${id} says Approved, and no approval is recorded in it. ${again}`);
-  if (check.state === "stale") throw new LedgerError(`${id}'s approval is out of date: ${staleWhy(check)}. ${again}`);
-}
-
-const blockedWhy = (id: string, checkpoint: Checkpoint) => {
-  const blocked = checkpoint.blocked;
-  if (!blocked) return "";
-  return `${id} is blocked: ${blocked.reason} What to do: ${blocked.do} Once that is done, a person unblocks it with "doggo-stack story unblock ${id}".`;
-};
-
 // Records the start of an approved story: the fingerprint, the hash of every file, and its phase (TD-36, TD-37).
 // What was there at the start is what Done later compares against, so a start is never recorded twice.
 function storyStart(args: string[], io: Io): number {
@@ -323,8 +264,8 @@ function storyStart(args: string[], io: Io): number {
 // ---------------------------------------------------------------- block and unblock
 
 // A blocker's reason, or what to do, from its option.
-function blockerText(values: Map<string, string>, option: string): string {
-  const value = values.get(option);
+function blockerText(values: Map<string, string[]>, option: string): string {
+  const value = values.get(option)?.[0];
   if (value === undefined)
     throw new UsageError(
       'doggo-stack story block: say why, and what a person should do, for example: doggo-stack story block S-001 --reason "The API key is missing." --do "Add it to .env."',
@@ -337,7 +278,7 @@ function blockerText(values: Map<string, string>, option: string): string {
 // Records why a story cannot go on, and what a person should do. Nothing else in the checkpoint changes.
 // An agent may block a story, so no terminal is needed.
 function storyBlock(args: string[], io: Io): number {
-  const { id, values } = storyArgs("block", args, ["--reason", "--do"]);
+  const { id, values } = storyArgs("block", args, { options: ["--reason", "--do"] });
   const reason = blockerText(values, "--reason");
   const todo = blockerText(values, "--do");
   const root = projectRoot(io, "story block");

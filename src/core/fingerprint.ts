@@ -165,11 +165,12 @@ function cacheChange(entries: Map<string, CacheEntry>): FileChange {
 // ---------------------------------------------------------------- the fingerprint
 
 // Works out the fingerprint of the project's working tree. It only reads, and writes nothing anywhere.
-// `now` is the time in milliseconds, which tests may set.
-export function takeFingerprint(root: string, options: { now?: number } = {}): Fingerprint {
+// `now` is the time in milliseconds, which tests may set. With `useCache` false every file is read, as `story done`
+// does once, since Done is the claim that matters (TD-47 item 30). The cache it returns is fresh either way.
+export function takeFingerprint(root: string, options: { now?: number; useCache?: boolean } = {}): Fingerprint {
   const startNs = BigInt(Math.floor(options.now ?? Date.now())) * 1_000_000n;
   const paths = listPaths(root, ownRecordFolders(readConfig(root).paths.workspace));
-  const cache = readCache(root);
+  const cache = options.useCache === false ? new Map<string, CacheEntry>() : readCache(root);
   const next = new Map<string, CacheEntry>();
   const files = new Map<string, string>();
   const hashed: string[] = [];

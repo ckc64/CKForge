@@ -363,6 +363,8 @@ async function gateRun(args: string[], io: Io): Promise<number> {
     detail: {
       checks: checks.map((check, index) => checkRecord(check, commands[index] as string)),
       changedDuringRun: changed,
+      // The story's test files this gate ran, so that Done can tell when the list grew afterwards (S-015).
+      storyTests: storyTests ? storyTests.story.tests : [],
     },
   };
   record(root, "gate", evidence, checks, after);
@@ -436,10 +438,25 @@ async function gateRed(root: string, io: Io): Promise<number> {
     run.exit !== null && run.exit !== 0 && run.exit !== 126 && run.exit !== 127 && !run.timedOut && run.error === null;
   const after = takeFingerprint(root);
   const changed = changedDuring(before, after);
+  const bindings = { fingerprint: before.fingerprint, gates: gatesHash(gates), spec: specHash(started.story) };
+  // Red seen once, with these criteria and gates, is kept. Once the code is written the tests pass, and a later run
+  // that sees them pass is green, not a reason to forget the red (S-015).
+  const earlier = readEvidence(root, id, "red", bindings);
+  if (
+    !failedForReal &&
+    earlier.state !== "missing" &&
+    earlier.state !== "unreadable" &&
+    earlier.evidence.outcome === "pass" &&
+    (earlier.state === "current" || earlier.changed.every((name) => name === "fingerprint"))
+  ) {
+    const now = passed(run) ? "pass now, which is green" : howItEnded(check);
+    io.out(`Red was seen for ${id} on ${earlier.evidence.at}, and that record is kept. Its tests ${now}.`);
+    return passed(run) ? EXIT.ok : EXIT.failed;
+  }
   const evidence: Evidence = {
     kind: "red",
     story: id,
-    bindings: { fingerprint: before.fingerprint, gates: gatesHash(gates), spec: specHash(started.story) },
+    bindings,
     outcome: failedForReal ? "pass" : "fail",
     at: new Date().toISOString(),
     detail: { seen: failedForReal, files: tests, ...checkRecord(check, command), changedDuringRun: changed },

@@ -339,5 +339,8 @@ test("the story subcommands are listed when one is mistyped", (t) => {
   const root = gateRepo(t, GATES);
   const result = runCli(root, ["story", "begin", "S-001"]);
   assert.equal(result.status, 2);
-  assert.match(result.stderr, /unknown subcommand "begin"\. It takes: new, approve, start, block, unblock\./);
+  assert.match(
+    result.stderr,
+    /unknown subcommand "begin"\. It takes: new, approve, start, block, unblock, verify, signoff, review, done\./,
+  );
 });

@@ -34,6 +34,13 @@ Commands:
                 block <id> --reason "<why>" --do "<what a person should do>"
                                 record why a story cannot go on
                 unblock <id>    clear a story's blocker, in a terminal
+                verify <id> AC-1=<test file> ...
+                                name the test that shows each test criterion
+                review <id> --finding "<severity>: <what>" ... | --clean
+                                record a review of the current code
+                signoff <id> [--evidence AC-3=<path>] [--note "AC-3=<what was checked>"]
+                                sign off the manual criteria and confirm protected changes, in a terminal
+                done <id>       close the story, when the evidence on the current code says so
   gate        Run the checks every story must pass, set in .doggo-stack/config.json, and record what they did
                 --red       run the started story's tests, which must fail before its code is written
                 baseline    record the checks that fail before any story starts, in a terminal

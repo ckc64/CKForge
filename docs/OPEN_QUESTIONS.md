@@ -152,6 +152,7 @@ Other checks on the roadmap that are not open questions:
 - Done on 2026-12-10: the hands on check of GSD Core and `bmad-loop`. It also covered how GSD Core reads test reports and how its guards block. The result, and what is borrowed, is in TD-21.
 - In M3b: confirm by recorded runs which mechanism refuses approval class commands in each permission mode, and do not arm the loop where none does (TD-35).
 - In M4: review the default limits of an unattended run against real runs (TD-35).
+- In M3a: the guard hook blocks the agent's edits to both of its settings files. Claude Code has git ignore `.claude/settings.local.json`, which leaves it outside the fingerprint, so `story done` cannot list a change to it (TD-47 item 64).
 - In M3a: a hook that writes state takes the same lock as any command, and waits at most half a second for it. Check that this is short enough when Claude Code runs several hooks at once, alongside OQ-30 (TD-45).
 - In v0.3, when the Windows job becomes required: start from the four causes its first run found. One is in DOGGO Stack itself: recovery must compare only the permission bits the file system keeps (TD-23).
 - Before v0.4 is planned: research the six tools from the original brief that were never evaluated. CCUsage is looked at earlier, in v0.2 (TD-42).

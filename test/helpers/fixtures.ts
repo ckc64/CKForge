@@ -110,6 +110,9 @@ export function makeRepo(name: FixtureName, t?: { after(fn: () => void): void })
   git(root, "config", "user.name", "Fixture");
   git(root, "config", "user.email", "fixture@example.invalid");
   git(root, "config", "commit.gpgsign", "false");
+  // The CLI's own git reads the developer's ignore file, as it should. Set here, the repo ignores only what its
+  // .gitignore says, on every machine: Claude Code, for one, has git ignore .claude/settings.local.json everywhere.
+  git(root, "config", "core.excludesFile", "/dev/null");
   const files: Files = fixtures[name];
   writeFiles(root, files);
   if (Object.keys(files).length > 0) {

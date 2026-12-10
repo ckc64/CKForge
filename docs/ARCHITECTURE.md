@@ -147,9 +147,9 @@ Rules that keep this from becoming a waterfall:
 | Red | Agent writes tests | CLI observes the story's tests fail | `gate --red` saw a failure. Skipped for story types that are exempt. |
 | Green | Agent implements | CLI observes the story's tests pass | |
 | Gate | CLI | Evidence log, summary | Every configured check passed on the current fingerprint, or failed as it did in the baseline (TD-46). |
-| Verify | Agent maps criteria, developer signs manual ones | CLI: criterion table | Every criterion is covered by a named passing test or signed off. |
-| Review | Reviewer subagent | Findings file | No open critical or high finding. |
-| Done | CLI | Status line and record block in the story file | All of the above hold for one fingerprint. |
+| Verify | Agent maps criteria with `story verify`, developer signs manual ones with `story signoff` | CLI: evidence of each, and the criterion table at Done | Every criterion is covered by a named passing test or signed off, and every protected change is confirmed (TD-47). |
+| Review | Reviewer subagent (M3a), or `story review` by hand | CLI: review evidence, bound to the content | No open critical or high finding. |
+| Done | CLI, with `story done` | Status line and record block in the story file | All of the above hold for the current content, each by the bindings that matter to it (TD-47 item 57). |
 | Blocked (overlay) | Agent or CLI | Checkpoint: reason, what you should do | Cleared by a person with `story unblock`, in a terminal. |
 
 ### The router
