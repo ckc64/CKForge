@@ -1,6 +1,7 @@
 // The uninstall plan: for everything on record, whether it goes, stays, or is put back as it was (TD-39, item 4).
 // Only what still matches the record is removed. Planning only reads.
 import { APPROVALS_PATH } from "./approvals.ts";
+import { LOCAL_DIR, localRecords } from "./evidence.ts";
 import { type FileChange, readProjectFile, type Transaction, UnsafePathError } from "./fsx.ts";
 import { hashContent } from "./hash.ts";
 import type { Manifest, MergedEntry } from "./manifest.ts";
@@ -117,5 +118,15 @@ export function planUninstall(root: string, manifest: Manifest, options: { purge
   };
   state(APPROVALS_PATH, "DOGGO Stack's record of the approved gates");
 
-  return { items, tx: { writes, removes, pruneDirs: manifest.dirs } };
+  // What it saw while it worked: evidence, checkpoints and the fingerprint cache (S-012). Local, and never anyone's
+  // own work, so they go as one item. Anything else found in the local folder is left where it is.
+  const local = localRecords(root);
+  if (local.files.length > 0) {
+    removes.push(...local.files);
+    const count = local.files.length === 1 ? "1 file" : `${local.files.length} files`;
+    const note = `DOGGO Stack's local records: ${count} of evidence, checkpoints and cache`;
+    items.push({ action: "remove", path: `${LOCAL_DIR}/`, class: "state", note });
+  }
+
+  return { items, tx: { writes, removes, pruneDirs: [...manifest.dirs, ...local.folders] } };
 }

@@ -222,7 +222,7 @@ No single mechanism does this. Each layer closes a different way of being wrong.
 
 **What this does not do.** An agent with a shell can, in principle, write any local file. T1 to T9 and T12 stop a careless or overconfident agent, which is the real problem day to day. They are guardrails, not a security boundary. The ground truth is CI and a human reading the pull request. DOGGO Stack's own output must say this plainly and never print a success it did not observe.
 
-**The guard hook's role.** It blocks direct edits to evidence, the manifest, the runtime and the CLI owned parts of story files, and it names the right command in the refusal. It is fast feedback. If it fails or is absent, the CLI still catches the mismatch through hashes.
+**The guard hook's role.** It blocks direct edits to evidence and the rest of the local state, the manifest, the runtime and the CLI owned parts of story files, and it names the right command in the refusal. It is fast feedback. If it fails or is absent, the CLI still catches the mismatch through hashes.
 
 ## 8. State and memory
 
@@ -236,7 +236,9 @@ No single mechanism does this. Each layer closes a different way of being wrong.
   bin/doggo-stack.mjs          committed   the pinned runtime that hooks and skills call
   local/                       ignored by git
     checkpoints/S-003.json     phase marks, attempts, blocker, spec hash, fingerprints
-    evidence/S-003/            gate logs
+    evidence/S-003/            the latest evidence of each kind, and gate logs
+    evidence/project/          evidence about the whole project, such as the baseline
+    fingerprint.json           each file's hash and times, so that only what changed is read again
     loop.json                  armed loop
     HANDOFF.md                 read once on resume, then deleted
 
@@ -501,7 +503,9 @@ doggo-stack/
       detect.ts           project detection
       config.ts           schema, load, validate, migrate
       stories.ts          story parsing, spec hash
-      ledger.ts           checkpoints, evidence, fingerprint
+      ledger.ts           the story files in the workspace
+      fingerprint.ts      the content hash of the working tree, with its cache
+      evidence.ts         evidence and checkpoints in the local state
       gates.ts            run checks, summarise, baseline
       router.ts           next action from disk
       loop.ts             armed loop, limits, stall detection
@@ -555,6 +559,6 @@ Everything in the first two levels is built test first. Content (skills) cannot 
 5. Hook and skill formats change. One adapter module absorbs this, and `doctor` warns outside the tested version range.
 6. Node is required on every machine that runs the hooks.
 7. Skill quality is found by use. Scenarios catch breakage, not mediocrity.
-8. The fingerprint covers files that are tracked or not ignored. Ignored files, the installed toolchain and the network are outside it, so the same content can behave differently on another machine (TD-36).
+8. The fingerprint covers files that are tracked or not ignored. Ignored files, the installed toolchain and the network are outside it, so the same content can behave differently on another machine (TD-36). Inside a repository nested in the project, a submodule included, changes are not seen (TD-47).
 9. The limits of an unattended run take effect at the next CLI call or hook, not in the middle of a long command. Headless runs should also set the platform's own cap (TD-35).
 10. Evidence shows that checks passed. It does not show that the application is right. How much of a story rests on automated checks alone is shown at approval (TD-38).

@@ -6,7 +6,7 @@ feature: ledger
 after: [S-011]
 priority: 1
 tests: [test/unit/fingerprint.test.ts, test/unit/evidence.test.ts]
-status: Approved
+status: Done
 ---
 
 ## Story

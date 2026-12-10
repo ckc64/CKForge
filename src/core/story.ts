@@ -5,6 +5,7 @@
 import { isDeepStrictEqual } from "node:util";
 import { CORE_SCHEMA, load, YAMLException } from "js-yaml";
 import { pathProblem } from "./fsx.ts";
+import { hashContent } from "./hash.ts";
 
 export const STORY_TYPES = ["feature", "fix", "refactor", "chore", "docs"] as const;
 // Only these three are kept in the file. The phases between Approved and Done, and Blocked, are local (ARCHITECTURE 5).
@@ -455,6 +456,14 @@ function checked(file: string, written: string, expected: Story, part: string): 
       `DOGGO Stack could not write ${part} without changing other parts of the file, so it wrote nothing. Put ${part} on lines of its own, starting at the left edge, and try again.`,
     );
   return written;
+}
+
+// What a story's approval locks (TD-36 item 4, TD-46 item 5): its type, and its criteria in order, each with its id,
+// its text and its kind. The title, the notes, the tests list, `after`, `priority`, `feature` and `points` are outside
+// it, so they can change without a new approval.
+export function specHash(story: Pick<Story, "type" | "criteria">): string {
+  const criteria = story.criteria.map(({ id, text, kind }) => ({ id, text, kind }));
+  return hashContent(JSON.stringify({ type: story.type, criteria }));
 }
 
 export function setStatus(text: string, file: string, status: Status): string {

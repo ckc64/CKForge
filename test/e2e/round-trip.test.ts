@@ -1,8 +1,11 @@
 // S-008: `init` then `uninstall` gives the project back as it was. Trying DOGGO Stack costs nothing.
 import assert from "node:assert/strict";
-import { mkdirSync } from "node:fs";
+import { existsSync, mkdirSync } from "node:fs";
 import { join } from "node:path";
 import { test } from "node:test";
+import { checkpointChange, evidenceChange } from "../../src/core/evidence.ts";
+import { takeFingerprint } from "../../src/core/fingerprint.ts";
+import { applyTransaction, withProject } from "../../src/core/fsx.ts";
 import { runCli } from "../helpers/cli.ts";
 import {
   applyChanges,
@@ -149,4 +152,47 @@ test("a settings file the user reformatted still loses our entry and nothing els
   writeFiles(root, { [SETTINGS]: `${JSON.stringify(JSON.parse(read(root, SETTINGS)), null, "\t")}\n` });
   run(root, "uninstall", "--yes");
   assert.deepEqual(JSON.parse(read(root, SETTINGS)), original);
+});
+
+// S-012: what DOGGO Stack records while it works lives in its local folder, and goes with the rest.
+test("evidence, checkpoints and the fingerprint cache are taken out, and the project is as it was", (t) => {
+  const root = makeRepo("node-agent", t);
+  const before = snapshot(root);
+  run(root, "init", "--yes");
+  const hash = (char: string) => `sha256:${char.repeat(64)}`;
+  const bindings = { fingerprint: hash("a"), gates: hash("b"), spec: hash("c") };
+  const at = "2026-12-10T15:00:00.000Z";
+  withProject(root, "test", () =>
+    applyTransaction(root, "test", {
+      writes: [
+        evidenceChange({ kind: "gate", story: "S-001", bindings, outcome: "pass", at, detail: {} }),
+        evidenceChange({
+          kind: "baseline",
+          story: null,
+          bindings: { ...bindings, spec: null },
+          outcome: "fail",
+          at,
+          detail: {},
+        }),
+        checkpointChange({ story: "S-001", start: null }),
+        takeFingerprint(root).cache,
+      ],
+    }),
+  );
+  const shown = runCli(root, ["uninstall", "--yes"]);
+  assert.equal(shown.status, 0, shown.stdout + shown.stderr);
+  assert.match(shown.stdout, /\.doggo-stack\/local\/ +state +DOGGO Stack's local records: 4 files/);
+  assert.equal(firstDifference(before, snapshot(root)), null);
+});
+
+test("a file of someone else's in the local folder is kept, and only DOGGO Stack's records go", (t) => {
+  const root = makeRepo("node-agent", t);
+  run(root, "init", "--yes");
+  writeFiles(root, { ".doggo-stack/local/mine.txt": "mine\n" });
+  withProject(root, "test", () =>
+    applyTransaction(root, "test", { writes: [checkpointChange({ story: "S-001", start: null })] }),
+  );
+  run(root, "uninstall", "--yes");
+  assert.equal(read(root, ".doggo-stack/local/mine.txt"), "mine\n");
+  assert.equal(existsSync(join(root, ".doggo-stack/local/checkpoints")), false);
 });
