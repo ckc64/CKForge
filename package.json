@@ -1,0 +1,34 @@
+{
+  "name": "ckforge",
+  "version": "0.0.0",
+  "private": true,
+  "description": "AI engineering workflow toolkit: a verified story loop for coding agents.",
+  "license": "MIT",
+  "type": "module",
+  "bin": {
+    "ckforge": "dist/ckforge.mjs"
+  },
+  "files": [
+    "dist",
+    "content"
+  ],
+  "engines": {
+    "node": ">=22"
+  },
+  "scripts": {
+    "build": "node scripts/build.mjs",
+    "typecheck": "tsc --noEmit",
+    "lint": "biome check .",
+    "format": "biome check --write .",
+    "pretest": "npm run build",
+    "test": "node --experimental-strip-types --test \"test/**/*.test.ts\"",
+    "check": "npm run typecheck && npm run lint && npm test"
+  },
+  "devDependencies": {
+    "@biomejs/biome": "2.6.10",
+    "@types/node": "22.20.7",
+    "esbuild": "0.28.2",
+    "jsonc-parser": "3.3.1",
+    "typescript": "7.0.2"
+  }
+}
