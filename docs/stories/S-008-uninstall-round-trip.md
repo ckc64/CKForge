@@ -6,7 +6,7 @@ feature: installer
 after: [S-007]
 priority: 1
 tests: [test/e2e/uninstall.test.ts, test/e2e/round-trip.test.ts, test/e2e/uninstall-interrupt.test.ts]
-status: Approved
+status: Done
 ---
 
 ## Story
