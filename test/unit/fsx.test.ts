@@ -1,13 +1,16 @@
 // S-003: safe writes. An interrupted command leaves the old state or the new state, never a mix.
 import assert from "node:assert/strict";
-import { spawnSync } from "node:child_process";
+import { spawn } from "node:child_process";
 import {
+  chmodSync,
   existsSync,
   mkdirSync,
   mkdtempSync,
+  readdirSync,
   readFileSync,
   realpathSync,
   rmSync,
+  statSync,
   symlinkSync,
   writeFileSync,
 } from "node:fs";
@@ -25,12 +28,17 @@ import {
 } from "../../src/core/fsx.ts";
 import { CRASHED, runNode } from "../helpers/cli.ts";
 import { writeFiles } from "../helpers/fixtures.ts";
+import { deadPid, plantLock } from "../helpers/lock.ts";
 import { firstDifference, snapshot } from "../helpers/snapshot.ts";
 import { sampleTx, seedFiles } from "../helpers/tx-sample.ts";
 
 const child = fileURLToPath(new URL("../helpers/tx-child.ts", import.meta.url));
+const lockChild = fileURLToPath(new URL("../helpers/lock-child.ts", import.meta.url));
 const JOURNAL = ".ckforge/local/journal.json";
-const LOCK = ".ckforge/local/lock";
+const lockFiles = (root: string) =>
+  existsSync(join(root, ".ckforge/local"))
+    ? readdirSync(join(root, ".ckforge/local")).filter((name) => name.startsWith("lock"))
+    : [];
 
 type T = { after(fn: () => void): void };
 
@@ -161,15 +169,14 @@ test("a second operation is refused while the lock is held, and is told who hold
         return true;
       },
     );
-    assert.ok(existsSync(join(root, LOCK)), "the first holder still has the lock");
+    assert.equal(lockFiles(root).length, 1, "the first holder still has the lock, and the refused one left nothing");
   });
   assert.ok(!existsSync(join(root, ".ckforge")));
 });
 
 test("a lock left by a dead process is detected and cleared", (t) => {
   const root = seed(t);
-  const dead = spawnSync(process.execPath, ["-e", ""]).pid;
-  writeFiles(root, { [LOCK]: JSON.stringify({ pid: dead, command: "init", startedAt: "2026-01-01T00:00:00.000Z" }) });
+  plantLock(root, { pid: deadPid(), startedAt: "2026-01-01T00:00:00.000Z" });
   assert.equal(
     withProject(root, "doctor", () => "ran"),
     "ran",
@@ -217,4 +224,153 @@ test("a damaged journal stops the command and is left for a person to look at", 
   writeFiles(root, { [JOURNAL]: "{ not json" });
   assert.throws(() => withProject(root, "init", () => {}), JournalError);
   assert.equal(read(root, JOURNAL), "{ not json");
+});
+
+test("the lock of a live process is never taken away, and the message says how to clear a lock by hand", (t) => {
+  const root = seed(t);
+  const path = plantLock(root, { pid: process.pid, command: "uninstall" });
+  assert.throws(
+    () => withProject(root, "init", () => {}),
+    (error: unknown) => {
+      assert.ok(error instanceof LockHeldError);
+      assert.match(error.message, /"uninstall"/);
+      assert.ok(error.message.includes(path), "it names the file to delete if no command is running");
+      return true;
+    },
+  );
+  assert.deepEqual(lockFiles(root), [path.split("/").at(-1)]);
+});
+
+test("a lock written on another machine or container is treated as held, because its process cannot be checked", (t) => {
+  const root = seed(t);
+  plantLock(root, { pid: deadPid(), host: "another-machine" });
+  assert.throws(() => withProject(root, "init", () => {}), LockHeldError);
+});
+
+// Starts several processes at the same moment. At most one may be inside at any time.
+async function contend(root: string, count: number): Promise<number[]> {
+  const startAt = Date.now() + 400;
+  const runs = Array.from(
+    { length: count },
+    () =>
+      new Promise<number>((done) => {
+        const proc = spawn(
+          process.execPath,
+          ["--experimental-strip-types", "--no-warnings", lockChild, String(startAt)],
+          {
+            cwd: root,
+            stdio: "ignore",
+          },
+        );
+        proc.on("exit", (code) => done(code ?? -1));
+      }),
+  );
+  return Promise.all(runs);
+}
+
+test("processes that start together never hold the lock at the same time, with or without a stale lock", async (t) => {
+  for (let round = 0; round < 4; round += 1) {
+    const root = seed(t);
+    if (round % 2 === 1) plantLock(root, { pid: deadPid() });
+    const codes = await contend(root, 8);
+    assert.ok(!codes.includes(3), `round ${round}: two processes were inside at once (${codes})`);
+    assert.ok(
+      codes.every((code) => code === 0 || code === 4),
+      `round ${round}: unexpected exit codes ${codes}`,
+    );
+    assert.ok(codes.includes(0), `round ${round}: nobody got the lock (${codes})`);
+    assert.deepEqual(lockFiles(root), [], `round ${round}: no lock is left behind`);
+  }
+});
+
+// A journal is planted by hand here, to test recovery against states a crash cannot easily produce.
+const b64 = (text: string) => Buffer.from(text).toString("base64");
+function plantJournal(root: string, steps: unknown[]): void {
+  writeFiles(root, {
+    [JOURNAL]: JSON.stringify({ schema: 1, id: "abcd1234", command: "init", startedAt: "x", steps }),
+  });
+}
+
+test("recovery leaves alone a file whose permissions were changed after the crash", (t) => {
+  const root = seed(t);
+  writeFileSync(join(root, "replace.txt"), "new\n");
+  chmodSync(join(root, "replace.txt"), 0o600);
+  plantJournal(root, [
+    {
+      kind: "write",
+      path: "replace.txt",
+      before: { data: b64("old\n"), mode: 0o644 },
+      after: { data: b64("new\n"), mode: 0o644 },
+    },
+  ]);
+  const recovered = recoverNow(root);
+  assert.deepEqual(recovered?.conflicts, ["replace.txt"]);
+  assert.equal(read(root, "replace.txt"), "new\n");
+  assert.equal(statSync(join(root, "replace.txt")).mode & 0o777, 0o600);
+});
+
+test("recovery undoes a change of permissions alone", (t) => {
+  const root = seed(t);
+  chmodSync(join(root, "keep.txt"), 0o755);
+  plantJournal(root, [
+    {
+      kind: "write",
+      path: "keep.txt",
+      before: { data: b64("keep\n"), mode: 0o644 },
+      after: { data: b64("keep\n"), mode: 0o755 },
+    },
+  ]);
+  assert.deepEqual(recoverNow(root)?.conflicts, []);
+  assert.equal(statSync(join(root, "keep.txt")).mode & 0o777, 0o644);
+});
+
+test("a journal that names a path outside the project, or inside .git, is refused before any step is taken", (t) => {
+  const hook = { data: b64("#!/bin/sh\necho hi\n"), mode: 0o755 };
+  const cases: [string, unknown[]][] = [
+    ["a folder outside", [{ kind: "rmdir", path: "../ckforge-outside-folder" }]],
+    ["a folder outside, made on undo", [{ kind: "mkdir", path: "/tmp/ckforge-abs-folder" }]],
+    ["a git hook", [{ kind: "remove", path: ".git/hooks/pre-commit", before: hook }]],
+    ["git config, another spelling", [{ kind: "remove", path: ".GIT/config", before: hook }]],
+    ["a nested repository", [{ kind: "remove", path: "vendor/lib/.git/hooks/post-checkout", before: hook }]],
+    ["git with a trailing dot", [{ kind: "remove", path: ".git./hooks/x", before: hook }]],
+    ["an unknown kind of step", [{ kind: "chown", path: "keep.txt" }]],
+    ["a mode that is not a mode", [{ kind: "remove", path: "x.txt", before: { data: b64("x"), mode: "rwx" } }]],
+    ["content that is not base64", [{ kind: "remove", path: "x.txt", before: { data: "%%%", mode: 0o644 } }]],
+    ["a step with no path", [{ kind: "rmdir" }]],
+  ];
+  for (const [label, steps] of cases) {
+    const root = seed(t);
+    mkdirSync(join(root, ".git/hooks"), { recursive: true });
+    plantJournal(root, [
+      {
+        kind: "write",
+        path: "keep.txt",
+        before: { data: b64("keep\n"), mode: 0o644 },
+        after: { data: b64("x\n"), mode: 0o644 },
+      },
+      ...steps,
+    ]);
+    writeFileSync(join(root, "keep.txt"), "x\n");
+    const before = snapshot(root);
+    assert.throws(() => recoverNow(root), JournalError, label);
+    assert.equal(
+      firstDifference(before, snapshot(root)),
+      null,
+      `${label}: nothing was touched, not even the valid step`,
+    );
+    assert.ok(!existsSync(join(root, "../ckforge-outside-folder")), label);
+    assert.ok(!existsSync("/tmp/ckforge-abs-folder"), label);
+  }
+});
+
+test("CKForge never writes inside .git, whatever the spelling", (t) => {
+  for (const path of [".git/config", ".GIT/hooks/pre-commit", "sub/.Git/x", ".git ./x"]) {
+    const root = seed(t);
+    mkdirSync(join(root, ".git"));
+    assert.throws(
+      () => withProject(root, "t", () => applyTransaction(root, "t", { writes: [{ path, content: "x" }] })),
+      UnsafePathError,
+      path,
+    );
+  }
 });

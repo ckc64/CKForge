@@ -57,6 +57,16 @@ function unrecorded(root: string, manifest: Manifest): { findings: Finding[]; no
   return { findings, notes };
 }
 
+// Files at paths CKForge would write, in a project where it is not installed. Each is the project's own, or one an
+// interrupted run wrote and someone changed since, which recovery leaves alone (TD-45). Either way init stops on it.
+function inTheWay(root: string): string[] {
+  return planInstall(root, shippedOps(), null).collisions.map(
+    (item) =>
+      `${item.path} is at a path CKForge uses, and init will stop on it. ` +
+      "Move it if it is yours, or delete it if an interrupted run left it and you do not want it.",
+  );
+}
+
 function print(io: Io, findings: Finding[]): void {
   for (const finding of findings) io.out(`  problem  ${finding.text}. Next: ${finding.next}`);
 }
@@ -105,6 +115,7 @@ export function doctor(args: string[], io: Io): number {
       });
     else if (findings.length === 0) {
       io.out('CKForge is not installed in this project. Run "ckforge init" to set it up.');
+      if (root) for (const note of inTheWay(root)) io.out(`  note     ${note}`);
       return EXIT.ok;
     }
   } else {

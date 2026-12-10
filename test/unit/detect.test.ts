@@ -9,6 +9,7 @@ import { detect } from "../../src/core/detect.ts";
 import { MANIFEST_PATH, MANIFEST_SCHEMA, newManifest, serializeManifest } from "../../src/core/manifest.ts";
 import { compareVersions, version } from "../../src/core/version.ts";
 import { fixtureNames, makeRepo, writeFiles } from "../helpers/fixtures.ts";
+import { plantLock } from "../helpers/lock.ts";
 import { firstDifference, snapshot } from "../helpers/snapshot.ts";
 
 const adapters = [claudeCode];
@@ -100,11 +101,11 @@ test("what a run that died left behind is noticed too: an empty state folder, or
   const deadLock = makeRepo("empty", t);
   // A process id far above any real one: nothing is running under it.
   const dead = { pid: 2 ** 30, command: "init", startedAt: "2026-12-10T00:00:00.000Z" };
-  writeFiles(deadLock, { ".ckforge/local/lock": JSON.stringify(dead) });
+  plantLock(deadLock, dead);
   assert.deepEqual(detect(deadLock, adapters).interrupted, { command: "init", startedAt: dead.startedAt });
 
   const liveLock = makeRepo("empty", t);
-  writeFiles(liveLock, { ".ckforge/local/lock": JSON.stringify({ ...dead, pid: process.pid }) });
+  plantLock(liveLock, { ...dead, pid: process.pid });
   assert.equal(detect(liveLock, adapters).interrupted, null, "a command that is running is not something left behind");
 });
 

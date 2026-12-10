@@ -138,6 +138,22 @@ test("a manifest that cannot be understood is an error, not an empty install", (
   }
 });
 
+test("a manifest that names a path outside the project or inside .git is refused", (t) => {
+  const entry = (path: string) => ({ path, class: "managed", adapter: "core", hash: "sha256:x" });
+  for (const manifest of [
+    { entries: [entry("../outside.md")], dirs: [] },
+    { entries: [entry("/etc/hosts")], dirs: [] },
+    { entries: [entry(".git/config")], dirs: [] },
+    { entries: [entry("a/../b.md")], dirs: [] },
+    { entries: [], dirs: [".git/hooks"] },
+    { entries: [], dirs: ["../up"] },
+  ]) {
+    const root = tempDir(t);
+    writeFiles(root, { [MANIFEST_PATH]: JSON.stringify({ schema: MANIFEST_SCHEMA, runtime: "0.0.0", ...manifest }) });
+    assert.throws(() => readManifest(root), ManifestError, JSON.stringify(manifest));
+  }
+});
+
 test("commit writes the files and the manifest as one unit", (t) => {
   const root = tempDir(t);
   const manifest = newManifest([fileEntry("a.md", "managed", "core", "a\n")]);

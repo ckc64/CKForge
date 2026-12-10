@@ -32,7 +32,10 @@ export function reportRecovery(io: Io, recovered: Recovery | null): void {
     `Note: an earlier "${recovered.command}" was interrupted here. The project was put back as it was before that run.`,
   );
   if (recovered.conflicts.length > 0) {
-    io.out(`These files were changed after it, so they were left as they are: ${recovered.conflicts.join(", ")}`);
+    // Nothing else keeps this list (TD-45): the files themselves are the record, and doctor notes any in CKForge's way.
+    io.out(
+      `These files were changed after it, so they were left as they are, and may still hold some of what it wrote: ${recovered.conflicts.join(", ")}. Check each one and keep only what you want.`,
+    );
   }
 }
 

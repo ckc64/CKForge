@@ -7,6 +7,7 @@ import { test } from "node:test";
 import { runCli } from "../helpers/cli.ts";
 import { makeRepo, writeFiles } from "../helpers/fixtures.ts";
 import { CONFIG, IGNORE, installedRepo, MANIFEST, RULE, RUNTIME, read, SETTINGS, SKILL } from "../helpers/install.ts";
+import { plantLock } from "../helpers/lock.ts";
 import { firstDifference, snapshot } from "../helpers/snapshot.ts";
 
 const there = (root: string, path: string) => existsSync(join(root, path));
@@ -172,7 +173,7 @@ test("a runtime that meets a manifest with a newer schema stops and removes noth
 test("an uninstall started while another command is running is refused", (t) => {
   const root = installedRepo("node-agent", t);
   const holder = { pid: process.pid, command: "init", startedAt: new Date().toISOString() };
-  writeFiles(root, { ".ckforge/local/lock": JSON.stringify(holder) });
+  plantLock(root, holder);
   const before = snapshot(root);
   const result = runCli(root, ["uninstall", "--yes"]);
   assert.equal(result.status, 1);

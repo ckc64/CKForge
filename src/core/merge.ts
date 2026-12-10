@@ -29,7 +29,9 @@ export type MergeResult =
 
 export type UnmergeResult =
   // `text` is the file without the entry. Null means the file held nothing else and can go.
-  // `exact` is true when the result is known to be what the file was before the entry was added.
+  // `exact` is true when `text` is the file before the entry was added, byte for byte: the recorded text was swapped
+  // back cleanly, or adding the entry to `text` gives the current file again. False when the file was reformatted
+  // since, and the entry was taken out of it as it is now.
   | { status: "removed"; text: string | null; exact: boolean }
   | { status: "missing" }
   | { status: "modified" }

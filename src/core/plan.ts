@@ -1,7 +1,7 @@
 // The install plan: for every file and entry this version ships, what would happen to it in this project.
 // Planning only reads. The result holds the changes to make and the manifest that would describe them,
 // so the same plan can be shown, confirmed and then applied as one unit.
-import { existsSync } from "node:fs";
+import { existsSync, lstatSync, readdirSync } from "node:fs";
 import { join } from "node:path";
 import type { TaggedOp } from "./adapter.ts";
 import { type FileChange, readProjectFile, type Transaction, UnsafePathError } from "./fsx.ts";
@@ -85,13 +85,15 @@ function openTarget(root: string, path: string): Target {
   }
 }
 
-// True when taking the given parts out of the text leaves nothing: the file holds only what CKForge added.
+// True when the file is byte for byte what CKForge writes into a project that does not have it: taking the parts out,
+// each one exactly, leaves nothing (TD-45). The same entries in any other layout were written by someone else, so the
+// file is theirs. This is the rule TD-39 applies to whole files: only an exact match is CKForge's.
 function holdsOnlyOurs(text: string | null, parts: MergedPartInput[]): boolean {
   let rest = text;
   for (const part of [...parts].reverse()) {
     if (rest === null) return false;
     const result = unmerge(rest, part.op, { created: true });
-    if (result.status !== "removed") return false;
+    if (result.status !== "removed" || !result.exact) return false;
     rest = result.text;
   }
   return rest === null;
@@ -111,13 +113,19 @@ export function planInstall(
   const entries = new Map<string, Entry>();
   const dirs = new Set(current?.dirs ?? []);
 
-  // Folders that will be made for a new file. For a file found in place, which folders were made is not known,
-  // so all of them are listed: uninstall only ever removes a folder that is empty.
-  const noteDirs = (path: string, all: boolean) => {
+  // Folders that will be made for a new file are CKForge's. For a file found in place, who made the folders around it
+  // is not known. Such a folder counts as CKForge's only when everything in it is (TD-45), checked once the plan is
+  // complete: a folder that held the user's own files must never be removed, even after they empty it.
+  const foundDirs = new Set<string>();
+  const noteDirs = (path: string, found: boolean) => {
     for (const dir of ancestors(path)) {
-      if (dir !== STATE_DIR && (all || !existsSync(join(root, dir)))) dirs.add(dir);
+      if (dir === STATE_DIR) continue;
+      if (!existsSync(join(root, dir))) dirs.add(dir);
+      else if (found) foundDirs.add(dir);
     }
   };
+  // Files that are CKForge's once the plan is applied: written by it, or found holding exactly what it writes.
+  const owned = new Set<string>();
 
   const targets = new Map<string, Target>();
   interface Draft {
@@ -142,6 +150,7 @@ export function planInstall(
         writes.push({ path: op.path, content: op.content, ...(op.mode === undefined ? {} : { mode: op.mode }) });
         noteDirs(op.path, false);
         entries.set(key, fresh);
+        owned.add(op.path);
       };
 
       let disk: { content: Buffer } | null;
@@ -164,6 +173,7 @@ export function planInstall(
       const onDisk = hashContent(disk.content);
       if (onDisk === fresh.hash) {
         entries.set(key, record ?? fresh);
+        owned.add(op.path);
         if (!record) noteDirs(op.path, true);
         item(record ? "keep" : "adopt", record ? "already in place" : "already here with CKForge's content");
       } else if (op.class === "seeded" && (install || record)) {
@@ -178,6 +188,7 @@ export function planInstall(
           item("create", "replaces CKForge's own earlier copy, which you had not changed");
         } else {
           entries.set(key, record);
+          owned.add(op.path);
           item("keep", "already in place");
         }
       } else if (record) {
@@ -244,6 +255,7 @@ export function planInstall(
     if (before?.class === "merged") created = before.created;
     else if (target?.original === null) created = true;
     else if (draft.adopted && !draft.added) created = holdsOnlyOurs(target?.text ?? null, draft.parts);
+    if (created) owned.add(draft.path);
     if (draft.adopted) noteDirs(draft.path, true);
     entries.set(key, mergedEntry(draft.path, draft.adapter, created, draft.parts));
   }
@@ -252,6 +264,26 @@ export function planInstall(
     writes.push({ path, content: target.text });
     noteDirs(path, false);
   }
+
+  // A folder found in place is CKForge's only when it holds nothing but CKForge's files and folders. An empty folder
+  // is not: CKForge never makes one. A link, or a folder that cannot be read, is not either. The look stops at the
+  // first thing that is not CKForge's, so a large folder of the user's is never read through.
+  const onlyOurs = (dir: string): boolean => {
+    try {
+      const names = readdirSync(join(root, dir));
+      return (
+        names.length > 0 &&
+        names.every((name) => {
+          const path = `${dir}/${name}`;
+          const stat = lstatSync(join(root, path));
+          return stat.isDirectory() ? onlyOurs(path) : stat.isFile() && owned.has(path);
+        })
+      );
+    } catch {
+      return false;
+    }
+  };
+  for (const dir of foundDirs) if (onlyOurs(dir)) dirs.add(dir);
 
   // What is on record and was not part of this plan stays on record.
   const planned = new Set(ops.map((op) => keyOf(op.adapter, op.path)));

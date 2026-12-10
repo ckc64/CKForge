@@ -5,7 +5,7 @@ type: feature
 feature: installer
 after: [S-006]
 priority: 1
-tests: [test/unit/merge-settings.test.ts, test/unit/merge-gitignore.test.ts, test/e2e/init-merge.test.ts]
+tests: [test/unit/merge-settings.test.ts, test/unit/merge-gitignore.test.ts, test/unit/merge-generated.test.ts, test/e2e/init-merge.test.ts]
 status: Done
 ---
 

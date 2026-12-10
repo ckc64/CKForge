@@ -113,6 +113,8 @@ One more entry, TD-42, checks the plan against the founder's original brief, whi
 
 TD-44 records the details settled while M1 was built: how entries are merged into the user's files and taken out again, what the manifest keeps, and what `doctor` reports.
 
+TD-45 answers an independent review of the M1 code: a rebuilt record takes only exact matches for CKForge's, the lock can never be held twice, the recovery journal is checked in full before it is used, permissions are kept through recovery, and nothing is ever written inside `.git`. It closes no question here.
+
 ---
 
 ## 4. Scheduled tests
@@ -132,6 +134,7 @@ Other checks on the roadmap that are not open questions:
 - Done on 2026-12-10: the hands on check of GSD Core and `bmad-loop`. It also covered how GSD Core reads test reports and how its guards block. The result, and what is borrowed, is in TD-21.
 - In M3b: confirm by recorded runs which mechanism refuses approval class commands in each permission mode, and do not arm the loop where none does (TD-35).
 - In M4: review the default limits of an unattended run against real runs (TD-35).
+- In M3a: a hook that writes state takes the same lock as any command, and waits at most half a second for it. Check that this is short enough when Claude Code runs several hooks at once, alongside OQ-30 (TD-45).
 - Before v0.4 is planned: research the six tools from the original brief that were never evaluated. CCUsage is looked at earlier, in v0.2 (TD-42).
 
 ---

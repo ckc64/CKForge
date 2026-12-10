@@ -1,7 +1,7 @@
 // S-009, TD-39 item 5: a lost or damaged manifest is rebuilt from what this version ships and from the entries
 // that identify themselves. A file at a CKForge path whose content is not ours is the user's: kept and reported.
 import assert from "node:assert/strict";
-import { rmSync, writeFileSync } from "node:fs";
+import { existsSync, rmSync, writeFileSync } from "node:fs";
 import { join } from "node:path";
 import { test } from "node:test";
 import type { Manifest } from "../../src/core/manifest.ts";
@@ -122,4 +122,41 @@ test("a file that was missing when the manifest was rebuilt is reported, and ini
   );
   assert.equal(runCli(root, ["init", "--yes"]).status, 0);
   assert.equal(runCli(root, ["doctor"]).status, 0);
+});
+
+test("after a rebuild, a file that holds only CKForge's entry but not in CKForge's own layout is not deleted", (t) => {
+  // CKForge would have written this file with two space indent. Written compact, someone else wrote it.
+  const { root } = setUp("empty", t);
+  writeFiles(root, { [SETTINGS]: JSON.stringify(JSON.parse(read(root, SETTINGS))) });
+  rmSync(join(root, MANIFEST));
+  assert.equal(runCli(root, ["doctor", "--repair"]).status, 0);
+  const entry = readManifestFile(root).entries.find((item) => item.path === SETTINGS);
+  assert.ok(
+    entry?.class === "merged" && entry.created === false,
+    "only a byte for byte match counts as made by CKForge",
+  );
+  assert.equal(runCli(root, ["uninstall", "--yes"]).status, 0);
+  assert.ok(existsSync(join(root, SETTINGS)), "the file stays, without CKForge's entry");
+  assert.ok(!read(root, SETTINGS).includes(".ckforge/bin"));
+});
+
+test("a folder that held the user's own files when the record was rebuilt is never removed by uninstall", (t) => {
+  const root = makeRepo("node-agent", t);
+  writeFiles(root, { ".claude/rules/team.md": "# Team rules\n" });
+  assert.equal(runCli(root, ["init", "--yes"]).status, 0);
+  rmSync(join(root, MANIFEST));
+  assert.equal(runCli(root, ["doctor", "--repair"]).status, 0);
+  assert.ok(!readManifestFile(root).dirs.includes(".claude/rules"), "the folder is not recorded as CKForge's");
+  rmSync(join(root, ".claude/rules/team.md"));
+  assert.equal(runCli(root, ["uninstall", "--yes"]).status, 0);
+  assert.ok(existsSync(join(root, ".claude/rules")), "the user's folder stays, even though it is empty now");
+});
+
+test("with the record intact, a folder that existed before init stays when it becomes empty", (t) => {
+  const root = makeRepo("node-agent", t);
+  writeFiles(root, { ".claude/rules/team.md": "# Team rules\n" });
+  assert.equal(runCli(root, ["init", "--yes"]).status, 0);
+  rmSync(join(root, ".claude/rules/team.md"));
+  assert.equal(runCli(root, ["uninstall", "--yes"]).status, 0);
+  assert.ok(existsSync(join(root, ".claude/rules")));
 });

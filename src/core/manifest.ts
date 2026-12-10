@@ -2,7 +2,7 @@
 // Update and uninstall work from it, so CKForge can change and remove its own files and never the user's.
 import { existsSync, readFileSync } from "node:fs";
 import { join } from "node:path";
-import { applyTransaction, type Transaction } from "./fsx.ts";
+import { applyTransaction, pathProblem, type Transaction } from "./fsx.ts";
 import { hashContent } from "./hash.ts";
 import type { MergeOp } from "./merge.ts";
 import { version } from "./version.ts";
@@ -127,6 +127,10 @@ function checkEntry(entry: unknown, index: number): Entry {
   const where = `entry ${index + 1}`;
   if (!isObject(entry) || !isString(entry.path) || !isString(entry.adapter))
     throw new ManifestError(`${where} is incomplete`);
+  // The manifest is committed with the project, so it may come from anyone. A path it names is acted on only when
+  // it is a plain path inside the project, outside git's own folder (TD-45).
+  const problem = pathProblem(entry.path);
+  if (problem) throw new ManifestError(`${where} names ${JSON.stringify(entry.path)}, and ${problem}`);
   if (entry.class === "managed" || entry.class === "seeded") {
     if (!isString(entry.hash)) throw new ManifestError(`${where} has no hash`);
     return entry as unknown as FileEntry;
@@ -165,6 +169,10 @@ export function readManifest(root: string): Manifest | null {
   if (!isString(raw.runtime) || !Array.isArray(raw.entries))
     throw new ManifestError("it has no runtime version or no entries");
   if (!Array.isArray(raw.dirs) || !raw.dirs.every(isString)) throw new ManifestError("it has no list of folders");
+  for (const dir of raw.dirs) {
+    const problem = pathProblem(dir);
+    if (problem) throw new ManifestError(`its list of folders names ${JSON.stringify(dir)}, and ${problem}`);
+  }
   return { schema, runtime: raw.runtime, dirs: raw.dirs, entries: raw.entries.map(checkEntry) };
 }
 

@@ -115,6 +115,14 @@ test("files that differ only in line ending style are not reported as modified",
   assert.equal(result.status, 0, result.stdout);
 });
 
+test("a file at a path CKForge uses is noted even when CKForge is not installed", (t) => {
+  // For example a file that an interrupted run wrote and the person then edited, so recovery left it alone.
+  const result = doctor(makeRepo("collision", t));
+  assert.equal(result.status, 0);
+  assert.match(result.stdout, /not installed/);
+  assert.match(result.stdout, /note\s+\.claude\/rules\/ckforge\.md is at a path CKForge uses.*init will stop/);
+});
+
 test("a project without CKForge is reported as such", (t) => {
   const result = doctor(makeRepo("node-agent", t));
   assert.equal(result.status, 0);

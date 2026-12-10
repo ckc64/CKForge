@@ -7,7 +7,7 @@ import { test } from "node:test";
 import { hashContent } from "../../src/core/hash.ts";
 import type { MergedEntry } from "../../src/core/manifest.ts";
 import { bundle, runCli } from "../helpers/cli.ts";
-import { fixtureNames, git, makeRepo, writeFiles } from "../helpers/fixtures.ts";
+import { fixtureNames, git, makeRepo } from "../helpers/fixtures.ts";
 import {
   CONFIG,
   expectedAdditions,
@@ -21,6 +21,7 @@ import {
   SETTINGS,
   SKILL,
 } from "../helpers/install.ts";
+import { plantLock } from "../helpers/lock.ts";
 import { differences, firstDifference, snapshot } from "../helpers/snapshot.ts";
 
 const pkg = JSON.parse(readFileSync(new URL("../../package.json", import.meta.url), "utf8")) as { version: string };
@@ -237,7 +238,7 @@ test("a second init started while one is running is refused", (t) => {
   const root = makeRepo("node-agent", t);
   // This test process is alive, so a lock in its name is a command that is still running.
   const holder = { pid: process.pid, command: "init", startedAt: new Date().toISOString() };
-  writeFiles(root, { ".ckforge/local/lock": JSON.stringify(holder) });
+  plantLock(root, holder);
   const before = snapshot(root);
   const result = runCli(root, ["init", "--yes"]);
   assert.equal(result.status, 1);
