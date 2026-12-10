@@ -1,0 +1,151 @@
+// S-007: CKForge's entries in files that belong to the user. Theirs stay exactly as they were.
+import assert from "node:assert/strict";
+import { existsSync, rmSync, writeFileSync } from "node:fs";
+import { join } from "node:path";
+import { test } from "node:test";
+import type { MergedEntry } from "../../src/core/manifest.ts";
+import { runCli } from "../helpers/cli.ts";
+import { makeRepo, writeFiles } from "../helpers/fixtures.ts";
+import { IGNORE, MANIFEST, RULE, RUNTIME, read, readManifestFile, SETTINGS } from "../helpers/install.ts";
+import { firstDifference, snapshot } from "../helpers/snapshot.ts";
+
+type T = Parameters<typeof makeRepo>[1];
+
+function installed(name: Parameters<typeof makeRepo>[0], t: T): string {
+  const root = makeRepo(name, t);
+  const result = runCli(root, ["init", "--yes"]);
+  assert.equal(result.status, 0, result.stderr);
+  return root;
+}
+
+const count = (text: string, piece: string) => text.split(piece).length - 1;
+const merged = (root: string, path: string) =>
+  readManifestFile(root).entries.find((entry) => entry.path === path) as MergedEntry;
+
+test("a hook entry is added to the user's settings, and their hooks, key order and formatting stay as they were", (t) => {
+  const pristine = makeRepo("node-agent", t);
+  const original = read(pristine, SETTINGS);
+  const root = installed("node-agent", t);
+  const text = read(root, SETTINGS);
+
+  const settings = JSON.parse(text);
+  assert.deepEqual(Object.keys(settings), ["permissions", "hooks"]);
+  assert.deepEqual(Object.keys(settings.hooks), ["PreToolUse", "SessionStart"], "ours comes after theirs");
+  assert.deepEqual(settings.permissions, { allow: ["Bash(npm test:*)"] });
+  assert.equal(settings.hooks.PreToolUse[0].hooks[0].command, "echo user-hook");
+  assert.equal(settings.hooks.SessionStart.length, 1);
+
+  const [part] = merged(root, SETTINGS).parts;
+  assert.ok(part);
+  assert.equal(count(text, part.text), 1);
+  assert.equal(text.replace(part.text, ""), original, "one insertion, and not a byte of theirs moved");
+  assert.ok(
+    text.includes('{ "type": "command", "command": "echo user-hook" }'),
+    "their one line object is still one line",
+  );
+  assert.match(text, /\n {8}"SessionStart": \[\n {12}\{/, "the entry follows the file's own four space indent");
+});
+
+test("an existing .gitignore gains one marked block and keeps every line it had", (t) => {
+  for (const name of ["gitignore", "mobile"] as const) {
+    const original = read(makeRepo(name, t), IGNORE);
+    const root = installed(name, t);
+    const text = read(root, IGNORE);
+    assert.ok(text.startsWith(original), name);
+    assert.equal(count(text, "# ckforge:start local-state"), 1);
+    assert.equal(count(text, "# ckforge:end local-state"), 1);
+    const block = text.slice(original.length).trim().split("\n");
+    assert.equal(block.length, 3);
+    assert.equal(block[1], ".ckforge/local/");
+    assert.equal(merged(root, IGNORE).created, false);
+  }
+});
+
+test("when neither file exists, each is created with only CKForge's entry", (t) => {
+  const root = installed("empty", t);
+  const ignore = read(root, IGNORE);
+  assert.match(ignore, /^# ckforge:start local-state[^\n]*\n\.ckforge\/local\/\n# ckforge:end local-state\n$/);
+  const settings = JSON.parse(read(root, SETTINGS));
+  assert.deepEqual(Object.keys(settings), ["hooks"]);
+  assert.deepEqual(Object.keys(settings.hooks), ["SessionStart"]);
+  assert.equal(merged(root, IGNORE).created, true);
+  assert.equal(merged(root, SETTINGS).created, true);
+});
+
+test("each entry can be recognised with no manifest: the hook by the runtime path, the block by its marker", (t) => {
+  const root = installed("node-agent", t);
+  const hook = JSON.parse(read(root, SETTINGS)).hooks.SessionStart[0];
+  assert.ok(JSON.stringify(hook).includes(RUNTIME));
+  assert.match(read(root, IGNORE), /^# ckforge:start local-state/m);
+
+  rmSync(join(root, MANIFEST));
+  const preview = runCli(root, ["init", "--dry-run"]);
+  assert.equal(preview.status, 0, preview.stderr);
+  for (const path of [SETTINGS, IGNORE]) {
+    assert.match(
+      preview.stdout,
+      new RegExp(`^\\s+record\\s+${path.replaceAll(".", "\\.")}\\s+merged`, "m"),
+      preview.stdout,
+    );
+  }
+  assert.ok(!/^\s+(create|merge)\s/m.test(preview.stdout), "nothing would be added a second time");
+});
+
+test("running init again adds nothing twice, with the manifest or without it", (t) => {
+  const root = installed("node-agent", t);
+  const once = { settings: read(root, SETTINGS), ignore: read(root, IGNORE) };
+
+  assert.equal(runCli(root, ["init", "--yes"]).status, 0);
+  assert.deepEqual({ settings: read(root, SETTINGS), ignore: read(root, IGNORE) }, once);
+
+  rmSync(join(root, MANIFEST));
+  const again = runCli(root, ["init", "--yes"]);
+  assert.equal(again.status, 0, again.stderr);
+  assert.deepEqual({ settings: read(root, SETTINGS), ignore: read(root, IGNORE) }, once);
+  assert.equal(count(once.settings, RUNTIME), 1);
+  assert.ok(existsSync(join(root, MANIFEST)), "and the record is back");
+});
+
+test("a settings file that cannot be parsed is not touched: init reports it, skips that entry and does the rest", (t) => {
+  const root = makeRepo("node-agent", t);
+  const broken = '{ "hooks": { not json';
+  writeFileSync(join(root, SETTINGS), broken);
+  const result = runCli(root, ["init", "--yes"]);
+  assert.equal(result.status, 0, result.stderr);
+  assert.equal(read(root, SETTINGS), broken);
+  assert.match(result.stdout, /^\s+skip\s+\.claude\/settings\.json\s+merged\s+it is not valid JSON/m);
+  assert.match(result.stdout, /Skipped \.claude\/settings\.json/);
+  assert.ok(existsSync(join(root, RULE)), "the rest was installed");
+  assert.ok(!readManifestFile(root).entries.some((entry) => entry.path === SETTINGS), "nothing is recorded for it");
+  const doctor = runCli(root, ["doctor"]);
+  assert.equal(doctor.status, 1);
+  assert.match(doctor.stdout, /problem\s+\.claude\/settings\.json was left out: it is not valid JSON/);
+
+  // Once the person has mended the file, the same command adds what was skipped.
+  writeFiles(root, { [SETTINGS]: '{ "hooks": {} }\n' });
+  assert.equal(runCli(root, ["init", "--yes"]).status, 0);
+  assert.equal(JSON.parse(read(root, SETTINGS)).hooks.SessionStart.length, 1);
+  assert.equal(merged(root, SETTINGS).parts.length, 1);
+});
+
+test("an entry of ours that the user changed is left alone and not added beside itself", (t) => {
+  const root = installed("node-agent", t);
+  const changed = read(root, SETTINGS).replace("hook claude-code SessionStart", "hook claude-code SessionStart --mine");
+  writeFiles(root, { [SETTINGS]: changed });
+  const before = snapshot(root);
+  const result = runCli(root, ["init", "--yes"]);
+  assert.equal(result.status, 0, result.stderr);
+  assert.equal(firstDifference(before, snapshot(root)), null);
+  assert.equal(count(read(root, SETTINGS), RUNTIME), 1);
+});
+
+test("a settings file with comments keeps them", (t) => {
+  const root = makeRepo("node-agent", t);
+  const commented = '{\n  // my own notes\n  "model": "x" /* keep */\n}\n';
+  writeFiles(root, { [SETTINGS]: commented });
+  assert.equal(runCli(root, ["init", "--yes"]).status, 0);
+  const text = read(root, SETTINGS);
+  assert.ok(text.includes("// my own notes") && text.includes("/* keep */"));
+  const [part] = merged(root, SETTINGS).parts;
+  assert.equal(text.replace(part?.text ?? "", part?.replaced ?? ""), commented);
+});
