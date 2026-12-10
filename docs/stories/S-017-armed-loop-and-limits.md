@@ -26,6 +26,6 @@ As a developer I want a running loop to stay inside limits that the CLI counts i
 - Milestone M2. Covers exit criteria 11 and 12.
 - TD-26 item 3, TD-34 item 2 and TD-35 item 2. The preconditions of an unattended run, `doctor --unattended` and the run record come in M3b.
 
-<!-- ckforge:record:start -->
+<!-- doggo-stack:record:start -->
 <!-- written by the CLI at Done. Do not edit. -->
-<!-- ckforge:record:end -->
+<!-- doggo-stack:record:end -->

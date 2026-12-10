@@ -10,12 +10,12 @@ status: Approved
 ---
 
 ## Story
-As a developer I want to see exactly what CKForge would write before it writes anything so that I can decide with the facts in front of me.
+As a developer I want to see exactly what DOGGO Stack would write before it writes anything so that I can decide with the facts in front of me.
 
 ## Acceptance criteria
 | ID | Criterion | Verified by |
 |---|---|---|
-| AC-1 | Detection only reads. It reports whether this is a git repo, the Node version, the agent setup it found, an existing CKForge install and any file already at a target path | test |
+| AC-1 | Detection only reads. It reports whether this is a git repo, the Node version, the agent setup it found, an existing DOGGO Stack install and any file already at a target path | test |
 | AC-2 | The Claude Code adapter returns a plan of file operations for the placeholder bundle (one rule file, one skill, one hook entry). It writes nothing itself | test |
 | AC-3 | `init --dry-run` prints every create, merge and skip with its ownership class. The tree is byte identical afterwards, on every fixture | test |
 | AC-4 | Outside a git repo `init` stops and says why | test |
@@ -26,6 +26,6 @@ As a developer I want to see exactly what CKForge would write before it writes a
 - Milestone M1. Covers exit criteria 1 and 16.
 - TD-20 (git is required) and TD-40 (the adapter contract).
 
-<!-- ckforge:record:start -->
+<!-- doggo-stack:record:start -->
 <!-- written by the CLI at Done. Do not edit. -->
-<!-- ckforge:record:end -->
+<!-- doggo-stack:record:end -->

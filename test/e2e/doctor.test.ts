@@ -49,7 +49,7 @@ test("a missing file is reported, and init puts it back", (t) => {
   const result = doctor(root);
   assert.equal(result.status, 1);
   assert.match(result.stdout, finding(`missing: ${literal(SKILL)}`));
-  assert.match(result.stdout, /ckforge init/);
+  assert.match(result.stdout, /doggo-stack init/);
   assert.equal(runCli(root, ["init", "--yes"]).status, 0);
   assert.equal(doctor(root).status, 0);
 });
@@ -70,13 +70,13 @@ test("a merged entry that was changed or taken out is reported", (t) => {
       "hook claude-code SessionStart --mine",
     ),
   });
-  assert.match(doctor(changed).stdout, finding(`CKForge's entry in ${literal(SETTINGS)} was changed`));
+  assert.match(doctor(changed).stdout, finding(`DOGGO Stack's entry in ${literal(SETTINGS)} was changed`));
 
   const removed = installedRepo("gitignore", t);
-  writeFiles(removed, { [IGNORE]: read(removed, IGNORE).replace(/\n?# ckforge:start[\s\S]*$/, "") });
+  writeFiles(removed, { [IGNORE]: read(removed, IGNORE).replace(/\n?# doggo-stack:start[\s\S]*$/, "") });
   const result = doctor(removed);
   assert.equal(result.status, 1);
-  assert.match(result.stdout, finding(`CKForge's entry is missing from ${literal(IGNORE)}`));
+  assert.match(result.stdout, finding(`DOGGO Stack's entry is missing from ${literal(IGNORE)}`));
 });
 
 test("an old Node version is reported", (t) => {
@@ -99,7 +99,7 @@ test("an old Node version is reported", (t) => {
 });
 
 test("a folder that is not a git repo is reported, and nothing is created", (t) => {
-  const dir = realpathSync(mkdtempSync(join(tmpdir(), "ckforge-nogit-")));
+  const dir = realpathSync(mkdtempSync(join(tmpdir(), "doggo-stack-nogit-")));
   t.after(() => rmSync(dir, { recursive: true, force: true }));
   for (const args of [[], ["--repair"]]) {
     const result = doctor(dir, ...args);
@@ -116,15 +116,15 @@ test("files that differ only in line ending style are not reported as modified",
   assert.equal(result.status, 0, result.stdout);
 });
 
-test("a file at a path CKForge uses is noted even when CKForge is not installed", (t) => {
+test("a file at a path DOGGO Stack uses is noted even when DOGGO Stack is not installed", (t) => {
   // For example a file that an interrupted run wrote and the person then edited, so recovery left it alone.
   const result = doctor(makeRepo("collision", t));
   assert.equal(result.status, 0);
   assert.match(result.stdout, /not installed/);
-  assert.match(result.stdout, /note\s+\.claude\/rules\/ckforge\.md is at a path CKForge uses.*init will stop/);
+  assert.match(result.stdout, /note\s+\.claude\/rules\/doggo-stack\.md is at a path DOGGO Stack uses.*init will stop/);
 });
 
-test("a project without CKForge is reported as such", (t) => {
+test("a project without DOGGO Stack is reported as such", (t) => {
   const result = doctor(makeRepo("node-agent", t));
   assert.equal(result.status, 0);
   assert.match(result.stdout, /not installed/);
@@ -157,7 +157,7 @@ test("doctor changes nothing unless --repair is given, whatever state it finds",
   }
 });
 
-test("a manifest written by a newer CKForge is reported, and even --repair leaves it alone", (t) => {
+test("a manifest written by a newer DOGGO Stack is reported, and even --repair leaves it alone", (t) => {
   const root = installedRepo("node-agent", t);
   writeFileSync(
     join(root, MANIFEST),
@@ -167,7 +167,7 @@ test("a manifest written by a newer CKForge is reported, and even --repair leave
   for (const args of [[], ["--repair"]]) {
     const result = doctor(root, ...args);
     assert.equal(result.status, 1);
-    assert.match(result.stdout, finding("newer CKForge"));
+    assert.match(result.stdout, finding("newer DOGGO Stack"));
     assert.equal(firstDifference(before, snapshot(root)), null);
   }
 });

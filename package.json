@@ -1,12 +1,12 @@
 {
-  "name": "ckforge",
+  "name": "doggo-stack",
   "version": "0.0.0",
   "private": true,
   "description": "AI engineering workflow toolkit: a verified story loop for coding agents.",
   "license": "MIT",
   "type": "module",
   "bin": {
-    "ckforge": "dist/ckforge.mjs"
+    "doggo-stack": "dist/doggo-stack.mjs"
   },
   "files": [
     "dist",

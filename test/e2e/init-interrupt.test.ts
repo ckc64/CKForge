@@ -22,8 +22,8 @@ for (const name of ["empty", "node-agent", "gitignore"] as const) {
       if (completed) break;
       assert.equal(cut.status, CRASHED, cut.stderr);
 
-      // Did the cut leave a visible change in the project, outside CKForge's own state folder?
-      const visible = firstDifference(old, snapshot(root, [".git", ".ckforge"])) !== null;
+      // Did the cut leave a visible change in the project, outside DOGGO Stack's own state folder?
+      const visible = firstDifference(old, snapshot(root, [".git", ".doggo-stack"])) !== null;
 
       // The next command is an `init` that the person then declines: it recovers, and adds nothing of its own.
       const next = runCli(root, ["init"], { input: "n\n" });

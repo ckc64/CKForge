@@ -8,11 +8,11 @@ const hookOp: MergeOp = {
   format: "json-array-entry",
   pointer: ["hooks", "SessionStart"],
   value: {
-    hooks: [{ type: "command", command: 'node "$DIR/.ckforge/bin/ckforge.mjs" hook claude-code SessionStart' }],
+    hooks: [{ type: "command", command: 'node "$DIR/.doggo-stack/bin/doggo-stack.mjs" hook claude-code SessionStart' }],
   },
-  marker: ".ckforge/bin/ckforge.mjs",
+  marker: ".doggo-stack/bin/doggo-stack.mjs",
 };
-const blockOp: MergeOp = { format: "block", id: "local-state", comment: "#", lines: [".ckforge/local/"] };
+const blockOp: MergeOp = { format: "block", id: "local-state", comment: "#", lines: [".doggo-stack/local/"] };
 
 // A small, fast, seeded generator (mulberry32).
 function generator(seed: number) {
@@ -71,7 +71,7 @@ function settingsText(g: Gen): Styled {
   return { text, data };
 }
 
-// Empty lists and objects on CKForge's path cannot be told apart from ones CKForge made, without a record.
+// Empty lists and objects on DOGGO Stack's path cannot be told apart from ones DOGGO Stack made, without a record.
 function withoutEmptyPath(data: unknown): unknown {
   const copy = structuredClone(data) as Record<string, Record<string, unknown[]>>;
   const hooks = copy.hooks;

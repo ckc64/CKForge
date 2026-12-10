@@ -3,7 +3,7 @@ import assert from "node:assert/strict";
 import { test } from "node:test";
 import { type MergeOp, merge, unmerge } from "../../src/core/merge.ts";
 
-const op: MergeOp = { format: "block", id: "local-state", comment: "#", lines: [".ckforge/local/"] };
+const op: MergeOp = { format: "block", id: "local-state", comment: "#", lines: [".doggo-stack/local/"] };
 
 function added(current: string | null) {
   const result = merge(current, op);
@@ -23,17 +23,20 @@ test("the block is added at the end and every line the file had is kept", () => 
   const original = "# dependencies\nnode_modules/\n\n# local\n.env\n";
   const result = added(original);
   assert.ok(result.text.startsWith(original));
-  assert.match(result.added, /^# ckforge:start local-state.*\n\.ckforge\/local\/\n# ckforge:end local-state\n$/);
+  assert.match(
+    result.added,
+    /^# doggo-stack:start local-state.*\n\.doggo-stack\/local\/\n# doggo-stack:end local-state\n$/,
+  );
   assert.equal(result.text, original + result.added);
 });
 
 test("a file with no newline at the end gets one before the block, and loses it again on removal", () => {
   const original = "node_modules/\n*.log";
   const result = added(original);
-  assert.ok(result.text.startsWith("node_modules/\n*.log\n# ckforge:start"));
+  assert.ok(result.text.startsWith("node_modules/\n*.log\n# doggo-stack:start"));
   assert.equal(removed(result.text, false, { text: result.added, replaced: result.replaced }).text, original);
   // The block says in its first line that it brought that line ending, so it can go even with no record.
-  assert.match(result.added, /^\n# ckforge:start local-state \+eol /);
+  assert.match(result.added, /^\n# doggo-stack:start local-state \+eol /);
   const unrecorded = removed(result.text);
   assert.equal(unrecorded.text, original);
   assert.equal(unrecorded.exact, true);
@@ -48,7 +51,7 @@ test("when the file does not exist it is created with only the block", () => {
   assert.equal(removed(result.text, true).text, null, "and removed again when nothing else is in it");
 });
 
-test("a file CKForge created is kept when the user added to it", () => {
+test("a file DOGGO Stack created is kept when the user added to it", () => {
   const extended = `${added(null).text}node_modules/\n`;
   assert.equal(removed(extended, true).text, "node_modules/\n");
 });
@@ -60,13 +63,13 @@ test("adding it again changes nothing", () => {
 test("windows line endings are kept", () => {
   const original = "node_modules/\r\n.env\r\n";
   const result = added(original);
-  assert.ok(result.text.endsWith("# ckforge:end local-state\r\n"));
+  assert.ok(result.text.endsWith("# doggo-stack:end local-state\r\n"));
   assert.ok(!result.added.replaceAll("\r\n", "").includes("\n"), "every line ending in the block matches the file");
   assert.equal(removed(result.text).text, original);
 });
 
 test("a block the user changed is left in place", () => {
-  const changed = added("a\n").text.replace(".ckforge/local/", ".ckforge/");
+  const changed = added("a\n").text.replace(".doggo-stack/local/", ".doggo-stack/");
   assert.equal(merge(changed, op).status, "modified");
   assert.equal(unmerge(changed, op, { created: false }).status, "modified");
 });

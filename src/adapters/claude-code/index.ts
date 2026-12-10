@@ -59,7 +59,7 @@ export const claudeCode: Adapter = {
         kind: "merge",
         path: ".claude/settings.json",
         id: `hook:${event}`,
-        note: `one hook entry (${name}) that calls the CKForge runtime`,
+        note: `one hook entry (${name}) that calls the DOGGO Stack runtime`,
         op: {
           format: "json-array-entry",
           pointer: ["hooks", name],

@@ -10,7 +10,7 @@ status: Done
 ---
 
 ## Story
-As a developer using CKForge I want each story kept as one readable Markdown file that the CLI can check so that people, agents and the CLI all work from the same record.
+As a developer using DOGGO Stack I want each story kept as one readable Markdown file that the CLI can check so that people, agents and the CLI all work from the same record.
 
 ## Acceptance criteria
 | ID | Criterion | Verified by |
@@ -26,6 +26,6 @@ As a developer using CKForge I want each story kept as one readable Markdown fil
 - Milestone M2. Serves exit criteria 5, 10 and 13.
 - TD-25, TD-36 item 4 and TD-43. The YAML library is chosen here. It is the second and last library that TD-04 allows to be bundled. As TD-44 does for JSON, the CLI writes its own fields as whole lines and never rewrites the author's text.
 
-<!-- ckforge:record:start -->
+<!-- doggo-stack:record:start -->
 <!-- written by the CLI at Done. Do not edit. -->
-<!-- ckforge:record:end -->
+<!-- doggo-stack:record:end -->

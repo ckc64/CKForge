@@ -6,8 +6,8 @@ import { type MergeOp, merge, unmerge } from "../../src/core/merge.ts";
 const op: MergeOp = {
   format: "json-array-entry",
   pointer: ["hooks", "SessionStart"],
-  value: { hooks: [{ type: "command", command: 'node "$DIR/.ckforge/bin/ckforge.mjs" hook start' }] },
-  marker: ".ckforge/bin/ckforge.mjs",
+  value: { hooks: [{ type: "command", command: 'node "$DIR/.doggo-stack/bin/doggo-stack.mjs" hook start' }] },
+  marker: ".doggo-stack/bin/doggo-stack.mjs",
 };
 
 // The user's file, with four space indent and their own hook.
@@ -145,7 +145,7 @@ test("removal after the file was reformatted still takes the entry out", () => {
   assert.equal(parsed.hooks.PreToolUse[0].hooks[0].command, "echo user-hook");
 });
 
-test("a file CKForge created is removed when it holds nothing else, and kept when the user added to it", () => {
+test("a file DOGGO Stack created is removed when it holds nothing else, and kept when the user added to it", () => {
   const created = added(null).text;
   assert.equal(removed(created, true).text, null, "nothing else in it: the file goes");
   const extended = created.replace('{\n  "hooks"', '{\n  "model": "x",\n  "hooks"');
@@ -189,7 +189,7 @@ test("the record of how many parents were made decides what goes with the entry"
   const tidied = kept.text.replace('"model": "x"', '"model": "y"');
   const back = removed(tidied, false, { text: "no longer in the file", replaced: "", depth: kept.depth });
   assert.deepEqual(JSON.parse(back.text ?? ""), { hooks: {}, model: "y" });
-  // Here CKForge made "hooks" itself, so it goes too.
+  // Here DOGGO Stack made "hooks" itself, so it goes too.
   const ours = added('{\n  "model": "x"\n}\n');
   assert.equal(ours.depth, 2);
   const gone = removed(ours.text, false, { text: "no longer in the file", replaced: "", depth: ours.depth });

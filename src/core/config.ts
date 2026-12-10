@@ -1,6 +1,6 @@
-// The project's own settings, in .ckforge/config.json (TD-24, TD-27, TD-35, TD-37, TD-46).
-// `init` writes the file once, and from then on it is the project's: CKForge reads it and never writes it again.
-// It is read strictly. A setting CKForge does not know, or a value of the wrong kind, is refused with the setting
+// The project's own settings, in .doggo-stack/config.json (TD-24, TD-27, TD-35, TD-37, TD-46).
+// `init` writes the file once, and from then on it is the project's: DOGGO Stack reads it and never writes it again.
+// It is read strictly. A setting DOGGO Stack does not know, or a value of the wrong kind, is refused with the setting
 // and what is wrong, so a typo can never quietly switch a check off.
 import { lstatSync, readdirSync, readFileSync } from "node:fs";
 import { join } from "node:path";
@@ -11,7 +11,7 @@ import { globProblem } from "./glob.ts";
 export const CONFIG_SCHEMA = 1;
 export const DEFAULT_WORKSPACE = "docs";
 // The workspace when docs/stories or docs/memory already holds the project's own files (TD-24).
-export const FALLBACK_WORKSPACE = "docs/ckforge";
+export const FALLBACK_WORKSPACE = "docs/doggo-stack";
 export const DEFAULT_TIMEOUT_MINUTES = 10;
 const MAX_TIMEOUT_MINUTES = 24 * 60;
 
@@ -62,7 +62,7 @@ export const DEFAULT_TEST_PATHS = [
 
 // Changes a person must see, when the config does not say: CI, and the files that decide what a gate command
 // really runs, since `npm test` can be weakened without touching the gate. Wide on purpose, for every stack.
-// CKForge's own files and the agent's settings are protected whatever this list says (TD-35, item 5).
+// DOGGO Stack's own files and the agent's settings are protected whatever this list says (TD-35, item 5).
 export const DEFAULT_SENSITIVE_PATHS = [
   ".github/workflows/**",
   ".gitlab-ci.yml",
@@ -195,8 +195,8 @@ function readPaths(value: unknown, bad: Bad): Config["paths"] {
     const problem = pathProblem(paths.workspace);
     if (problem) bad("paths.workspace", `cannot be used: ${problem}. Fix it, then try again.`);
     workspace = paths.workspace as string;
-    if (workspace === ".ckforge" || workspace.startsWith(".ckforge/"))
-      bad("paths.workspace", "cannot be used: it is inside .ckforge, which holds CKForge's own files.");
+    if (workspace === ".doggo-stack" || workspace.startsWith(".doggo-stack/"))
+      bad("paths.workspace", "cannot be used: it is inside .doggo-stack, which holds DOGGO Stack's own files.");
   }
   return {
     workspace,
@@ -243,7 +243,7 @@ export function parseConfig(text: string): Config {
   const schema = data.schema;
   if (typeof schema === "number" && Number.isInteger(schema) && schema > CONFIG_SCHEMA)
     throw new ConfigError(
-      `${CONFIG_PATH} was written for a newer CKForge: its schema is ${schema}, and this one reads ${CONFIG_SCHEMA}. Use the newer version here.`,
+      `${CONFIG_PATH} was written for a newer DOGGO Stack: its schema is ${schema}, and this one reads ${CONFIG_SCHEMA}. Use the newer version here.`,
     );
   if (schema !== CONFIG_SCHEMA) bad("schema", `must be ${CONFIG_SCHEMA}. It is ${describe(schema)}.`);
   onlyKnown(data, ["schema", "gates", "paths", "loop"], "", bad);
@@ -308,9 +308,9 @@ export function proposeGates(root: string): { gates: Gate[]; note: string | null
     if (!(error instanceof UnsafePathError)) throw error;
     file = null;
   }
-  if (!file) return { gates: [], note: "This is not a Node project, so CKForge proposes no gates." };
+  if (!file) return { gates: [], note: "This is not a Node project, so DOGGO Stack proposes no gates." };
   const pkg = isObjectJson(file.content.toString("utf8"));
-  if (!pkg) return { gates: [], note: "package.json cannot be read, so CKForge proposes no gates." };
+  if (!pkg) return { gates: [], note: "package.json cannot be read, so DOGGO Stack proposes no gates." };
   const scripts = isObject(pkg.scripts) ? pkg.scripts : {};
   const manager = packageManager(root, pkg);
   const usable = (script: unknown) => typeof script === "string" && script.trim() !== "";
@@ -326,7 +326,7 @@ export function proposeGates(root: string): { gates: Gate[]; note: string | null
   else if (usable(scripts.test))
     gates.push({ name: "test", command: scriptCommand(manager, "test"), timeoutMinutes: DEFAULT_TIMEOUT_MINUTES });
   if (gates.length === 0 && notes.length === 0)
-    notes.push('package.json has no "lint" or "test" script, so CKForge proposes no gates.');
+    notes.push('package.json has no "lint" or "test" script, so DOGGO Stack proposes no gates.');
   return { gates, note: notes.length > 0 ? notes.join(" ") : null };
 }
 
@@ -345,10 +345,10 @@ function looksLikeStory(root: string, path: string): boolean {
   }
 }
 
-// The memory files CKForge keeps in the workspace (ARCHITECTURE section 8).
+// The memory files DOGGO Stack keeps in the workspace (ARCHITECTURE section 8).
 const MEMORY_FILES = ["PROJECT.md", "DECISIONS.md", "LEARNINGS.md"];
 
-// The first thing in a folder that is not CKForge's, or null. A missing folder holds nothing. Hidden files,
+// The first thing in a folder that is not DOGGO Stack's, or null. A missing folder holds nothing. Hidden files,
 // such as the ones some file managers add, do not count. A folder that is a file is in the way itself.
 function firstForeign(root: string, folder: string, ours: (path: string) => boolean): string | null {
   const stat = lstatSync(join(root, folder), { throwIfNoEntry: false });
@@ -364,8 +364,8 @@ function firstForeign(root: string, folder: string, ours: (path: string) => bool
   return null;
 }
 
-// TD-24: the workspace is docs, unless docs/stories or docs/memory already holds files that are not CKForge's.
-// Stories and memory that CKForge made, for example before an uninstall, do not count.
+// TD-24: the workspace is docs, unless docs/stories or docs/memory already holds files that are not DOGGO Stack's.
+// Stories and memory that DOGGO Stack made, for example before an uninstall, do not count.
 export function proposeWorkspace(root: string): { workspace: string; note: string | null } {
   const checks: [string, (path: string) => boolean][] = [
     [`${DEFAULT_WORKSPACE}/stories`, (path) => looksLikeStory(root, path)],
@@ -376,7 +376,7 @@ export function proposeWorkspace(root: string): { workspace: string; note: strin
     if (foreign)
       return {
         workspace: FALLBACK_WORKSPACE,
-        note: `${folder} already holds files of yours, such as ${foreign}, so CKForge keeps its own in ${FALLBACK_WORKSPACE}.`,
+        note: `${folder} already holds files of yours, such as ${foreign}, so DOGGO Stack keeps its own in ${FALLBACK_WORKSPACE}.`,
       };
   }
   return { workspace: DEFAULT_WORKSPACE, note: null };

@@ -10,7 +10,7 @@ status: Done
 ---
 
 ## Story
-As a developer running CKForge in my repo I want an interrupted command to leave my files as they were or fully changed so that a crash never costs me work.
+As a developer running DOGGO Stack in my repo I want an interrupted command to leave my files as they were or fully changed so that a crash never costs me work.
 
 ## Acceptance criteria
 | ID | Criterion | Verified by |
@@ -25,6 +25,6 @@ As a developer running CKForge in my repo I want an interrupted command to leave
 - Milestone M1. The mechanism behind exit criteria 7 and 14.
 - TD-39, items 1, 2 and 7. Lives in `src/core/fsx.ts`.
 
-<!-- ckforge:record:start -->
+<!-- doggo-stack:record:start -->
 <!-- written by the CLI at Done. Do not edit. -->
-<!-- ckforge:record:end -->
+<!-- doggo-stack:record:end -->

@@ -20,10 +20,10 @@ const content = loadContent();
 const runtime = Buffer.from("#!/usr/bin/env node\n// a stand in for the runtime\n");
 const ops = () => desiredOps([claudeCode], content, runtime);
 
-const RULE = ".claude/rules/ckforge.md";
-const SKILL = ".claude/skills/ckf-placeholder/SKILL.md";
+const RULE = ".claude/rules/doggo-stack.md";
+const SKILL = ".claude/skills/doghouse/SKILL.md";
 const SETTINGS = ".claude/settings.json";
-const CONFIG = ".ckforge/config.json";
+const CONFIG = ".doggo-stack/config.json";
 
 const actions = (plan: Plan) => Object.fromEntries(plan.items.map((item) => [item.path, item.action]));
 const written = (plan: Plan) => (plan.tx.writes ?? []).map((change) => change.path).sort();
@@ -44,7 +44,7 @@ function installed(name: FixtureName, t: T): { root: string; plan: Plan } {
 }
 
 test("the content shipped is the placeholder bundle: one rule and one skill", () => {
-  assert.deepEqual(Object.keys(content).sort(), ["rules/ckforge.md", "skills/ckf-placeholder/SKILL.md"]);
+  assert.deepEqual(Object.keys(content).sort(), ["rules/doggo-stack.md", "skills/doghouse/SKILL.md"]);
 });
 
 test("the Claude Code adapter turns the bundle into a plan of three operations and writes nothing", (t) => {
@@ -77,7 +77,7 @@ test("core adds the runtime, the project config and the ignore block", () => {
       ["merge", ".gitignore", "merged"],
     ],
   );
-  assert.equal(RUNTIME_PATH, ".ckforge/bin/ckforge.mjs");
+  assert.equal(RUNTIME_PATH, ".doggo-stack/bin/doggo-stack.mjs");
   const [runtimeOp] = core;
   assert.ok(runtimeOp?.kind === "file" && runtimeOp.mode === 0o755, "the runtime can be run directly");
 });
@@ -107,11 +107,11 @@ test("in an empty repo everything is created, and the plan lists the folders it 
   );
   assert.deepEqual(written(plan), [RUNTIME_PATH, CONFIG, RULE, SETTINGS, SKILL, ".gitignore"].sort());
   assert.deepEqual(plan.manifest.dirs, [
-    ".ckforge/bin",
     ".claude",
     ".claude/rules",
     ".claude/skills",
-    ".claude/skills/ckf-placeholder",
+    ".claude/skills/doghouse",
+    ".doggo-stack/bin",
   ]);
   assert.equal(plan.manifest.entries.length, 6);
   assert.deepEqual(plan.collisions, []);
@@ -123,7 +123,7 @@ test("a file of the user's that takes an entry is merged into, not created", (t)
   const withSettings = planInstall(makeRepo("node-agent", t), ops(), null);
   assert.equal(actions(withSettings)[SETTINGS], "merge");
   assert.equal(actions(withSettings)[".gitignore"], "create");
-  assert.deepEqual(withSettings.manifest.dirs, [".ckforge/bin", ".claude/rules", ".claude/skills/ckf-placeholder"]);
+  assert.deepEqual(withSettings.manifest.dirs, [".claude/rules", ".claude/skills/doghouse", ".doggo-stack/bin"]);
   const settings = withSettings.manifest.entries.find((entry) => entry.path === SETTINGS) as MergedEntry;
   assert.equal(settings.created, false);
   assert.equal(settings.adapter, "claude-code");
@@ -150,7 +150,7 @@ test("a file of the user's at one of our paths is a collision", (t) => {
 
 test("our own content that is already in place is adopted, not rewritten", (t) => {
   const root = makeRepo("empty", t);
-  writeFiles(root, { [RULE]: content["rules/ckforge.md"] ?? "" });
+  writeFiles(root, { [RULE]: content["rules/doggo-stack.md"] ?? "" });
   const plan = planInstall(root, ops(), null);
   assert.equal(actions(plan)[RULE], "adopt");
   assert.ok(!written(plan).includes(RULE));
@@ -279,7 +279,7 @@ test("two entries for one file are added one after the other, in one write", (t)
 });
 
 test("a symbolic link at a target path, or on the way to it, is never written through", (t) => {
-  const outside = realpathSync(mkdtempSync(join(tmpdir(), "ckforge-outside-")));
+  const outside = realpathSync(mkdtempSync(join(tmpdir(), "doggo-stack-outside-")));
   t.after(() => rmSync(outside, { recursive: true, force: true }));
   const linkedFile = makeRepo("empty", t);
   mkdirSync(join(linkedFile, ".claude/rules"), { recursive: true });

@@ -1,5 +1,5 @@
 // S-008, TD-39: an `uninstall` cut short after any single write leaves a repo that the next command
-// returns to the old state (installed) or the new state (as it was before CKForge), never a mix.
+// returns to the old state (installed) or the new state (as it was before DOGGO Stack), never a mix.
 import assert from "node:assert/strict";
 import { test } from "node:test";
 import { CRASHED, runCli } from "../helpers/cli.ts";
@@ -20,7 +20,7 @@ for (const name of ["empty", "node-agent", "gitignore"] as const) {
       completed = cut.status === 0;
       if (completed) break;
       assert.equal(cut.status, CRASHED, cut.stderr);
-      const visible = firstDifference(installed, snapshot(root, [".git", ".ckforge/local"])) !== null;
+      const visible = firstDifference(installed, snapshot(root, [".git", ".doggo-stack/local"])) !== null;
 
       // The next command is an `uninstall` that the person then declines: it recovers, and removes nothing itself.
       const next = runCli(root, ["uninstall"], { input: "n\n" });

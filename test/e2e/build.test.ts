@@ -6,11 +6,11 @@ import { test } from "node:test";
 import { fileURLToPath } from "node:url";
 
 const dist = fileURLToPath(new URL("../../dist/", import.meta.url));
-const bundle = fileURLToPath(new URL("../../dist/ckforge.mjs", import.meta.url));
+const bundle = fileURLToPath(new URL("../../dist/doggo-stack.mjs", import.meta.url));
 const pkg = JSON.parse(readFileSync(new URL("../../package.json", import.meta.url), "utf8"));
 
 test("the build produces exactly one file", () => {
-  assert.deepEqual(readdirSync(dist), ["ckforge.mjs"]);
+  assert.deepEqual(readdirSync(dist), ["doggo-stack.mjs"]);
 });
 
 test("the bundle is not minified", () => {

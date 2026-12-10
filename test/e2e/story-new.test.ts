@@ -17,7 +17,7 @@ test("AC-6: creates S-001 as a Draft in the stories folder of a project with no 
   assert.equal(result.status, 0, result.stderr);
   const path = "docs/stories/S-001-sign-in-with-email.md";
   assert.match(result.stdout, new RegExp(`Created ${path}, story S-001, in Draft\\.`));
-  assert.match(result.stdout, /Next: .*"ckforge story approve S-001"/);
+  assert.match(result.stdout, /Next: .*"doggo-stack story approve S-001"/);
   const created = parseStory(read(root, path), path);
   assert.equal(created.id, "S-001");
   assert.equal(created.title, "Sign in with email");
@@ -60,15 +60,15 @@ test("a call that is wrong exits with 2 and writes nothing", (t) => {
   const root = installedRepo("node-agent", t);
   const before = snapshot(root);
   const calls: [string[], RegExp][] = [
-    [["story"], /ckforge story: say what to do\. It takes: new/],
-    [["story", "bogus"], /ckforge story: unknown subcommand "bogus"\. It takes: new/],
-    [["story", "constructor"], /ckforge story: unknown subcommand "constructor"/],
+    [["story"], /doggo-stack story: say what to do\. It takes: new/],
+    [["story", "bogus"], /doggo-stack story: unknown subcommand "bogus"\. It takes: new/],
+    [["story", "constructor"], /doggo-stack story: unknown subcommand "constructor"/],
     [
       ["story", "new"],
-      /ckforge story new: give the story a title, for example: ckforge story new "Sign in with email"/,
+      /doggo-stack story new: give the story a title, for example: doggo-stack story new "Sign in with email"/,
     ],
     [["story", "new", "   "], /give the story a title/],
-    [["story", "new", "--force", "x"], /ckforge story new: unknown option "--force"/],
+    [["story", "new", "--force", "x"], /doggo-stack story new: unknown option "--force"/],
     [["story", "new", "two\nlines"], /the title must be one line/],
   ];
   for (const [args, pattern] of calls) {
@@ -79,12 +79,12 @@ test("a call that is wrong exits with 2 and writes nothing", (t) => {
   assert.equal(firstDifference(before, snapshot(root)), null);
 });
 
-test("refuses in a project where CKForge is not set up, and writes nothing", (t) => {
+test("refuses in a project where DOGGO Stack is not set up, and writes nothing", (t) => {
   const root = makeRepo("node-agent", t);
   const before = snapshot(root);
   const result = newStory(root, "Too early");
   assert.equal(result.status, 1);
-  assert.match(result.stderr, /CKForge is not set up in this project\. Run "ckforge init" first/);
+  assert.match(result.stderr, /DOGGO Stack is not set up in this project\. Run "doggo-stack init" first/);
   assert.equal(firstDifference(before, snapshot(root)), null);
 });
 
@@ -100,10 +100,10 @@ test("a workspace outside the project, or a config that cannot be read, is refus
   for (const [content, pattern] of [
     [
       config({ paths: { workspace: "../elsewhere" } }),
-      /"paths\.workspace" in \.ckforge\/config\.json cannot be used: it is not a plain path inside the project/,
+      /"paths\.workspace" in \.doggo-stack\/config\.json cannot be used: it is not a plain path inside the project/,
     ],
     [config({ paths: { workspace: ".git/stories" } }), /cannot be used: it is inside git's own folder/],
-    [{ [CONFIG]: "{ not json" }, /\.ckforge\/config\.json is not valid JSON/],
+    [{ [CONFIG]: "{ not json" }, /\.doggo-stack\/config\.json is not valid JSON/],
   ] as const) {
     writeFiles(root, content);
     const before = snapshot(root);

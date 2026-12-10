@@ -1,13 +1,13 @@
-// The content CKForge installs: rules and skills, as plain text keyed by path.
+// The content DOGGO Stack installs: rules and skills, as plain text keyed by path.
 // The build embeds it in the bundle. Run from source, as the tests do, it is read from the content folder.
 import { readdirSync, readFileSync } from "node:fs";
 import { join, relative, sep } from "node:path";
 import { fileURLToPath } from "node:url";
 
-declare const __CKFORGE_CONTENT__: Record<string, string> | undefined;
+declare const __DOGGO_STACK_CONTENT__: Record<string, string> | undefined;
 
 export function loadContent(): Record<string, string> {
-  if (typeof __CKFORGE_CONTENT__ === "object") return __CKFORGE_CONTENT__;
+  if (typeof __DOGGO_STACK_CONTENT__ === "object") return __DOGGO_STACK_CONTENT__;
   const dir = fileURLToPath(new URL("../../content/", import.meta.url));
   const files: Record<string, string> = {};
   const entries = readdirSync(dir, { withFileTypes: true, recursive: true })

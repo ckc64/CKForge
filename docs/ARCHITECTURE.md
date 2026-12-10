@@ -1,4 +1,4 @@
-# CKForge: Architecture
+# DOGGO Stack: Architecture
 
 | | |
 |---|---|
@@ -10,7 +10,7 @@ Two sources ground this design. The first is the founder's existing hand built l
 
 ## 1. Summary
 
-CKForge is three things in a repo and one seam between them and the agent.
+DOGGO Stack is three things in a repo and one seam between them and the agent.
 
 ```
                     your repository
@@ -22,14 +22,14 @@ CKForge is three things in a repo and one seam between them and the agent.
   │         │ tells the agent to call            ▲ reads             │
   │         ▼                                    │                   │
   │  CONTROL  what decides and records           │                   │
-  │    .ckforge/bin/ckforge.mjs                  │                   │
+  │    .doggo-stack/bin/doggo-stack.mjs          │                   │
   │    init · update · uninstall · doctor        │                   │
   │    next · status · story · gate · hook       │                   │
   │         │ sole writer of                     │                   │
   │         ▼                                    │                   │
   │  STATE  what persists                        │                   │
-  │    .ckforge/   config, manifest, local checkpoints and evidence  │
-  │    docs/       stories, memory, decisions (visible Markdown)     │
+  │    .doggo-stack/  config, manifest, local checkpoints, evidence  │
+  │    docs/          stories, memory, decisions (visible Markdown)  │
   │                                                                  │
   └──────────────────────────────────────────────────────────────────┘
           ▲
@@ -37,7 +37,7 @@ CKForge is three things in a repo and one seam between them and the agent.
           │  the only part that calls a model
 ```
 
-The agent does the thinking. The CLI decides what is next from files on disk and records what it observed. The state is plain files a person can read and git can diff. Nothing in CKForge calls a model.
+The agent does the thinking. The CLI decides what is next from files on disk and records what it observed. The state is plain files a person can read and git can diff. Nothing in DOGGO Stack calls a model.
 
 ## 2. Verdict on the five layers in the brief
 
@@ -49,8 +49,8 @@ The five layers are a good list of the kinds of things an agent platform lets yo
 
 | In the brief | Verdict | Change |
 |---|---|---|
-| 1. Agent instructions | Keep, and split in two | CKForge's own workflow rules are small, ours, and replaceable on update. The project's rules (architecture, coding standards, security) belong to the project and are never rewritten. |
-| 2. Skills | Keep, fewer | Six in v0.1. Three items listed as skills are not skills (section 4). |
+| 1. Agent instructions | Keep, and split in two | DOGGO Stack's own workflow rules are small, ours, and replaceable on update. The project's rules (architecture, coding standards, security) belong to the project and are never rewritten. |
+| 2. Skills | Keep, fewer | Five in v0.1, two of them the commands a person uses: `/unleash` and `/doghouse` (TD-48). Three items listed as skills are not skills (section 4). |
 | 3. Hooks | Keep, fewer and humbler | Three in v0.1. Hooks give fast feedback and fail open. They are not where enforcement lives. |
 | 4. Subagents | Cut to one | An independent reviewer. The other five roles are skills in the main thread. |
 | 5. Integrations | Keep as optional descriptors | None in v0.1. |
@@ -67,7 +67,7 @@ So the five layers survive as the **content taxonomy**. The architecture is thre
 | A1 | Enforcement lives in the CLI and on disk. | Hooks are fast feedback and fail open. If every hook were removed, Done would still be impossible to fake through the CLI. This is the reference loop's pattern: a guard that fails open, and a hard check before merge. |
 | A2 | Disk wins. | When the agent's recall and the files disagree, the files are right. Every tick starts by asking the router. |
 | A3 | One writer per record. | Specs are written by people and agents. Status, evidence and the manifest are written only by the CLI. |
-| A4 | The agent thinks, CKForge records. | No model calls, no API keys, no prompt chains in CKForge. |
+| A4 | The agent thinks, DOGGO Stack records. | No model calls, no API keys, no prompt chains in DOGGO Stack. |
 | A5 | Pay for context only when it is used. | A tiny always loaded core. Everything else loads on demand or stays on disk. |
 | A6 | Everything installed can be removed. | Every write is in the manifest with an owner. |
 | A7 | Prefer the platform's own feature. | Native permissions before our guard. Native plan mode, checkpoints and goal features are used, not rebuilt. |
@@ -90,20 +90,20 @@ So the five layers survive as the **content taxonomy**. The architecture is thre
 
 | Capability | Brief says | Recommended | Why |
 |---|---|---|---|
-| Project rules, conventions, standards, security policy | Instructions | Project owned rule files. CKForge seeds them once on request. | They are the project's, and they outlive any CKForge version. |
+| Project rules, conventions, standards, security policy | Instructions | Project owned rule files. DOGGO Stack seeds them once on request. | They are the project's, and they outlive any DOGGO Stack version. |
 | Idea discovery, PRD, architecture planning | Skills | Skills, in v0.2 | Interactive work with the user. Correct as skills. Deferred as content. |
-| MVP planning, user story generation | Skills | One skill, `ckf-plan`, in v0.1 | The minimum needed to feed the loop. |
-| TDD | Skill | Rules inside `ckf-build`, plus "red observed" recorded by the CLI | A practice with a checkable signal. The check belongs in the CLI. |
-| Debugging | Skill and subagent | Skill only | Debugging needs the context of what just changed. A fresh subagent has none of it. |
-| Code review | Skill and subagent | Subagent, started by a small skill | The one role where a separate context is the point. |
+| MVP planning, user story generation | Skills | One skill, `chew`, in v0.1 | The minimum needed to feed the loop. |
+| TDD | Skill | Rules inside `/unleash`, plus "red observed" recorded by the CLI | A practice with a checkable signal. The check belongs in the CLI. |
+| Debugging | Skill and subagent | Skill only, `dig` | Debugging needs the context of what just changed. A fresh subagent has none of it. |
+| Code review | Skill and subagent | Subagent, `watchdog`, started by `/unleash` | The one role where a separate context is the point. |
 | **Progress tracking** | Skill | **CLI.** Derived from evidence. | Progress the model maintains is exactly where false completion comes from. |
-| **Project memory** | Skill | **Files plus a digest hook plus a handoff skill** | Memory is a format and a habit, not a procedure. |
+| **Project memory** | Skill | **Files plus a digest hook plus the handoff skill, `stay`** | Memory is a format and a habit, not a procedure. |
 | **Token optimisation** | Skill | **A design property with budgets** | A skill that tells the model to be frugal costs tokens to load and cannot be checked. |
 | Test execution | Hook | **CLI command `gate`**, run at defined points | Running the suite after every edit is slow and floods the context. |
 | Formatting | Hook | Opt in, later, from the project's own formatter | Most projects already format on save or on commit. Not ours to own. |
 | Progress updates | Hook | CLI writes them as a side effect of `gate` and `story` | Same reason as progress tracking. |
 | Safety checks | Hook | Native permission rules first, guard hook second | The platform's own rules are more robust than our pattern matching. |
-| **Session summaries** | Hook | **Handoff skill**, while the context is still live | A hook is a program. It cannot summarise without calling a model, and CKForge does not call models. A hook can inject the digest at the next start. |
+| **Session summaries** | Hook | **The handoff skill, `stay`**, while the context is still live | A hook is a program. It cannot summarise without calling a model, and DOGGO Stack does not call models. A hook can inject the digest at the next start. |
 | Product Analyst, Software Architect | Subagents | Skills in the main thread | Their work is a conversation with the user. Subagents cannot ask the user questions. |
 | Developer | Subagent | The main thread is the developer | Delegating it hides the work from the user. Useful later for parallel lanes only. |
 | Test Engineer | Subagent | Part of the reviewer in v0.1 | One independent pass is enough to start. |
@@ -134,15 +134,15 @@ DELIVERY TRACK  (once per story, the Goal Loop)
 Rules that keep this from becoming a waterfall:
 
 - **Enter anywhere.** Each phase needs certain artifacts, not certain earlier phases. An existing PRD is adopted. A bug fix is a story with no PRD at all.
-- **v0.1 ships the delivery track** and one definition skill (`ckf-plan`) that goes from an idea or an existing PRD straight to stories.
+- **v0.1 ships the delivery track** and one definition skill (`chew`) that goes from an idea or an existing PRD straight to stories.
 - **The definition track is content.** It adds no mechanism, so it can arrive in v0.2 without touching the engine.
 
 ### Story phases
 
 | Phase | Who acts | Recorded by | Complete when |
 |---|---|---|---|
-| Draft | Agent with the user (`ckf-plan`) | Story file | Criteria are testable and each has a kind: test or manual. |
-| Approved | The developer, in a terminal | CLI: status line, spec hash | `ckforge story approve` ran interactively. |
+| Draft | Agent with the user (`chew`) | Story file | Criteria are testable and each has a kind: test or manual. |
+| Approved | The developer, in a terminal | CLI: status line, spec hash | `doggo-stack story approve` ran interactively. |
 | Start | CLI | Checkpoint | Baseline fingerprint recorded. |
 | Red | Agent writes tests | CLI observes the story's tests fail | `gate --red` saw a failure. Skipped for story types that are exempt. |
 | Green | Agent implements | CLI observes the story's tests pass | |
@@ -154,7 +154,7 @@ Rules that keep this from becoming a waterfall:
 
 ### The router
 
-`ckforge next` reads the story files, the local checkpoint and git, and returns one action with a reason, as text or JSON. It is a pure function of the files. The agent never works out "where are we" from the conversation. Skills call it at the start of every tick and after any compaction. This is a direct generalisation of the reference loop's router.
+`doggo-stack next` reads the story files, the local checkpoint and git, and returns one action with a reason, as text or JSON. It is a pure function of the files. The agent never works out "where are we" from the conversation. Skills call it at the start of every tick and after any compaction. This is a direct generalisation of the reference loop's router.
 
 ## 6. The Goal Loop
 
@@ -172,14 +172,14 @@ This definition is taken from how the reference loop works. Its technical shape 
 **It is a protocol, not an engine.** Three small parts make it:
 
 1. The router (`next`) decides.
-2. The `ckf-build` skill tells the agent how to carry out each action.
+2. The `/unleash` skill tells the agent how to carry out each action, and hands some to the skills made for them: `chew` to plan, `dig` after a failed gate, `stay` at the context budget, and the `watchdog` reviewer at review.
 3. An optional stop gate keeps the agent going while the loop is armed.
 
 **Limits.** One fix attempt per failed gate by default, then block. This is the reference loop's rule and it is configurable. Never delete, skip or loosen a test to pass. If the same failure appears twice with no recorded progress between, the loop blocks.
 
-**The stop gate.** A Stop hook that is silent unless a loop is armed (`story start --loop`). When armed, it asks the router. If an action remains that the agent can do, it blocks the stop and gives that action as the reason. It never traps anyone: an interrupt does not fire Stop hooks, `ckforge loop pause` disarms it, and the platform itself ends the turn after eight consecutive hook continuations with no tool call.
+**The stop gate.** A Stop hook that is silent unless a loop is armed (`story start --loop`). When armed, it asks the router. If an action remains that the agent can do, it blocks the stop and gives that action as the reason. It never traps anyone: an interrupt does not fire Stop hooks, `doggo-stack loop pause` disarms it, and the platform itself ends the turn after eight consecutive hook continuations with no tool call.
 
-**Relation to the native `/goal`.** Claude Code has a `/goal` command that keeps working until a condition is met. A small model judges the condition from the transcript and cannot run tools. That makes it a good partner and a poor substitute: it needs a trustworthy statement in the transcript to judge. The pairing is `/goal` with a condition such as "the last `ckforge next` output says DONE or BLOCKED". v0.1 uses its own stop gate because it decides from disk without a model. Whether to drop it in favour of the native feature is a decision point at the end of M3a.
+**Relation to the native `/goal`.** Claude Code has a `/goal` command that keeps working until a condition is met. A small model judges the condition from the transcript and cannot run tools. That makes it a good partner and a poor substitute: it needs a trustworthy statement in the transcript to judge. The pairing is `/goal` with a condition such as "the last `doggo-stack next` output says DONE or BLOCKED". v0.1 uses its own stop gate because it decides from disk without a model. Whether to drop it in favour of the native feature is a decision point at the end of M3a.
 
 **Modes.** Run mode is an attribute of every workflow skill, with two values. The founder asked for both in v0.1. The full design is TD-34.
 
@@ -191,9 +191,9 @@ This definition is taken from how the reference loop works. Its technical shape 
 | A command that needs approval | The platform asks | Denied, and the loop blocks, unless a standing authorisation covers it |
 | Story approval and manual sign off | Terminal only | Terminal only. The run stops and reports Waiting |
 
-The mode is given at invocation, for example `/ckf-build S-003 unattended`, and falls back to the project default. The CLI records it in the armed loop, so the hooks and the router know it. An unattended run can be started in a session, headless, or with the platform's own loop and schedule features. CKForge does not schedule anything itself.
+The mode is given at invocation, for example `/unleash S-003 unattended`, and falls back to the project default. The CLI records it in the armed loop, so the hooks and the router know it. An unattended run can be started in a session, headless, or with the platform's own loop and schedule features. DOGGO Stack does not schedule anything itself.
 
-**Limits of an unattended run.** A run starts only from a known state: an approved story whose approval still matches, a clean working tree, no other armed loop, CKForge's hooks intact, and an agent version with the capabilities the mode needs. The CLI counts the limits itself: stories per run, fix attempts, wall clock time, gate runs and changed files. A command that needs approval must be refused by something outside the model. An unattended commit holds only the content the gate verified. Every run leaves a record. See TD-35.
+**Limits of an unattended run.** A run starts only from a known state: an approved story whose approval still matches, a clean working tree, no other armed loop, DOGGO Stack's hooks intact, and an agent version with the capabilities the mode needs. The CLI counts the limits itself: stories per run, fix attempts, wall clock time, gate runs and changed files. A command that needs approval must be refused by something outside the model. An unattended commit holds only the content the gate verified. Every run leaves a record. See TD-35.
 
 **A goal can be a group of stories.** The loop's goal is one story by default. It can also be one feature, named in the stories' `feature` field. The router then works through that feature's eligible stories in dependency order, and each is verified and closed on its own evidence. `status` shows progress per feature and for the project. See TD-43.
 
@@ -218,9 +218,9 @@ No single mechanism does this. Each layer closes a different way of being wrong.
 
 **Unattended mode relaxes none of this.** It removes the prompts between steps. It does not remove a gate. T9 in particular still holds: an unattended run cannot approve a story or sign off a manual criterion, so it stops there.
 
-**What Done claims.** A person approved these criteria. Every criterion has evidence of its declared kind: automated (a check the CLI ran), runtime (the running app driven by a tool, v0.2) or human (a sign off in a terminal). The project's checks passed on exactly this content, with approved settings. Nothing protected was changed without a person seeing it. Done does not claim that the software is correct, and CKForge's output never says so. See TD-38.
+**What Done claims.** A person approved these criteria. Every criterion has evidence of its declared kind: automated (a check the CLI ran), runtime (the running app driven by a tool, v0.2) or human (a sign off in a terminal). The project's checks passed on exactly this content, with approved settings. Nothing protected was changed without a person seeing it. Done does not claim that the software is correct, and DOGGO Stack's output never says so. See TD-38.
 
-**What this does not do.** An agent with a shell can, in principle, write any local file. T1 to T9 and T12 stop a careless or overconfident agent, which is the real problem day to day. They are guardrails, not a security boundary. The ground truth is CI and a human reading the pull request. CKForge's own output must say this plainly and never print a success it did not observe.
+**What this does not do.** An agent with a shell can, in principle, write any local file. T1 to T9 and T12 stop a careless or overconfident agent, which is the real problem day to day. They are guardrails, not a security boundary. The ground truth is CI and a human reading the pull request. DOGGO Stack's own output must say this plainly and never print a success it did not observe.
 
 **The guard hook's role.** It blocks direct edits to evidence, the manifest, the runtime and the CLI owned parts of story files, and it names the right command in the refusal. It is fast feedback. If it fails or is absent, the CLI still catches the mismatch through hashes.
 
@@ -229,11 +229,11 @@ No single mechanism does this. Each layer closes a different way of being wrong.
 ### Layout in a user's project
 
 ```
-.ckforge/                      machine owned
+.doggo-stack/                  machine owned
   config.json                  committed   gates, paths, policy, loop limits
   approvals.json               committed   the approved gate settings, written only by the CLI
-  manifest.json                committed   every file CKForge wrote: owner class, hash, version
-  bin/ckforge.mjs              committed   the pinned runtime that hooks and skills call
+  manifest.json                committed   every file DOGGO Stack wrote: owner class, hash, version
+  bin/doggo-stack.mjs          committed   the pinned runtime that hooks and skills call
   local/                       ignored by git
     checkpoints/S-003.json     phase marks, attempts, blocker, spec hash, fingerprints
     evidence/S-003/            gate logs
@@ -248,7 +248,7 @@ docs/                          visible Markdown (folder is configurable)
   PRD.md, ARCHITECTURE.md      project owned, adopted if they already exist
 ```
 
-The visible folder is the workspace. It is `docs`, or `docs/ckforge` when `docs/stories` or `docs/memory` already holds files of the project's own, and `init` says which (TD-24, TD-47). The config can name another.
+The visible folder is the workspace. It is `docs`, or `docs/doggo-stack` when `docs/stories` or `docs/memory` already holds files of the project's own, and `init` says which (TD-24, TD-47). The config can name another.
 
 Two choices here are deliberate.
 
@@ -282,12 +282,12 @@ As a registered user I want to reset my password by email so that I can get back
 
 ## Notes
 
-<!-- ckforge:record:start -->
+<!-- doggo-stack:record:start -->
 <!-- written by the CLI at Done. Do not edit. -->
-<!-- ckforge:record:end -->
+<!-- doggo-stack:record:end -->
 ```
 
-The `status` and `approval` fields and the record block are written only by the CLI. Everything else belongs to the author. The format is decided in TD-25, and the approval field in TD-36 and TD-47. The hashes are shortened here. The `gates` hash must be one a person approved, as recorded in `.ckforge/approvals.json` (TD-46). `feature` and `points` are optional (TD-43).
+The `status` and `approval` fields and the record block are written only by the CLI. Everything else belongs to the author. The format is decided in TD-25, and the approval field in TD-36 and TD-47. The hashes are shortened here. The `gates` hash must be one a person approved, as recorded in `.doggo-stack/approvals.json` (TD-46). `feature` and `points` are optional (TD-43).
 
 ### Memory tiers
 
@@ -298,11 +298,11 @@ The `status` and `approval` fields and the record block are written only by the 
 | 2 | The active story file, `PROJECT.md`, relevant decisions | When a skill needs them | Read by section |
 | 3 | Evidence logs, old handoffs, finished stories | Never by default | On disk |
 
-**Handoff.** Before a clear, `ckf-handoff` writes only what the disk does not already say: the step in progress, what was learned, and the first thing to do. It points to files and does not copy them. On resume it is read once and deleted, so a later session never reads it twice. Lasting lessons are promoted into `LEARNINGS.md`.
+**Handoff.** Before a clear, `stay` writes only what the disk does not already say: the step in progress, what was learned, and the first thing to do. It points to files and does not copy them. On resume it is read once and deleted, so a later session never reads it twice. Lasting lessons are promoted into `LEARNINGS.md`.
 
 **When to clear.** The loop suggests a clear at a soft limit of about 100,000 tokens, after any compaction, or after one whole story. All three rules come from the reference loop, where long sessions were found to be where mistakes start.
 
-**Relation to the platform's own memory.** Claude Code's auto memory is stored per machine under the user's home folder and is not committed. CKForge memory is in the repo, shared through git, and readable by any agent. They do not conflict. CKForge does not write to the platform's memory.
+**Relation to the platform's own memory.** Claude Code's auto memory is stored per machine under the user's home folder and is not committed. DOGGO Stack memory is in the repo, shared through git, and readable by any agent. They do not conflict. DOGGO Stack does not write to the platform's memory.
 
 ## 9. Token economy
 
@@ -311,7 +311,7 @@ Token cost is controlled by design and checked by tests. There is no "token opti
 | Item | When it is in context | Budget |
 |---|---|---|
 | Constitution | Always | 400 tokens |
-| Six skill descriptions | Always | 450 tokens in total |
+| Five skill descriptions | Always | 450 tokens in total |
 | Reviewer description | Always | 50 tokens |
 | Session digest | Session start | 300 tokens |
 | **Fixed overhead** | | **about 1,200 tokens** |
@@ -336,50 +336,50 @@ Three levels, strongest first.
 
 1. **Native permission rules.** The policy in `config.json` is rendered into the agent's own ask and deny rules. Deny beats ask beats allow on the platform.
 2. **Guard hook.** Catches what prefix patterns miss. The platform documentation is explicit that prefix matching is not a security boundary (`git -C . push` is not matched by a rule for `git push`), so the guard parses the command instead of matching its start.
-3. **Sandbox.** For real isolation, CKForge recommends the platform's sandbox and does not build its own.
+3. **Sandbox.** For real isolation, DOGGO Stack recommends the platform's sandbox and does not build its own.
 
 Default policy:
 
 | Class | Default | Examples |
 |---|---|---|
-| Never | Deny | Merge a pull request. Force push. Push to the default branch. Edit CKForge evidence, manifest or runtime. |
-| Approval | Ask | Recursive delete. `git reset --hard`, `git clean`. Delete a branch. Publish a package. Deploy. Infrastructure apply or destroy. Database drop or reset. Edit `.ckforge/config.json`. Edit CI configuration. Edit the agent's settings files. Add or change a dependency. |
+| Never | Deny | Merge a pull request. Force push. Push to the default branch. Edit DOGGO Stack evidence, manifest or runtime. |
+| Approval | Ask | Recursive delete. `git reset --hard`, `git clean`. Delete a branch. Publish a package. Deploy. Infrastructure apply or destroy. Database drop or reset. Edit `.doggo-stack/config.json`. Edit CI configuration. Edit the agent's settings files. Add or change a dependency. |
 | Standing authorisation | Allow, declared per project | v0.1 has one: commit on a branch that is not the default branch. It is what lets an unattended run save its work. Off by default. |
 
 In unattended mode nobody can answer a prompt. A command in the approval class is therefore denied, and the loop blocks with the reason (TD-34). The refusal must come from something outside the model, such as native deny rules. The mechanism is confirmed by test in M3b (TD-35).
 
-CKForge's own destructive operations follow the same rule: `uninstall --purge` and any overwrite ask first, and show what will be affected.
+DOGGO Stack's own destructive operations follow the same rule: `uninstall --purge` and any overwrite ask first, and show what will be affected.
 
 ## 11. Install, update, uninstall
 
 ### Ownership classes
 
-Every file CKForge touches has exactly one class, recorded in the manifest with a content hash.
+Every file DOGGO Stack touches has exactly one class, recorded in the manifest with a content hash.
 
 | Class | Meaning | On update | On uninstall |
 |---|---|---|---|
-| Managed | CKForge owns it. Skills, the reviewer, the constitution, the runtime. | Replaced if the hash on disk matches the manifest. If the user edited it: kept, reported, new version offered beside it. | Deleted if unmodified. If modified: kept and reported. |
+| Managed | DOGGO Stack owns it. Skills, the reviewer, the constitution, the runtime. | Replaced if the hash on disk matches the manifest. If the user edited it: kept, reported, new version offered beside it. | Deleted if unmodified. If modified: kept and reported. |
 | Seeded | Created once from a template, then the project's. Config, memory files. | Never touched. | Kept. Removed only with `--purge` and a second confirmation. |
-| Merged | The user's file, to which CKForge adds recorded entries. `settings.json`, `.gitignore`. | Only the recorded entries change. | Only the recorded entries are removed. |
+| Merged | The user's file, to which DOGGO Stack adds recorded entries. `settings.json`, `.gitignore`. | Only the recorded entries change. | Only the recorded entries are removed. |
 
-CKForge's own records that change after the install, such as `.ckforge/approvals.json`, are not in the manifest. Only the CLI writes them, and uninstall removes them (TD-47).
+DOGGO Stack's own records that change after the install, such as `.doggo-stack/approvals.json`, are not in the manifest. Only the CLI writes them, and uninstall removes them (TD-47).
 
-Stories and other project data are not CKForge files at all. They are never deleted without `--purge`.
+Stories and other project data are not DOGGO Stack files at all. They are never deleted without `--purge`.
 
 ### What v0.1 writes for Claude Code
 
 | Path | Class | Content |
 |---|---|---|
-| `.claude/rules/ckforge.md` | Managed | Constitution. Rule files load automatically, so `CLAUDE.md` is not edited. |
-| `.claude/skills/ckf-*/` | Managed | Six skills. |
-| `.claude/agents/ckf-reviewer.md` | Managed | Reviewer. |
+| `.claude/rules/doggo-stack.md` | Managed | Constitution. Rule files load automatically, so `CLAUDE.md` is not edited. |
+| `.claude/skills/unleash/`, `doghouse/`, `chew/`, `dig/`, `stay/` | Managed | Five skills. |
+| `.claude/agents/watchdog.md` | Managed | The reviewer. |
 | `.claude/settings.json` | Merged | Three hook entries. Ask and deny rules from the policy. |
-| `.ckforge/bin/ckforge.mjs`, `.ckforge/manifest.json` | Managed | Runtime and manifest. |
-| `.ckforge/config.json` | Seeded | Project config. |
+| `.doggo-stack/bin/doggo-stack.mjs`, `.doggo-stack/manifest.json` | Managed | Runtime and manifest. |
+| `.doggo-stack/config.json` | Seeded | Project config. |
 | `docs/memory/*.md` | Seeded | Memory files. |
-| `.gitignore` | Merged | One marked block for `.ckforge/local/`. |
+| `.gitignore` | Merged | One marked block for `.doggo-stack/local/`. |
 
-`CLAUDE.md` and `AGENTS.md` are not created, edited or read for writing. All names carry the `ckf-` prefix so they cannot collide with the project's own.
+`CLAUDE.md` and `AGENTS.md` are not created, edited or read for writing. Skill and subagent names carry no prefix. They are words a project is unlikely to use for its own skills, and a name the project already uses stops the install with a report, as any collision does (TD-48).
 
 ### The install pipeline
 
@@ -394,17 +394,17 @@ detect ─► plan ─► show ─► confirm ─► apply (journal, atomic) ─
 
 ### Recovery
 
-The manifest is the single record of what CKForge installed. The design therefore says what happens when an operation is cut short or the manifest is lost (TD-39).
+The manifest is the single record of what DOGGO Stack installed. The design therefore says what happens when an operation is cut short or the manifest is lost (TD-39).
 
 - **Recover first.** Every command looks for an unfinished journal before anything else, and completes or rolls back that operation.
 - **Merged entries identify themselves.** A hook entry is recognised by the runtime path in its command, and the `.gitignore` lines by a marker comment. The manifest also keeps the exact text added.
 - **Only what still matches is removed.** An entry or a file the user has changed is left in place and reported.
-- **A lost manifest is rebuilt.** The runtime carries an index of the files its version ships. `doctor --repair` rebuilds the manifest from it. A file at a CKForge path whose content is not ours is treated as the user's.
+- **A lost manifest is rebuilt.** The runtime carries an index of the files its version ships. `doctor --repair` rebuilds the manifest from it. A file at a DOGGO Stack path whose content is not ours is treated as the user's.
 - **Guards.** A schema version check, one install operation at a time, none while a loop is armed, and hashes that ignore line ending style.
 
 ### Why a vendored runtime
 
-Hooks run on every session start and before many tool calls. Calling `npx ckforge` each time is slow, needs the network on a cold cache, and lets teammates run different versions. Adding a dev dependency only works in Node projects. So `init` copies one readable JavaScript file into `.ckforge/bin/`, pinned to the installed version, and everything calls `node .ckforge/bin/ckforge.mjs`. This is the Gradle wrapper and Yarn release model. `npx ckforge <command>` hands over to the local runtime when one exists. See TD-06.
+Hooks run on every session start and before many tool calls. Calling `npx doggo-stack` each time is slow, needs the network on a cold cache, and lets teammates run different versions. Adding a dev dependency only works in Node projects. So `init` copies one readable JavaScript file into `.doggo-stack/bin/`, pinned to the installed version, and everything calls `node .doggo-stack/bin/doggo-stack.mjs`. This is the Gradle wrapper and Yarn release model. `npx doggo-stack <command>` hands over to the local runtime when one exists. See TD-06.
 
 ### Why files, not a plugin
 
@@ -416,7 +416,7 @@ The rule is: add beside, never restructure.
 
 | Concern | Approach |
 |---|---|
-| Existing agent setup | Left alone. CKForge adds namespaced files next to it. Existing hooks in `settings.json` are preserved and ours are appended. |
+| Existing agent setup | Left alone. DOGGO Stack adds namespaced files next to it. Existing hooks in `settings.json` are preserved and ours are appended. |
 | Existing `CLAUDE.md` or `AGENTS.md` | Not edited. Note: Claude Code reads `AGENTS.md` on its own only when no `CLAUDE.md` exists. |
 | Existing docs | An existing PRD, architecture doc or stories folder is adopted by path in config, not copied or regenerated. |
 | Commands | Detected from the project (package scripts, Makefile targets, common test runners) and confirmed by the user. Nothing is assumed. |
@@ -450,7 +450,7 @@ The shape may change. The contract does not (TD-40):
 - Core imports no adapter. A test enforces this.
 - Each adapter holds a small table of capabilities, with the lowest agent version known to have each. `doctor` reports it. Unattended mode is refused when a capability it needs is missing. Human in the loop mode degrades with a warning.
 
-**Why portability is cheaper than it looks.** Two open formats already cross agents: `AGENTS.md` for instructions and `SKILL.md` for skills. Skills written to the standard need little change. What differs between agents is hooks and subagents, and principle A1 means CKForge does not depend on either for correctness. An agent with no stop hook loses the automatic "keep going" and nothing else.
+**Why portability is cheaper than it looks.** Two open formats already cross agents: `AGENTS.md` for instructions and `SKILL.md` for skills. Skills written to the standard need little change. What differs between agents is hooks and subagents, and principle A1 means DOGGO Stack does not depend on either for correctness. An agent with no stop hook loses the automatic "keep going" and nothing else.
 
 | Capability | If the agent lacks it | What still holds |
 |---|---|---|
@@ -484,14 +484,14 @@ id · what it provides · how to detect it · tested version range · what enabl
 None ship in v0.1. The candidates and what is known about each are in [TECHNICAL_DECISIONS.md](TECHNICAL_DECISIONS.md#td-16). Two findings matter now, before any are built:
 
 - **RTK attaches at the same hook point as our guard.** It rewrites shell commands in a hook before tool use, and there are reports of that rewrite being lost when several hooks match one call. The guard is designed for this and a test is scheduled (TD-33).
-- **Some candidates edit files CKForge deliberately leaves alone**, such as `CLAUDE.md`, or sit between the agent and the model provider. Descriptors must say so, and enabling one is always the user's explicit choice.
+- **Some candidates edit files DOGGO Stack deliberately leaves alone**, such as `CLAUDE.md`, or sit between the agent and the model provider. Descriptors must say so, and enabling one is always the user's explicit choice.
 
-## 15. CKForge's own codebase
+## 15. DOGGO Stack's own codebase
 
 One package. No monorepo. See TD-03.
 
 ```
-ckforge/
+doggo-stack/
   package.json            name, bin, type: module, engines >= 22, files: [dist, content]
   src/
     cli/                  argument parsing, prompts, output, one file per command
@@ -541,7 +541,7 @@ Everything in the first two levels is built test first. Content (skills) cannot 
 
 ## 16. Security notes
 
-- **Hooks run code from the repo.** A change to `.ckforge/bin/ckforge.mjs` in a pull request deserves the same care as a change to a build script. `doctor` checks its hash against the manifest and can compare it with the published package.
+- **Hooks run code from the repo.** A change to `.doggo-stack/bin/doggo-stack.mjs` in a pull request deserves the same care as a change to a build script. `doctor` checks its hash against the manifest and can compare it with the published package.
 - **Supply chain.** No runtime dependencies, no install scripts, published with provenance. The bundled libraries are pinned and few.
 - **No network, no secrets.** The runtime never opens a connection and never reads credentials.
 - **Command patterns are heuristics.** See section 10. The sandbox is the boundary.

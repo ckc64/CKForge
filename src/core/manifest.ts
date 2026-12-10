@@ -1,5 +1,5 @@
-// The manifest: the exact record of what CKForge put in a project (TD-05, TD-39).
-// Update and uninstall work from it, so CKForge can change and remove its own files and never the user's.
+// The manifest: the exact record of what DOGGO Stack put in a project (TD-05, TD-39).
+// Update and uninstall work from it, so DOGGO Stack can change and remove its own files and never the user's.
 import { existsSync, readFileSync } from "node:fs";
 import { join } from "node:path";
 import { applyTransaction, pathProblem, type Transaction } from "./fsx.ts";
@@ -7,12 +7,12 @@ import { hashContent } from "./hash.ts";
 import type { MergeOp } from "./merge.ts";
 import { version } from "./version.ts";
 
-export const MANIFEST_PATH = ".ckforge/manifest.json";
+export const MANIFEST_PATH = ".doggo-stack/manifest.json";
 
 // Raised whenever the shape of the manifest changes in a way an older runtime cannot read.
 export const MANIFEST_SCHEMA = 1;
 
-// managed: CKForge owns the file and may replace or remove it while it is unmodified.
+// managed: DOGGO Stack owns the file and may replace or remove it while it is unmodified.
 // seeded:  created once from a template, then the project's. Never touched again.
 export type FileClass = "managed" | "seeded";
 
@@ -24,7 +24,7 @@ export interface FileEntry {
   hash: string;
 }
 
-// One piece of text CKForge added to a file that belongs to the user.
+// One piece of text DOGGO Stack added to a file that belongs to the user.
 export interface MergedPart {
   id: string;
   // How the part is found again in the file as it is now, with or without the text below.
@@ -41,12 +41,12 @@ export interface MergedPart {
 
 export type MergedPartInput = Omit<MergedPart, "hash">;
 
-// merged: the user's file, to which CKForge added the recorded parts.
+// merged: the user's file, to which DOGGO Stack added the recorded parts.
 export interface MergedEntry {
   path: string;
   class: "merged";
   adapter: string;
-  // True when the file did not exist and CKForge created it to hold its part.
+  // True when the file did not exist and DOGGO Stack created it to hold its part.
   created: boolean;
   parts: MergedPart[];
 }
@@ -55,7 +55,7 @@ export type Entry = FileEntry | MergedEntry;
 
 export interface Manifest {
   schema: number;
-  // The CKForge version that wrote this manifest.
+  // The DOGGO Stack version that wrote this manifest.
   runtime: string;
   // Folders the install made. Uninstall removes them again when they are empty.
   dirs: string[];
@@ -65,7 +65,7 @@ export interface Manifest {
 export class ManifestError extends Error {
   constructor(why: string) {
     super(
-      `The manifest at ${MANIFEST_PATH} cannot be understood (${why}). Nothing was changed. Run "ckforge doctor --repair" to rebuild it.`,
+      `The manifest at ${MANIFEST_PATH} cannot be understood (${why}). Nothing was changed. Run "doggo-stack doctor --repair" to rebuild it.`,
     );
     this.name = "ManifestError";
   }
@@ -75,7 +75,7 @@ export class SchemaTooNewError extends Error {
   readonly writtenBy: string;
   constructor(found: number, writtenBy: string) {
     super(
-      `This project was set up by a newer CKForge (version ${writtenBy}, manifest schema ${found}). ` +
+      `This project was set up by a newer DOGGO Stack (version ${writtenBy}, manifest schema ${found}). ` +
         `This one is version ${version()} and reads schema ${MANIFEST_SCHEMA} at most. Nothing was changed. Use the newer version here.`,
     );
     this.name = "SchemaTooNewError";
@@ -153,7 +153,7 @@ function checkEntry(entry: unknown, index: number): Entry {
 }
 
 // Reads the manifest. Returns null when there is none.
-// Throws before reading any further when a newer CKForge wrote it: an old runtime must not guess.
+// Throws before reading any further when a newer DOGGO Stack wrote it: an old runtime must not guess.
 export function readManifest(root: string): Manifest | null {
   const abs = join(root, MANIFEST_PATH);
   if (!existsSync(abs)) return null;

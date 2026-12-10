@@ -1,4 +1,4 @@
-// S-008: `uninstall` removes what CKForge put in, and only that.
+// S-008: `uninstall` removes what DOGGO Stack put in, and only that.
 import assert from "node:assert/strict";
 import { execFileSync } from "node:child_process";
 import { existsSync, readdirSync, readFileSync, writeFileSync } from "node:fs";
@@ -28,7 +28,7 @@ test("uninstall shows what it will remove and asks first", (t) => {
   const root = installedRepo("node-agent", t);
   const result = runCli(root, ["uninstall"], { input: "y\n" });
   assert.equal(result.status, 0, result.stderr);
-  assert.ok(!there(root, ".ckforge"));
+  assert.ok(!there(root, ".doggo-stack"));
 });
 
 test("a managed file the user edited is kept and reported, and the rest is removed", (t) => {
@@ -39,8 +39,8 @@ test("a managed file the user edited is kept and reported, and the rest is remov
   assert.match(result.stdout, line("keep", RULE));
   assert.match(result.stdout, /you changed this file/);
   assert.equal(read(root, RULE), "# my own version of the rules\n");
-  for (const path of [RUNTIME, CONFIG, MANIFEST, SKILL, IGNORE, ".ckforge"]) assert.ok(!there(root, path), path);
-  assert.match(result.stdout, /Kept: \.claude\/rules\/ckforge\.md/, "and it says so again at the end");
+  for (const path of [RUNTIME, CONFIG, MANIFEST, SKILL, IGNORE, ".doggo-stack"]) assert.ok(!there(root, path), path);
+  assert.match(result.stdout, /Kept: \.claude\/rules\/doggo-stack\.md/, "and it says so again at the end");
 });
 
 test("a merged entry the user changed is left in place and reported, and the others are removed", (t) => {
@@ -70,13 +70,13 @@ test("a seeded file the user edited is kept, and --purge removes it only after a
   assert.match(plain.stdout, line("keep", CONFIG));
   assert.match(plain.stdout, /--purge/);
   assert.equal(read(kept, CONFIG), mine);
-  assert.deepEqual(readdirSync(join(kept, ".ckforge")), ["config.json"], "nothing else of CKForge's is left");
+  assert.deepEqual(readdirSync(join(kept, ".doggo-stack")), ["config.json"], "nothing else of DOGGO Stack's is left");
 
   const purged = edited();
   const twice = runCli(purged, ["uninstall", "--purge"], { input: "y\ny\n" });
   assert.equal(twice.status, 0, twice.stderr);
   assert.equal((twice.stdout.match(/\[y\/N\]/g) ?? []).length, 2, "two questions");
-  assert.ok(!there(purged, ".ckforge"));
+  assert.ok(!there(purged, ".doggo-stack"));
 
   for (const [args, input] of [
     [["uninstall", "--purge"], "y\nn\n"],
@@ -94,17 +94,17 @@ test("a seeded file the user edited is kept, and --purge removes it only after a
 
   const scripted = edited();
   assert.equal(runCli(scripted, ["uninstall", "--purge", "--yes"], { input: "y\n" }).status, 0);
-  assert.ok(!there(scripted, ".ckforge"), "--yes answers the first question only");
+  assert.ok(!there(scripted, ".doggo-stack"), "--yes answers the first question only");
 });
 
 test("--purge asks nothing more when there is nothing of the user's to delete", (t) => {
   const root = installedRepo("node-agent", t);
   const result = runCli(root, ["uninstall", "--purge", "--yes"], { input: "" });
   assert.equal(result.status, 0, result.stderr);
-  assert.ok(!there(root, ".ckforge"));
+  assert.ok(!there(root, ".doggo-stack"));
 });
 
-test("a file CKForge made that holds only its entry is removed, and one the user added to is kept without it", (t) => {
+test("a file DOGGO Stack made that holds only its entry is removed, and one the user added to is kept without it", (t) => {
   const alone = installedRepo("empty", t);
   assert.equal(runCli(alone, ["uninstall", "--yes"]).status, 0);
   assert.equal(snapshot(alone).size, 0, "the repo is empty again");
@@ -131,7 +131,7 @@ test("files that differ only in line ending style are ours all the same, and are
   assert.equal(firstDifference(before, snapshot(root)), null);
 });
 
-test("uninstall where CKForge is not installed says so and changes nothing", (t) => {
+test("uninstall where DOGGO Stack is not installed says so and changes nothing", (t) => {
   const root = makeRepo("node-agent", t);
   const before = snapshot(root);
   const result = runCli(root, ["uninstall", "--yes"]);
@@ -166,7 +166,7 @@ test("a runtime that meets a manifest with a newer schema stops and removes noth
   const before = snapshot(root);
   const result = runCli(root, ["uninstall", "--yes"]);
   assert.equal(result.status, 1);
-  assert.match(result.stderr, /newer CKForge/);
+  assert.match(result.stderr, /newer DOGGO Stack/);
   assert.equal(firstDifference(before, snapshot(root)), null);
 });
 
@@ -177,7 +177,7 @@ test("an uninstall started while another command is running is refused", (t) => 
   const before = snapshot(root);
   const result = runCli(root, ["uninstall", "--yes"]);
   assert.equal(result.status, 1);
-  assert.match(result.stderr, /Another ckforge command is running/);
+  assert.match(result.stderr, /Another doggo-stack command is running/);
   assert.equal(firstDifference(before, snapshot(root)), null);
 });
 

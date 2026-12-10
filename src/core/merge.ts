@@ -1,4 +1,4 @@
-// Adding CKForge's entries to files that belong to the user, and taking them out again (TD-05, TD-39).
+// Adding DOGGO Stack's entries to files that belong to the user, and taking them out again (TD-05, TD-39).
 //
 // Two rules shape everything here:
 //   1. An addition is one piece of text put into the file. Nothing else in the file moves, not even whitespace.
@@ -11,7 +11,7 @@ import { getNodeValue, type Node, type ParseError, parseTree } from "jsonc-parse
 
 export type MergeOp =
   // One value appended to the list at `pointer` in a JSON file. Missing parents are created.
-  // `marker` is text that appears inside the value and nowhere in entries that are not CKForge's.
+  // `marker` is text that appears inside the value and nowhere in entries that are not DOGGO Stack's.
   | { format: "json-array-entry"; pointer: string[]; value: unknown; marker: string }
   // A block of lines between two comment lines, in a line based text file.
   | { format: "block"; id: string; comment: string; lines: string[] };
@@ -38,7 +38,7 @@ export type UnmergeResult =
   | { status: "blocked"; why: string };
 
 export interface UnmergeOptions {
-  // True when CKForge created the file to hold its entry.
+  // True when DOGGO Stack created the file to hold its entry.
   created: boolean;
   // What the manifest recorded when the entry was added.
   recorded?: { text: string; replaced: string; depth?: number | null | undefined } | undefined;
@@ -261,10 +261,10 @@ function unmergeJson(current: string, op: JsonOp, options: UnmergeOptions): Unme
     if (!node || !parent || !prop || children(node).length > 0) break;
     stages.push(removeChild(text, parent, prop));
   }
-  // A file CKForge created, now down to an empty object, did not exist before.
+  // A file DOGGO Stack created, now down to an empty object, did not exist before.
   const gone = (text: string) => options.created && /^\s*\{\s*\}\s*$/.test(text);
   const depth = options.recorded?.depth ?? undefined;
-  // With a record, exactly the parents CKForge made go with the entry. Without one, every candidate is tried.
+  // With a record, exactly the parents DOGGO Stack made go with the entry. Without one, every candidate is tried.
   const candidates: (string | null)[] =
     depth === undefined ? [...stages].reverse() : [stages[Math.min(depth, stages.length - 1)] ?? ""];
   const first = candidates[0];
@@ -288,13 +288,13 @@ function unmergeJson(current: string, op: JsonOp, options: UnmergeOptions): Unme
 
 type BlockOp = Extract<MergeOp, { format: "block" }>;
 
-const startMark = (op: BlockOp) => `${op.comment} ckforge:start ${op.id}`;
-const endMark = (op: BlockOp) => `${op.comment} ckforge:end ${op.id}`;
+const startMark = (op: BlockOp) => `${op.comment} doggo-stack:start ${op.id}`;
+const endMark = (op: BlockOp) => `${op.comment} doggo-stack:end ${op.id}`;
 // "+eol" says the block also brought the line ending before it, because the file had none at its end.
 // Then that line ending can go with the block, even when there is no record of it.
 const EOL_FLAG = "+eol";
 const startLine = (op: BlockOp, broughtEol: boolean) =>
-  `${startMark(op)}${broughtEol ? ` ${EOL_FLAG}` : ""} (added by CKForge, removed by "ckforge uninstall")`;
+  `${startMark(op)}${broughtEol ? ` ${EOL_FLAG}` : ""} (added by DOGGO Stack, removed by "doggo-stack uninstall")`;
 
 function blockText(op: BlockOp, eol: string, broughtEol = false): string {
   return [startLine(op, broughtEol), ...op.lines, endMark(op)].join(eol) + eol;

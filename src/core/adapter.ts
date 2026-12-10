@@ -1,4 +1,4 @@
-// The seam between CKForge and one coding agent (TD-17, TD-40).
+// The seam between DOGGO Stack and one coding agent (TD-17, TD-40).
 //
 // An adapter does four things: it detects its agent, reports what the agent can do, renders the content bundle
 // into a plan of file operations, and translates the agent's hook names into neutral events.
@@ -10,13 +10,13 @@ import type { MergeOp } from "./merge.ts";
 // The events core knows about. Each adapter maps them to its agent's own names.
 export type NeutralEvent = "session.start" | "tool.before" | "turn.stop";
 
-// What CKForge wants installed, in terms no agent owns.
+// What DOGGO Stack wants installed, in terms no agent owns.
 export interface Bundle {
   // Where the pinned runtime lives inside the project. Hook commands call it.
   runtime: string;
   rules: { name: string; content: string }[];
   skills: { name: string; files: { path: string; content: string }[] }[];
-  // The events CKForge wants to be called for.
+  // The events DOGGO Stack wants to be called for.
   hooks: NeutralEvent[];
 }
 
@@ -34,7 +34,7 @@ export interface AgentSetup {
   paths: string[];
 }
 
-// Something CKForge relies on, and the lowest agent version known to have it.
+// Something DOGGO Stack relies on, and the lowest agent version known to have it.
 export interface Capability {
   name: string;
   since: string;

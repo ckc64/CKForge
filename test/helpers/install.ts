@@ -6,15 +6,15 @@ import { runCli } from "./cli.ts";
 import { type FixtureName, makeRepo } from "./fixtures.ts";
 import type { Snapshot } from "./snapshot.ts";
 
-export const RUNTIME = ".ckforge/bin/ckforge.mjs";
-export const CONFIG = ".ckforge/config.json";
-export const MANIFEST = ".ckforge/manifest.json";
-export const RULE = ".claude/rules/ckforge.md";
-export const SKILL = ".claude/skills/ckf-placeholder/SKILL.md";
+export const RUNTIME = ".doggo-stack/bin/doggo-stack.mjs";
+export const CONFIG = ".doggo-stack/config.json";
+export const MANIFEST = ".doggo-stack/manifest.json";
+export const RULE = ".claude/rules/doggo-stack.md";
+export const SKILL = ".claude/skills/doghouse/SKILL.md";
 export const SETTINGS = ".claude/settings.json";
 export const IGNORE = ".gitignore";
 
-// Files of the user's that CKForge adds an entry to, when they exist.
+// Files of the user's that DOGGO Stack adds an entry to, when they exist.
 export const MERGED = [SETTINGS, IGNORE];
 export const FILES = [RUNTIME, CONFIG, MANIFEST, RULE, SKILL, SETTINGS, IGNORE];
 
@@ -31,7 +31,7 @@ export function expectedAdditions(before: Snapshot): string[] {
 export const read = (root: string, path: string) => readFileSync(join(root, path), "utf8");
 export const readManifestFile = (root: string) => JSON.parse(read(root, MANIFEST)) as Manifest;
 
-// A fixture with CKForge installed in it.
+// A fixture with DOGGO Stack installed in it.
 export function installedRepo(name: FixtureName, t?: Parameters<typeof makeRepo>[1]): string {
   const root = makeRepo(name, t);
   const result = runCli(root, ["init", "--yes"]);

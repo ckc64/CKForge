@@ -1,12 +1,14 @@
-# CKForge: Technical Decisions
+# DOGGO Stack: Technical Decisions
 
 | | |
 |---|---|
-| Status | Decided by the CTO under delegated authority on 2026-12-10. The founder approved the v0.1 scope the same day, so no entry is waiting on scope. The founder can reopen any entry. TD-35 to TD-41 were added the same day, in answer to an independent review. TD-42 checks the plan against the founder's original brief. The founder gave the go ahead for M1 the same day. TD-44 records details settled while building M1, and TD-45 answers a review of its code. M1 was merged the same day. TD-46 records how M2 is sliced into stories, which the founder approved. TD-47 records details settled while building M2. |
+| Status | Decided by the CTO under delegated authority on 2026-12-10. The founder approved the v0.1 scope the same day, so no entry is waiting on scope. The founder can reopen any entry. TD-35 to TD-41 were added the same day, in answer to an independent review. TD-42 checks the plan against the founder's original brief. The founder gave the go ahead for M1 the same day. TD-44 records details settled while building M1, and TD-45 answers a review of its code. M1 was merged the same day. TD-46 records how M2 is sliced into stories, which the founder approved. TD-47 records details settled while building M2. The founder renamed the product DOGGO Stack the same day, and TD-48 records what follows from that. |
 | Date | 2026-12-10 |
 | Related | [ARCHITECTURE.md](ARCHITECTURE.md), [OPEN_QUESTIONS.md](OPEN_QUESTIONS.md) |
 
 Each entry gives the decision, why, what was rejected, and what it costs. Where a decision once rested on an open question, the entry says how it was resolved.
+
+The product was called CKForge until 2026-12-10. The entries before TD-48 keep that name, and the names of that time such as `.ckforge/` and the prefix `ckf-`, as they were written. TD-48 records the rename and what replaced each name.
 
 ## How decisions are made
 
@@ -46,7 +48,7 @@ Status values used below:
 | TD-19 | No telemetry and no network at run time. | Decided |
 | TD-20 | Git is required in v0.1. | Decided |
 | TD-21 | Build CKForge. Do not adopt an existing kit. | Decided. Reviewed by the founder, not vetoed. Confirmed by a hands on check on 2026-12-10. |
-| TD-22 | Names and namespaces. | Decided |
+| TD-22 | Names and namespaces. | Decided. Revised by TD-48. |
 | TD-23 | Platforms: Node 22 or later, hooks written OS neutral from the first line. Includes what the first Windows CI run found. | Decided |
 | TD-24 | One workspace folder for human Markdown, with a collision rule. | Decided |
 | TD-25 | Story file format, and what is committed. | Decided |
@@ -72,6 +74,7 @@ Status values used below:
 | TD-45 | The M1 code review answered: a strict rebuild, a lock without races, a journal checked in full, permissions kept, `.git` never written. | Decided, after review |
 | TD-46 | M2 as ten stories. Gates proposed and approved at `init`, their approval kept in its own file, the baseline per check, a review recorded through the CLI. | Decided |
 | TD-47 | Details settled while building M2: the YAML library and the rule for bundled libraries, their licences in the bundle, the story file's rules, writes that say what they expect to find, the project config, the gates `init` proposes and how they are approved, and the workspace. | Decided |
+| TD-48 | The rename to DOGGO Stack: `doggo-stack` everywhere a name is typed, five skills with no prefix led by `/unleash` and `/doghouse`, a versioned read format for a future dashboard, and an earlier install pointed to its own uninstall. | Decided. The name and the two commands are the founder's. |
 
 ---
 
@@ -474,6 +477,8 @@ Decisions TD-21 to TD-33 were made on 2026-12-10 after the founder delegated tec
 | **`ckf-`** | Short and distinctive | Slightly cryptic on first sight. |
 
 **Cost.** With a scoped package the first command becomes `npx @scope/ckforge init`, which differs from the brief. The name was checked on 2026-12-10 at the founder's request. The public registry returned "not found", so `ckforge` was free on that date. A free name is not a reserved one (OQ-34).
+
+**Revised.** On 2026-12-10 the founder renamed the product DOGGO Stack. TD-48 replaces these names with `doggo-stack` and `.doggo-stack/`, and drops the prefix.
 
 <a id="td-23"></a>
 ## TD-23. Platforms
@@ -1241,6 +1246,55 @@ None ships in v0.1, and TD-16 stands: an integration is an optional descriptor. 
 
 ---
 
+<a id="td-48"></a>
+## TD-48. The rename to DOGGO Stack, and the skills that go with it
+
+**Origin.** On 2026-12-10, with S-010 and S-011 merged, the founder asked for the product to become DOGGO, with the tagline "Bark less. Build better." and two commands a person uses: `/unleash` to do the work and `/doghouse` to set up and look after the install. The brief offered nine dog words for the other skills, to be weighed rather than taken as they were, and asked that nothing copy PStack's naming. The name `doggo` turned out to be taken on npm by a package that installs a `doggo` command and runs an install script, and `doggo-cli` installs a `doggo` command too. `doggo` is also a well known DNS client. The founder then chose DOGGO Stack, written `doggo-stack` wherever a name is typed. Nothing had been published and no install existed outside test runs, so this was the cheapest moment to rename.
+
+**Decision.**
+
+1. **The product is DOGGO Stack.** The package, the command, the bundle and the GitHub repository are `doggo-stack`. An install writes `.doggo-stack/`, with the runtime at `.doggo-stack/bin/doggo-stack.mjs`, the rule file `.claude/rules/doggo-stack.md`, and markers named `doggo-stack`. The fallback workspace is `docs/doggo-stack` (TD-24). The CLI keeps its plain verbs, such as `init`, `doctor`, `next`, `status`, `story` and `gate`, because people type and script them. The brand lives in the two commands people talk to.
+2. **TD-22 is revised: skill and subagent names carry no prefix.** The prefix was there because real projects have skills called `debug`, `next` or `test`. The new names are words a project is unlikely to use, and `init` never overwrites a file of the project's at one of its paths: it reports the file and stops (TD-05, S-006). A prefix on commands a person types many times a day would work against the brief.
+3. **Five skills and one subagent,** where the plan had six skills and one subagent.
+
+| Name | Job | Replaces |
+|---|---|---|
+| `/unleash` | The Goal Loop. It asks the router, takes one action, records it through the CLI and asks again. With no stories it hands the idea to `chew`. Where a person must act, it prints the terminal command and waits. After a failed gate with a fix attempt left it hands over to `dig`, at review it starts `watchdog`, and at the context budget it hands over to `stay`. Asked only where things stand, it explains the router's answer without acting. The run modes and limits are unchanged (TD-34, TD-35). | `ckf-build`, `ckf-next`, `ckf-review` |
+| `/doghouse` | Setup and care. It runs `doctor`, drafts `PROJECT.md`, proposes gates for stacks that `init` cannot read, sets up a teammate's fresh clone, and runs `update` and `uninstall`. It shows the plan before any change. It never approves gates, which stays at a terminal (T9), and never runs `--purge`. A skill cannot install what installs it, so the first install starts in a terminal with `npx doggo-stack init`, which ends by pointing to `/doghouse` and `/unleash`. | New |
+| `chew` | An idea or a PRD into small stories with testable criteria, left in Draft. | `ckf-plan` |
+| `dig` | Root cause first, one fix attempt, then block. | `ckf-debug` |
+| `stay` | The handoff note before a clear, and learnings promoted to memory. | `ckf-handoff` |
+| `watchdog` | The independent, read only reviewer. A subagent. | `ckf-reviewer` |
+
+4. **The rest of the brief's words.** `sniff` is discovery to a PRD and then the architecture, in v0.2, in place of the four definition skills planned there, unless use shows that architecture needs its own. `herd` is kept for parallel lanes, v0.3 at the earliest. `heel` is folded into `stay`, which is easier to guess. `guard` stays the name of the hook that checks tool calls and is not a skill, because verification is the CLI's job. `fetch` is dropped, because the agent's own search and web tools do that job (TD-42). `loop` is dropped, because that job is `/unleash`, and Claude Code ships its own `/loop`.
+5. **A rule for names to come.** A dog word only where a developer would guess the job from it, and a plain word otherwise. Never the name of a host built in, or one that projects use a lot, such as `review`, `plan`, `debug`, `architect`, `loop`, `init` or `doctor`. `chew` is the hardest of the five to guess, so its description has to say the job plainly.
+6. **The router gains one case.** With no stories at all, the next action is to plan, and the agent can take it (S-016).
+7. **A versioned read format for a future dashboard.** `next --json` and a new `status --json` carry a `schema` number, and a test pins the fields each number promises (S-016, S-018). A dashboard reads that format and calls the CLI for every action, so it never repeats the workflow's logic. It has no server, database or hosted backend, and the CLI and the files stay the authority. Approvals stay at a terminal (T9), so a first dashboard only reads. One that approves would need a new trust decision.
+8. **No migration.** Nothing was published, and every install made under the earlier name carries its own pinned runtime, which removes it (TD-06). If `init` finds a `.ckforge` folder, it stops and changes nothing, because two installs would run every hook twice. `doctor` reports the folder as a problem, and `uninstall` notes it when it has nothing of its own to remove. Each says what to run: `node .ckforge/bin/ckforge.mjs uninstall`.
+9. **The earlier name stays only where it is history.** The entries before this one, the two review prompts and the original brief keep it as written, and the open questions keep it where they say what happened. Everything else uses the new name. A test fails if the earlier name comes back anywhere but the files that recognise an earlier install and the records kept as written.
+
+**Alternatives.**
+
+| Option | Against |
+|---|---|
+| Keep `doggo` as the command, with another package name | Anyone with the DNS client, or with one of the two npm packages, gets a different tool when they type `doggo`. And `npx doggo` would run a stranger's package, install script included. |
+| A scoped package, `@scope/doggo` | It needs an npm scope and still puts `doggo` on the command line, with the clash above. TD-22's scoped fallback still holds, for `doggo-stack`. |
+| Keep a prefix, such as `ds-unleash` | The brief names the commands `/unleash` and `/doghouse`, and they are typed often. The collision check already protects the project's own skills. |
+| All nine of the brief's words as skills | More skill descriptions always loaded (TD-14), a clash with Claude Code's own `/loop`, and `fetch` and `guard` name jobs that are not skills. |
+| Migrate installs from `.ckforge` | Nothing was published. The earlier runtime removes itself, and migration code would be kept for installs that do not exist. |
+| Rename the earlier name everywhere, history included | The records would then say what did not happen, for example that `doggo-stack` was checked on npm before it was chosen. |
+
+**Risks.**
+
+- Other agent kits have "stack" in their names, PStack among them, and the brief asks that nothing copy PStack's naming. A shared common word is not its conventions, commands or terms, and none of those is used here: PStack's names, such as `poteto-mode`, `setup-pstack`, `architect`, `arena` and `swarm`, overlap with none of these, and the word "playbook" stays out of DOGGO Stack. The suffix was raised with the founder with this change, and changing it before a publish costs little.
+- Trademarks were not checked. That is a legal question and the founder's (OQ-37).
+- A project with its own `unleash`, `dig` or `stay` skill must rename it before installing. Unleash is also the name of a feature flag product, so this can happen.
+- Playful names say less about their job than plain ones. The skill descriptions and the routing inside `/unleash` make up for that.
+
+**Cost.** The rename is S-020, about 1 to 1.5 days, and adds no feature. The read format adds about half a day to S-016 and S-018, and `/doghouse` about a day to M3a. About three days in all on the 5 to 8 week estimate.
+
+---
+
 ## Independent review on record
 
 On 2026-12-10 the founder asked ChatGPT for an independent review of the Phase 1 plan. The reviewer advised and did not decide. Its verdict was to go ahead, and to make unattended running, verification and the installer more reliable first. The CTO answered each finding as follows.
@@ -1296,5 +1350,7 @@ Product owner decisions are the founder's. They are listed here so that the tech
 | 2026-12-10 | The planning documents and the stories may be committed as the first commit. | |
 | 2026-12-10 | GSD Core and `bmad-loop` may be installed in a disposable folder outside the founder's projects for a one day comparison. The folder is deleted afterwards. | OQ-35 |
 | 2026-12-10 | The ten M2 stories, S-010 to S-019, are approved, after M1 was merged into `main`. This is the go ahead for M2. Nothing is published. | TD-46 |
+| 2026-12-10 | The product is renamed DOGGO Stack, with `doggo-stack` for the package, the command and everything an install writes, and the tagline "Bark less. Build better." The commands a person uses are `/unleash` and `/doghouse`. | TD-48 |
+| 2026-12-10 | The GitHub repository is renamed, first to `DOGGO` and then to `doggo-stack`. GitHub forwards the old addresses. | TD-48 |
 
 Still the founder's, every time: each publish or release, any change of vision or large change of scope, and any destructive operation.

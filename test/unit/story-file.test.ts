@@ -53,15 +53,15 @@ const SAMPLE = [
   "```md",
   "## Acceptance criteria",
   "| AC-9 | Inside a code block, so not a criterion | test |",
-  "<!-- ckforge:record:start -->",
+  "<!-- doggo-stack:record:start -->",
   "```",
   "",
   "## Notes",
   "- Trailing spaces stay.   ",
   "",
-  "<!-- ckforge:record:start -->",
+  "<!-- doggo-stack:record:start -->",
   "<!-- written by the CLI at Done. Do not edit. -->",
-  "<!-- ckforge:record:end -->",
+  "<!-- doggo-stack:record:end -->",
   "",
 ].join("\n");
 

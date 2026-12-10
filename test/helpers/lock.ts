@@ -13,7 +13,7 @@ export interface PlantedHolder {
 
 // Returns the project relative path of the lock file it wrote.
 export function plantLock(root: string, holder: PlantedHolder): string {
-  const path = `.ckforge/local/lock-${holder.pid}-planted`;
+  const path = `.doggo-stack/local/lock-${holder.pid}-planted`;
   const content = {
     pid: holder.pid,
     host: holder.host ?? hostname(),

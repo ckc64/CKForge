@@ -1,5 +1,5 @@
 // S-009, TD-39 item 5: a lost or damaged manifest is rebuilt from what this version ships and from the entries
-// that identify themselves. A file at a CKForge path whose content is not ours is the user's: kept and reported.
+// that identify themselves. A file at a DOGGO Stack path whose content is not ours is the user's: kept and reported.
 import assert from "node:assert/strict";
 import { existsSync, rmSync, writeFileSync } from "node:fs";
 import { join } from "node:path";
@@ -59,7 +59,7 @@ test("a manifest that cannot be read is rebuilt by doctor --repair", (t) => {
   assert.equal(firstDifference(pristine, snapshot(root)), null);
 });
 
-test("a file at a CKForge path whose content is not ours is kept and reported by --repair and by uninstall", (t) => {
+test("a file at a DOGGO Stack path whose content is not ours is kept and reported by --repair and by uninstall", (t) => {
   const { root } = setUp("node-agent", t);
   rmSync(join(root, MANIFEST));
   writeFiles(root, { [RULE]: "# my own rules now\n", [CONFIG]: '{ "schema": 1, "mine": true }\n' });
@@ -70,8 +70,8 @@ test("a file at a CKForge path whose content is not ours is kept and reported by
     assert.ok(!readManifestFile(root).entries.some((entry) => entry.path === path), `${path} is not recorded as ours`);
   }
   const after = runCli(root, ["doctor"]);
-  assert.equal(after.status, 1, "doctor does not call it healthy while a file is in CKForge's way");
-  assert.match(after.stdout, /problem\s+\.claude\/rules\/ckforge\.md is not CKForge's content.*Next: /);
+  assert.equal(after.status, 1, "doctor does not call it healthy while a file is in DOGGO Stack's way");
+  assert.match(after.stdout, /problem\s+\.claude\/rules\/doggo-stack\.md is not DOGGO Stack's content.*Next: /);
 
   const removal = runCli(root, ["uninstall", "--yes"]);
   assert.equal(removal.status, 0, removal.stderr);
@@ -92,7 +92,7 @@ test("uninstall with no manifest and no repair follows the same rule", (t) => {
   writeFiles(foreign.root, { [RULE]: "# my own rules now\n" });
   const kept = runCli(foreign.root, ["uninstall", "--yes"]);
   assert.equal(kept.status, 0, kept.stderr);
-  assert.match(kept.stdout, /Kept: \.claude\/rules\/ckforge\.md.*treated as yours/);
+  assert.match(kept.stdout, /Kept: \.claude\/rules\/doggo-stack\.md.*treated as yours/);
   assert.equal(read(foreign.root, RULE), "# my own rules now\n");
   assert.equal(read(foreign.root, SETTINGS), read(makeRepo("node-agent", t), SETTINGS), "the rest is gone");
 });
@@ -104,7 +104,7 @@ test("a hook entry the user changed is not taken for ours when the record is gon
   writeFiles(root, { [SETTINGS]: changed });
   const repair = runCli(root, ["doctor", "--repair"]);
   assert.equal(repair.status, 1, "a changed entry is a finding, not a healthy install");
-  assert.match(repair.stdout, /\.claude\/settings\.json was left out: CKForge's entry in it was changed/);
+  assert.match(repair.stdout, /\.claude\/settings\.json was left out: DOGGO Stack's entry in it was changed/);
   assert.equal(runCli(root, ["uninstall", "--yes"]).status, 0);
   assert.equal(read(root, SETTINGS), changed);
 });
@@ -116,16 +116,13 @@ test("a file that was missing when the manifest was rebuilt is reported, and ini
   runCli(root, ["doctor", "--repair"]);
   const report = runCli(root, ["doctor"]);
   assert.equal(report.status, 1);
-  assert.match(
-    report.stdout,
-    /problem\s+not set up: \.claude\/skills\/ckf-placeholder\/SKILL\.md\. Next: .*ckforge init/,
-  );
+  assert.match(report.stdout, /problem\s+not set up: \.claude\/skills\/doghouse\/SKILL\.md\. Next: .*doggo-stack init/);
   assert.equal(runCli(root, ["init", "--yes"]).status, 0);
   assert.equal(runCli(root, ["doctor"]).status, 0);
 });
 
-test("after a rebuild, a file that holds only CKForge's entry but not in CKForge's own layout is not deleted", (t) => {
-  // CKForge would have written this file with two space indent. Written compact, someone else wrote it.
+test("after a rebuild, a file that holds only DOGGO Stack's entry but not in DOGGO Stack's own layout is not deleted", (t) => {
+  // DOGGO Stack would have written this file with two space indent. Written compact, someone else wrote it.
   const { root } = setUp("empty", t);
   writeFiles(root, { [SETTINGS]: JSON.stringify(JSON.parse(read(root, SETTINGS))) });
   rmSync(join(root, MANIFEST));
@@ -133,11 +130,11 @@ test("after a rebuild, a file that holds only CKForge's entry but not in CKForge
   const entry = readManifestFile(root).entries.find((item) => item.path === SETTINGS);
   assert.ok(
     entry?.class === "merged" && entry.created === false,
-    "only a byte for byte match counts as made by CKForge",
+    "only a byte for byte match counts as made by DOGGO Stack",
   );
   assert.equal(runCli(root, ["uninstall", "--yes"]).status, 0);
-  assert.ok(existsSync(join(root, SETTINGS)), "the file stays, without CKForge's entry");
-  assert.ok(!read(root, SETTINGS).includes(".ckforge/bin"));
+  assert.ok(existsSync(join(root, SETTINGS)), "the file stays, without DOGGO Stack's entry");
+  assert.ok(!read(root, SETTINGS).includes(".doggo-stack/bin"));
 });
 
 test("a folder that held the user's own files when the record was rebuilt is never removed by uninstall", (t) => {
@@ -146,7 +143,7 @@ test("a folder that held the user's own files when the record was rebuilt is nev
   assert.equal(runCli(root, ["init", "--yes"]).status, 0);
   rmSync(join(root, MANIFEST));
   assert.equal(runCli(root, ["doctor", "--repair"]).status, 0);
-  assert.ok(!readManifestFile(root).dirs.includes(".claude/rules"), "the folder is not recorded as CKForge's");
+  assert.ok(!readManifestFile(root).dirs.includes(".claude/rules"), "the folder is not recorded as DOGGO Stack's");
   rmSync(join(root, ".claude/rules/team.md"));
   assert.equal(runCli(root, ["uninstall", "--yes"]).status, 0);
   assert.ok(existsSync(join(root, ".claude/rules")), "the user's folder stays, even though it is empty now");

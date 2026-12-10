@@ -4,7 +4,7 @@
 import fs from "node:fs";
 import { syncBuiltinESMExports } from "node:module";
 
-const limit = Number(process.env.CKFORGE_TEST_CRASH_AFTER_WRITES);
+const limit = Number(process.env.DOGGO_STACK_TEST_CRASH_AFTER_WRITES);
 const mutators = [
   "writeFileSync",
   "appendFileSync",

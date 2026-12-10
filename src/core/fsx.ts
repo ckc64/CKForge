@@ -1,6 +1,6 @@
 // Safe changes to a project's files (TD-39).
 //
-// Every change CKForge makes goes through a transaction:
+// Every change DOGGO Stack makes goes through a transaction:
 //   1. One writer at a time: each command puts a lock file of its own in place, and goes on only if no other
 //      live command has one. A lock is never taken from a live process, so two commands can never both hold it.
 //   2. Recover first: an unfinished journal from an earlier run is rolled back before anything else.
@@ -27,9 +27,9 @@ import {
 import { hostname } from "node:os";
 import { dirname, join } from "node:path";
 
-const STATE_DIR = ".ckforge";
-const LOCAL_DIR = ".ckforge/local";
-const JOURNAL = ".ckforge/local/journal.json";
+const STATE_DIR = ".doggo-stack";
+const LOCAL_DIR = ".doggo-stack/local";
+const JOURNAL = ".doggo-stack/local/journal.json";
 // Each command's lock file is named after its process and a random nonce, so no two can ever share a name.
 const LOCK_PREFIX = "lock-";
 
@@ -73,9 +73,9 @@ export class LockHeldError extends Error {
     const elsewhere = holder && holder.host !== hostname() ? ` on ${holder.host}` : "";
     super(
       (holder
-        ? `Another ckforge command is running here: "${holder.command}", process ${holder.pid}${elsewhere}, started ${holder.startedAt}. Wait for it to finish.`
-        : "Another ckforge command is starting here. Try again in a moment.") +
-        ` If no ckforge command is running, delete ${path} and try again.`,
+        ? `Another doggo-stack command is running here: "${holder.command}", process ${holder.pid}${elsewhere}, started ${holder.startedAt}. Wait for it to finish.`
+        : "Another doggo-stack command is starting here. Try again in a moment.") +
+        ` If no doggo-stack command is running, delete ${path} and try again.`,
     );
     this.name = "LockHeldError";
     this.holder = holder;
@@ -104,7 +104,7 @@ export class ChangedOnDiskError extends Error {
     super(
       expectedNone
         ? `${path} already exists. Nothing was written.`
-        : `${path} changed while CKForge was working on it. Nothing was written. Run the command again.`,
+        : `${path} changed while DOGGO Stack was working on it. Nothing was written. Run the command again.`,
     );
     this.name = "ChangedOnDiskError";
   }
@@ -137,7 +137,7 @@ function segments(path: string): string[] {
 }
 
 // Git's own folder, in any spelling a file system may accept for it: any case, and with trailing dots or spaces,
-// which Windows drops. CKForge never writes there: a file in it, such as a hook, would run code.
+// which Windows drops. DOGGO Stack never writes there: a file in it, such as a hook, would run code.
 const isGitDir = (segment: string) => segment.replace(/[. ]+$/, "").toLowerCase() === ".git";
 
 // Why a path is not a plain path inside the project, or null when it is. Looks at the text only.
@@ -213,7 +213,7 @@ function readState(root: string, path: string): FileState | null {
 }
 
 // What is at a project path now, for planning. Null when nothing is there. Never writes.
-// Throws UnsafePathError for a path CKForge will not touch: a link, a folder, or anything reached through a link.
+// Throws UnsafePathError for a path DOGGO Stack will not touch: a link, a folder, or anything reached through a link.
 export function readProjectFile(root: string, path: string): { content: Buffer; mode: number } | null {
   const state = readState(root, path);
   return state ? { content: Buffer.from(state.data, "base64"), mode: state.mode } : null;
@@ -223,7 +223,7 @@ export function readProjectFile(root: string, path: string): { content: Buffer; 
 const sameState = (a: FileState | null, b: FileState | null) =>
   a === null || b === null ? a === b : a.data === b.data && a.mode === b.mode;
 
-const tmpName = (abs: string, id: string) => `${abs}.ckf-${id}.tmp`;
+const tmpName = (abs: string, id: string) => `${abs}.doggo-stack-${id}.tmp`;
 
 // Writes a file so that its path only ever shows the old content or the new content.
 function writeAtomic(abs: string, state: FileState, id: string): void {
@@ -388,7 +388,7 @@ export function withProject<T>(root: string, command: string, fn: (recovered: Re
 // ---------------------------------------------------------------- the journal
 
 // The journal is checked in full before any step of it is undone: it is a file on disk, and a file can be changed,
-// damaged or planted. Anything CKForge itself would never have written stops recovery before it starts.
+// damaged or planted. Anything DOGGO Stack itself would never have written stops recovery before it starts.
 const isObject = (value: unknown): value is Record<string, unknown> =>
   typeof value === "object" && value !== null && !Array.isArray(value);
 const isBase64 = (value: unknown) =>
@@ -416,10 +416,10 @@ function stepProblem(step: unknown): string | null {
 function readJournal(root: string): Journal | null {
   const abs = join(root, JOURNAL);
   if (!existsSync(abs)) return null;
-  const refuse = (why: string, cause = "CKForge writes it in one piece, so something else changed or placed it") =>
+  const refuse = (why: string, cause = "DOGGO Stack writes it in one piece, so something else changed or placed it") =>
     new JournalError(
       `The recovery journal at ${JOURNAL} cannot be used: ${why}. ${cause}. Nothing was touched. ` +
-        "If no ckforge command was interrupted here, delete the file.",
+        "If no doggo-stack command was interrupted here, delete the file.",
     );
   let raw: unknown;
   try {
@@ -428,8 +428,8 @@ function readJournal(root: string): Journal | null {
     throw refuse("it is not valid JSON");
   }
   if (!isObject(raw) || raw.schema !== 1 || !Array.isArray(raw.steps)) throw refuse("it has an unknown shape");
-  // The id becomes part of temporary file names, so it must be exactly what CKForge writes.
-  if (typeof raw.id !== "string" || !/^[0-9a-f]{8}$/.test(raw.id)) throw refuse("its id is not one CKForge writes");
+  // The id becomes part of temporary file names, so it must be exactly what DOGGO Stack writes.
+  if (typeof raw.id !== "string" || !/^[0-9a-f]{8}$/.test(raw.id)) throw refuse("its id is not one DOGGO Stack writes");
   if (typeof raw.command !== "string" || typeof raw.startedAt !== "string") throw refuse("it has an unknown shape");
   for (const step of raw.steps) {
     const problem = stepProblem(step);

@@ -2,6 +2,7 @@
 import { execFileSync } from "node:child_process";
 import type { Adapter } from "./adapter.ts";
 import { pendingRecovery } from "./fsx.ts";
+import { legacyInstall } from "./legacy.ts";
 import { ManifestError, readManifest, SchemaTooNewError } from "./manifest.ts";
 import { compareVersions, version } from "./version.ts";
 
@@ -10,7 +11,7 @@ export const MIN_NODE_MAJOR = 22;
 export type InstallState =
   | { state: "none" }
   | { state: "current" | "older"; version: string }
-  // Set up by a newer CKForge. This one must not touch it.
+  // Set up by a newer DOGGO Stack. This one must not touch it.
   | { state: "newer"; version: string; why: string }
   // There is a manifest and it cannot be understood.
   | { state: "unreadable"; why: string };
@@ -24,6 +25,8 @@ export interface Detection {
   dirty: boolean;
   agents: { id: string; name: string; found: boolean; paths: string[] }[];
   install: InstallState;
+  // An install made under this tool's earlier name, which init must not install beside (TD-48).
+  legacy: boolean;
   // An earlier run that was cut short and not yet put right.
   interrupted: { command: string; startedAt: string } | null;
 }
@@ -50,7 +53,7 @@ export function installState(root: string): InstallState {
     if (!manifest) return { state: "none" };
     const order = compareVersions(manifest.runtime, version());
     if (order > 0) {
-      const why = `This project was set up by CKForge ${manifest.runtime}, which is newer than this one (${version()}). Nothing was changed. Use the newer version here.`;
+      const why = `This project was set up by DOGGO Stack ${manifest.runtime}, which is newer than this one (${version()}). Nothing was changed. Use the newer version here.`;
       return { state: "newer", version: manifest.runtime, why };
     }
     return { state: order < 0 ? "older" : "current", version: manifest.runtime };
@@ -81,6 +84,7 @@ export function detect(cwd: string, adapters: Adapter[], nodeVersion: string = p
     dirty,
     agents: adapters.map((adapter) => ({ id: adapter.id, name: adapter.name, ...adapter.detect(base) })),
     install: installState(base),
+    legacy: legacyInstall(base),
     interrupted: pendingRecovery(base),
   };
 }

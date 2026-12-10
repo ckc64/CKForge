@@ -36,16 +36,16 @@ import { sampleTx, seedFiles } from "../helpers/tx-sample.ts";
 
 const child = fileURLToPath(new URL("../helpers/tx-child.ts", import.meta.url));
 const lockChild = fileURLToPath(new URL("../helpers/lock-child.ts", import.meta.url));
-const JOURNAL = ".ckforge/local/journal.json";
+const JOURNAL = ".doggo-stack/local/journal.json";
 const lockFiles = (root: string) =>
-  existsSync(join(root, ".ckforge/local"))
-    ? readdirSync(join(root, ".ckforge/local")).filter((name) => name.startsWith("lock"))
+  existsSync(join(root, ".doggo-stack/local"))
+    ? readdirSync(join(root, ".doggo-stack/local")).filter((name) => name.startsWith("lock"))
     : [];
 
 type T = { after(fn: () => void): void };
 
 function seed(t: T): string {
-  const root = realpathSync(mkdtempSync(join(tmpdir(), "ckforge-fsx-")));
+  const root = realpathSync(mkdtempSync(join(tmpdir(), "doggo-stack-fsx-")));
   t.after(() => rmSync(root, { recursive: true, force: true }));
   writeFiles(root, seedFiles);
   return root;
@@ -69,7 +69,7 @@ test("a transaction applies every change and leaves nothing of its own behind", 
   assert.equal(read(root, "fresh/deep/new.txt"), "hello\n");
   assert.equal(read(root, "keep.txt"), "keep\n");
   assert.ok(!existsSync(join(root, "gone")), "emptied folders are pruned");
-  assert.ok(!existsSync(join(root, ".ckforge")), "no journal, lock or state folder is left");
+  assert.ok(!existsSync(join(root, ".doggo-stack")), "no journal, lock or state folder is left");
   const modes = snapshot(root);
   assert.match(modes.get("tool.sh") ?? "", /^file 755 /);
 });
@@ -115,7 +115,7 @@ test("interrupted after any single write, the run recovers to the old state or t
 
     // The journal is on disk before the first change to the project's own files.
     const project = (s: ReturnType<typeof snapshot>) =>
-      new Map([...s].filter(([path]) => !path.startsWith(".ckforge")));
+      new Map([...s].filter(([path]) => !path.startsWith(".doggo-stack")));
     const touched = firstDifference(project(oldState), project(snapshot(root))) !== null;
     // After the commit point the files are in the new state and the journal is gone. Before it, a journal must exist.
     const committed = firstDifference(project(newState), project(snapshot(root))) === null;
@@ -173,7 +173,7 @@ test("a second operation is refused while the lock is held, and is told who hold
     );
     assert.equal(lockFiles(root).length, 1, "the first holder still has the lock, and the refused one left nothing");
   });
-  assert.ok(!existsSync(join(root, ".ckforge")));
+  assert.ok(!existsSync(join(root, ".doggo-stack")));
 });
 
 test("a lock left by a dead process is detected and cleared", (t) => {
@@ -183,7 +183,7 @@ test("a lock left by a dead process is detected and cleared", (t) => {
     withProject(root, "doctor", () => "ran"),
     "ran",
   );
-  assert.ok(!existsSync(join(root, ".ckforge")));
+  assert.ok(!existsSync(join(root, ".doggo-stack")));
 });
 
 test("the lock is released when the command fails", (t) => {
@@ -197,7 +197,7 @@ test("the lock is released when the command fails", (t) => {
     withProject(root, "init", () => "ok"),
     "ok",
   );
-  assert.ok(!existsSync(join(root, ".ckforge")));
+  assert.ok(!existsSync(join(root, ".doggo-stack")));
 });
 
 test("paths that could leave the project are refused before anything is written", (t) => {
@@ -230,7 +230,7 @@ test("a write that expects no file, or the content it read, is refused when the 
   );
   assert.throws(
     () => attempt([{ path: "replace.txt", content: "new\n", expect: "seen earlier\n" }]),
-    /replace\.txt changed while CKForge was working on it\. Nothing was written/,
+    /replace\.txt changed while DOGGO Stack was working on it\. Nothing was written/,
   );
   assert.throws(() => attempt([{ path: "absent.txt", content: "x", expect: "seen earlier\n" }]), ChangedOnDiskError);
   assert.equal(firstDifference(before, snapshot(root)), null);
@@ -356,8 +356,8 @@ test("recovery undoes a change of permissions alone", (t) => {
 test("a journal that names a path outside the project, or inside .git, is refused before any step is taken", (t) => {
   const hook = { data: b64("#!/bin/sh\necho hi\n"), mode: 0o755 };
   const cases: [string, unknown[]][] = [
-    ["a folder outside", [{ kind: "rmdir", path: "../ckforge-outside-folder" }]],
-    ["a folder outside, made on undo", [{ kind: "mkdir", path: "/tmp/ckforge-abs-folder" }]],
+    ["a folder outside", [{ kind: "rmdir", path: "../doggo-stack-outside-folder" }]],
+    ["a folder outside, made on undo", [{ kind: "mkdir", path: "/tmp/doggo-stack-abs-folder" }]],
     ["a git hook", [{ kind: "remove", path: ".git/hooks/pre-commit", before: hook }]],
     ["git config, another spelling", [{ kind: "remove", path: ".GIT/config", before: hook }]],
     ["a nested repository", [{ kind: "remove", path: "vendor/lib/.git/hooks/post-checkout", before: hook }]],
@@ -387,12 +387,12 @@ test("a journal that names a path outside the project, or inside .git, is refuse
       null,
       `${label}: nothing was touched, not even the valid step`,
     );
-    assert.ok(!existsSync(join(root, "../ckforge-outside-folder")), label);
-    assert.ok(!existsSync("/tmp/ckforge-abs-folder"), label);
+    assert.ok(!existsSync(join(root, "../doggo-stack-outside-folder")), label);
+    assert.ok(!existsSync("/tmp/doggo-stack-abs-folder"), label);
   }
 });
 
-test("CKForge never writes inside .git, whatever the spelling", (t) => {
+test("DOGGO Stack never writes inside .git, whatever the spelling", (t) => {
   for (const path of [".git/config", ".GIT/hooks/pre-commit", "sub/.Git/x", ".git ./x"]) {
     const root = seed(t);
     mkdirSync(join(root, ".git"));

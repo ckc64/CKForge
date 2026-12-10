@@ -21,7 +21,7 @@ const PROPOSED: Gate[] = [
   { name: "test", command: "npm test", timeoutMinutes: 10 },
 ];
 
-// A Node project with a lint and a test script, and no CKForge.
+// A Node project with a lint and a test script, and no DOGGO Stack.
 function project(t: Parameters<typeof makeRepo>[1]): string {
   const root = makeRepo("node-agent", t);
   writeFiles(root, LINT_AND_TEST);
@@ -48,7 +48,7 @@ test("AC-2: init proposes the lint and test scripts as gates, shows them in the 
 
 test("AC-2: where it finds no gate to propose, init proposes none, and the plan says how to add one", (t) => {
   const cases: [string, RegExp][] = [
-    ["non-node", /This is not a Node project, so CKForge proposes no gates\./],
+    ["non-node", /This is not a Node project, so DOGGO Stack proposes no gates\./],
     ["empty", /This is not a Node project/],
   ];
   for (const [name, why] of cases) {
@@ -58,7 +58,7 @@ test("AC-2: where it finds no gate to propose, init proposes none, and the plan 
     assert.match(result.stdout, new RegExp(`^ {2}Gates: none\\. ${why.source}`, "m"));
     assert.match(
       result.stdout,
-      /^ {2}To add one, put it under "gates" in \.ckforge\/config\.json, then run "ckforge gate approve" in a terminal\.$/m,
+      /^ {2}To add one, put it under "gates" in \.doggo-stack\/config\.json, then run "doggo-stack gate approve" in a terminal\.$/m,
     );
     assert.deepEqual(readConfig(root).gates, []);
     assert.ok(!/gates are not approved/.test(result.stdout), "nothing to approve, so nothing is said about approving");
@@ -102,11 +102,11 @@ test("AC-3: with --yes the gates are written but not approved, and the output sa
     assert.equal(result.status, 0, result.stderr);
     assert.match(
       result.stdout,
-      /^ {2}With --yes they are written but not approved, because approving needs a person at a terminal\. Run "ckforge gate approve" there\.$/m,
+      /^ {2}With --yes they are written but not approved, because approving needs a person at a terminal\. Run "doggo-stack gate approve" there\.$/m,
     );
     assert.match(
       result.stdout,
-      /^The gates are not approved yet\. Run "ckforge gate approve" in a terminal before you approve a story\.$/m,
+      /^The gates are not approved yet\. Run "doggo-stack gate approve" in a terminal before you approve a story\.$/m,
     );
     assert.deepEqual(readConfig(root).gates, PROPOSED);
     assert.ok(!approved(root));
@@ -114,7 +114,7 @@ test("AC-3: with --yes the gates are written but not approved, and the output sa
     const again = runCli(root, ["init"]);
     assert.match(
       again.stdout,
-      /already set up here\. Nothing to do\.\nThe gates are not approved as they stand\. Run "ckforge gate approve"/,
+      /already set up here\. Nothing to do\.\nThe gates are not approved as they stand\. Run "doggo-stack gate approve"/,
     );
   }
 });
@@ -126,7 +126,7 @@ test("AC-3: a yes that does not come from a terminal writes the plan and approve
   assert.equal(result.status, 0, result.stderr);
   assert.match(
     result.stdout,
-    /^ {2}This is not a terminal, so they are written but not approved\. Run "ckforge gate approve" in a terminal\.$/m,
+    /^ {2}This is not a terminal, so they are written but not approved\. Run "doggo-stack gate approve" in a terminal\.$/m,
   );
   assert.match(result.stdout, /The gates are not approved yet\./);
   assert.deepEqual(readConfig(root).gates, PROPOSED);
@@ -179,12 +179,12 @@ test("AC-3: init approves only where nothing is approved: it never replaces an a
   assert.equal((await atTerminal(root, ["init"], ["y"])).status, 0);
   const record = read(root, APPROVALS_PATH);
 
-  // A file of CKForge's goes missing, so init has work to do. The gates in the config are as approved.
+  // A file of DOGGO Stack's goes missing, so init has work to do. The gates in the config are as approved.
   rmSync(join(root, SKILL));
   const same = await atTerminal(root, ["init", "--dry-run"]);
   assert.match(
     same.stdout,
-    new RegExp(`^ {2}Gates in \\.ckforge/config\\.json, .*\\n(?: {4}.*\\n)+ {2}Approved on ${today()}\\.$`, "m"),
+    new RegExp(`^ {2}Gates in \\.doggo-stack/config\\.json, .*\\n(?: {4}.*\\n)+ {2}Approved on ${today()}\\.$`, "m"),
   );
 
   // Now the gates in the config differ from the approved ones. Confirming the plan must not approve the change.
@@ -196,7 +196,7 @@ test("AC-3: init approves only where nothing is approved: it never replaces an a
   assert.match(
     changed.stdout,
     new RegExp(
-      `^ {2}They differ from the gates approved on ${today()}\\. Run "ckforge gate approve" in a terminal to see how, and to approve them\\.$`,
+      `^ {2}They differ from the gates approved on ${today()}\\. Run "doggo-stack gate approve" in a terminal to see how, and to approve them\\.$`,
       "m",
     ),
   );
@@ -204,7 +204,7 @@ test("AC-3: init approves only where nothing is approved: it never replaces an a
   assert.equal(read(root, APPROVALS_PATH), record, "the approval is as it was");
   assert.match(
     (await atTerminal(root, ["init"])).stdout,
-    /Nothing to do\.\nThe gates are not approved as they stand\. Run "ckforge gate approve" in a terminal to review them\./,
+    /Nothing to do\.\nThe gates are not approved as they stand\. Run "doggo-stack gate approve" in a terminal to review them\./,
   );
 });
 
@@ -217,11 +217,11 @@ test("AC-3: a config that is already there is the one in force: its gates are sh
   assert.equal(result.status, 0, result.stderr);
   assert.match(
     result.stdout,
-    /^ {2}Gates in \.ckforge\/config\.json, the checks every story must pass, in the order they run:\n {4}check {2}make check {2}time limit 30 minutes$/m,
+    /^ {2}Gates in \.doggo-stack\/config\.json, the checks every story must pass, in the order they run:\n {4}check {2}make check {2}time limit 30 minutes$/m,
   );
   assert.match(
     result.stdout,
-    /^ {2}Workspace: notes, as set in \.ckforge\/config\.json\. Stories go in notes\/stories\.$/m,
+    /^ {2}Workspace: notes, as set in \.doggo-stack\/config\.json\. Stories go in notes\/stories\.$/m,
   );
   assert.deepEqual(approvals(root)?.gates, own);
 
@@ -234,7 +234,7 @@ test("AC-3: a config that is already there is the one in force: its gates are sh
   assert.equal(shown.status, 0, shown.stderr);
   assert.match(
     shown.stdout,
-    /^ {2}Gates: the "test" gate in \.ckforge\/config\.json has "when", which is not supported yet/m,
+    /^ {2}Gates: the "test" gate in \.doggo-stack\/config\.json has "when", which is not supported yet/m,
   );
   assert.ok(!approved(broken));
 });
@@ -282,7 +282,7 @@ test("AC-3: an approval record that appears while the plan is on screen is not o
     ],
   );
   assert.equal(result.status, 1);
-  assert.equal(result.stderr, "ckforge init: .ckforge/approvals.json already exists. Nothing was written.");
+  assert.equal(result.stderr, "doggo-stack init: .doggo-stack/approvals.json already exists. Nothing was written.");
   assert.equal(read(root, APPROVALS_PATH), theirs);
   const after = snapshot(root);
   after.delete(APPROVALS_PATH);
@@ -296,7 +296,7 @@ test("AC-3: an approval record that cannot be read is said so, and init leaves i
   assert.equal(result.status, 0, result.stderr);
   assert.match(
     result.stdout,
-    /^ {2}\.ckforge\/approvals\.json cannot be read \(it is not valid JSON\)\. Approve the gates again/m,
+    /^ {2}\.doggo-stack\/approvals\.json cannot be read \(it is not valid JSON\)\. Approve the gates again/m,
   );
   assert.equal(read(root, APPROVALS_PATH), "{ broken");
 });
@@ -308,7 +308,7 @@ test("AC-5: the workspace is docs, and the plan says so", (t) => {
   assert.equal(readConfig(root).paths.workspace, "docs");
 });
 
-test("AC-5: when docs/stories or docs/memory holds the project's own files, the workspace is docs/ckforge, and the plan says why", (t) => {
+test("AC-5: when docs/stories or docs/memory holds the project's own files, the workspace is docs/doggo-stack, and the plan says why", (t) => {
   for (const mine of ["docs/stories/login.md", "docs/memory/architecture.md"]) {
     const root = project(t);
     writeFiles(root, { [mine]: "# The project's own\n" });
@@ -317,24 +317,24 @@ test("AC-5: when docs/stories or docs/memory holds the project's own files, the 
     const folder = mine.split("/").slice(0, 2).join("/");
     assert.match(
       result.stdout,
-      /^ {2}Workspace: docs\/ckforge\. Stories go in docs\/ckforge\/stories, and memory in docs\/ckforge\/memory\.$/m,
+      /^ {2}Workspace: docs\/doggo-stack\. Stories go in docs\/doggo-stack\/stories, and memory in docs\/doggo-stack\/memory\.$/m,
     );
     assert.match(
       result.stdout,
       new RegExp(
-        `^ {2}${folder} already holds files of yours, such as ${mine}, so CKForge keeps its own in docs/ckforge\\.$`,
+        `^ {2}${folder} already holds files of yours, such as ${mine}, so DOGGO Stack keeps its own in docs/doggo-stack\\.$`,
         "m",
       ),
     );
-    assert.equal(readConfig(root).paths.workspace, "docs/ckforge");
+    assert.equal(readConfig(root).paths.workspace, "docs/doggo-stack");
     // The workspace in the config is the one the commands use.
     assert.equal(runCli(root, ["story", "new", "First"]).status, 0);
-    assert.ok(existsSync(join(root, "docs/ckforge/stories/S-001-first.md")));
+    assert.ok(existsSync(join(root, "docs/doggo-stack/stories/S-001-first.md")));
     assert.equal(read(root, mine), "# The project's own\n");
   }
 });
 
-test("AC-5: stories CKForge made before an uninstall do not move the workspace", (t) => {
+test("AC-5: stories DOGGO Stack made before an uninstall do not move the workspace", (t) => {
   const root = installedRepo("node-agent", t);
   assert.equal(runCli(root, ["story", "new", "Kept"]).status, 0);
   assert.equal(runCli(root, ["uninstall", "--yes"]).status, 0);
@@ -352,7 +352,7 @@ test("init with the gates approved, then uninstall, gives the project back byte 
   assert.equal(result.status, 0, result.stderr);
   assert.match(
     result.stdout,
-    /^ {2}remove {3}\.ckforge\/approvals\.json +state {4}CKForge's record of the approved gates$/m,
+    /^ {2}remove {3}\.doggo-stack\/approvals\.json +state {4}DOGGO Stack's record of the approved gates$/m,
   );
   assert.equal(firstDifference(before, snapshot(root)), null);
 });
@@ -364,6 +364,9 @@ test("an approval record that is a link is not followed, and uninstall leaves it
   symlinkSync("../elsewhere.json", join(root, APPROVALS_PATH));
   const result = runCli(root, ["uninstall", "--yes"]);
   assert.equal(result.status, 0, result.stderr);
-  assert.match(result.stdout, /keep +\.ckforge\/approvals\.json +state +it goes through a symbolic link; not touched/);
+  assert.match(
+    result.stdout,
+    /keep +\.doggo-stack\/approvals\.json +state +it goes through a symbolic link; not touched/,
+  );
   assert.equal(read(root, "elsewhere.json"), record);
 });

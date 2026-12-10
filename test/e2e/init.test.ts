@@ -1,4 +1,4 @@
-// S-006: `init` adds CKForge beside what the project already has, and the project loses nothing.
+// S-006: `init` adds DOGGO Stack beside what the project already has, and the project loses nothing.
 import assert from "node:assert/strict";
 import { execFileSync } from "node:child_process";
 import { existsSync, readFileSync, statSync, writeFileSync } from "node:fs";
@@ -54,7 +54,7 @@ for (const name of fixtureNames.filter((fixture) => fixture !== "collision")) {
         `${path} is otherwise untouched`,
       );
     }
-    assert.ok(!existsSync(join(root, ".ckforge/local")), "no lock or journal is left behind");
+    assert.ok(!existsSync(join(root, ".doggo-stack/local")), "no lock or journal is left behind");
   });
 }
 
@@ -67,11 +67,11 @@ test("the manifest lists every file with its ownership class and the adapter tha
   assert.deepEqual(
     manifest.entries.map((entry) => [entry.path, entry.class, entry.adapter]),
     [
-      [RUNTIME, "managed", "core"],
-      [CONFIG, "seeded", "core"],
       [RULE, "managed", "claude-code"],
       [SETTINGS, "merged", "claude-code"],
       [SKILL, "managed", "claude-code"],
+      [RUNTIME, "managed", "core"],
+      [CONFIG, "seeded", "core"],
       [IGNORE, "merged", "core"],
     ],
   );
@@ -95,7 +95,7 @@ test("the hook entry that was installed runs, says nothing and never fails", (t)
   assert.equal(runCli(root, ["init", "--yes"]).status, 0);
   const settings = JSON.parse(read(root, SETTINGS)) as { hooks: { SessionStart: { hooks: { command: string }[] }[] } };
   const command = settings.hooks.SessionStart[0]?.hooks[0]?.command ?? "";
-  assert.match(command, /\.ckforge\/bin\/ckforge\.mjs/);
+  assert.match(command, /\.doggo-stack\/bin\/doggo-stack\.mjs/);
   assert.ok(!command.includes(root), "no path that exists on this machine only");
   const out = execFileSync("sh", ["-c", command], {
     cwd: root,
@@ -106,7 +106,7 @@ test("the hook entry that was installed runs, says nothing and never fails", (t)
   assert.equal(out, "");
   for (const args of [["hook"], ["hook", "no-such-agent", "Whatever"], ["hook", "claude-code", "NoSuchEvent"]]) {
     const result = runCli(root, args);
-    assert.deepEqual([result.status, result.stdout, result.stderr], [0, "", ""], `ckforge ${args.join(" ")}`);
+    assert.deepEqual([result.status, result.stdout, result.stderr], [0, "", ""], `doggo-stack ${args.join(" ")}`);
   }
 });
 
@@ -148,7 +148,7 @@ test("a file of the user's at one of our paths is never overwritten: init stops 
   const before = snapshot(root);
   const result = runCli(root, ["init", "--yes"]);
   assert.equal(result.status, 1);
-  assert.match(result.stderr, /\.claude\/rules\/ckforge\.md/);
+  assert.match(result.stderr, /\.claude\/rules\/doggo-stack\.md/);
   assert.match(result.stderr, /never overwrites/);
   assert.equal(firstDifference(before, snapshot(root)), null);
 });
@@ -174,7 +174,7 @@ test("on a clean tree there is no warning about uncommitted changes", (t) => {
 test("the ignore block works: machine local state is ignored by git, and the rest is there to commit", (t) => {
   const root = makeRepo("node-agent", t);
   assert.equal(runCli(root, ["init", "--yes"]).status, 0);
-  assert.equal(git(root, "check-ignore", ".ckforge/local/lock").trim(), ".ckforge/local/lock");
+  assert.equal(git(root, "check-ignore", ".doggo-stack/local/lock").trim(), ".doggo-stack/local/lock");
   const status = git(root, "status", "--porcelain", "--untracked-files=all");
   for (const path of [RUNTIME, CONFIG, MANIFEST, RULE, SKILL, IGNORE]) assert.ok(status.includes(`?? ${path}`), path);
   assert.ok(status.includes(` M ${SETTINGS}`));
@@ -185,7 +185,7 @@ test("init started in a folder inside the repo sets up the repo, not the folder"
   const result = runCli(join(root, "src"), ["init", "--yes"]);
   assert.equal(result.status, 0, result.stderr);
   assert.ok(existsSync(join(root, MANIFEST)));
-  assert.ok(!existsSync(join(root, "src/.ckforge")));
+  assert.ok(!existsSync(join(root, "src/.doggo-stack")));
 });
 
 // Rewrites the manifest of an installed fixture, to build the states "installed by another version".
@@ -198,7 +198,7 @@ function installedWith(t: Parameters<typeof makeRepo>[1], change: (manifest: Rec
   return root;
 }
 
-test("on a repo with an older CKForge install init changes nothing and points to update", (t) => {
+test("on a repo with an older DOGGO Stack install init changes nothing and points to update", (t) => {
   const root = installedWith(t, (manifest) => {
     manifest.runtime = "0.0.0-alpha.1";
   });
@@ -206,7 +206,7 @@ test("on a repo with an older CKForge install init changes nothing and points to
   const result = runCli(root, ["init", "--yes"]);
   assert.equal(result.status, 1);
   assert.match(result.stderr, /0\.0\.0-alpha\.1/);
-  assert.match(result.stderr, /ckforge update/);
+  assert.match(result.stderr, /doggo-stack update/);
   assert.equal(firstDifference(before, snapshot(root)), null);
 });
 
@@ -218,7 +218,7 @@ test("a runtime that meets a manifest with a newer schema stops and changes noth
   const before = snapshot(root);
   const result = runCli(root, ["init", "--yes"]);
   assert.equal(result.status, 1);
-  assert.match(result.stderr, /newer CKForge/);
+  assert.match(result.stderr, /newer DOGGO Stack/);
   assert.match(result.stderr, /9\.9\.9/);
   assert.equal(firstDifference(before, snapshot(root)), null);
 });
@@ -242,6 +242,6 @@ test("a second init started while one is running is refused", (t) => {
   const before = snapshot(root);
   const result = runCli(root, ["init", "--yes"]);
   assert.equal(result.status, 1);
-  assert.match(result.stderr, /Another ckforge command is running/);
+  assert.match(result.stderr, /Another doggo-stack command is running/);
   assert.equal(firstDifference(before, snapshot(root)), null);
 });

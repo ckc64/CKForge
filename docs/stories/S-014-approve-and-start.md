@@ -27,6 +27,6 @@ As a developer I want to approve a story's criteria myself, in a terminal, and h
 - Milestone M2. Covers exit criteria 4 and 10. Serves exit criterion 1.
 - TD-36 item 4, TD-38 item 3, and T4 and T9 in ARCHITECTURE.md. The terminal check is shared with `gate approve`, the baseline and sign off (TD-46).
 
-<!-- ckforge:record:start -->
+<!-- doggo-stack:record:start -->
 <!-- written by the CLI at Done. Do not edit. -->
-<!-- ckforge:record:end -->
+<!-- doggo-stack:record:end -->

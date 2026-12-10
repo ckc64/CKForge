@@ -1,4 +1,4 @@
-// Bundles the CLI into one readable file, dist/ckforge.mjs.
+// Bundles the CLI into one readable file, dist/doggo-stack.mjs.
 // The same file is what `init` copies into a project as the pinned runtime (TD-06),
 // so it carries its version and its content inside it and needs nothing beside it.
 import { appendFileSync, chmodSync, readdirSync, readFileSync, rmSync } from "node:fs";
@@ -8,7 +8,7 @@ import { build } from "esbuild";
 
 const root = fileURLToPath(new URL("../", import.meta.url));
 const pkg = JSON.parse(readFileSync(join(root, "package.json"), "utf8"));
-const outfile = join(root, "dist", "ckforge.mjs");
+const outfile = join(root, "dist", "doggo-stack.mjs");
 
 // Every file under content/, keyed by its path with forward slashes, in a stable order.
 function readContent(dir) {
@@ -41,8 +41,8 @@ const result = await build({
   minify: false,
   banner: { js: "#!/usr/bin/env node" },
   define: {
-    __CKFORGE_VERSION__: JSON.stringify(pkg.version),
-    __CKFORGE_CONTENT__: JSON.stringify(readContent(join(root, "content"))),
+    __DOGGO_STACK_VERSION__: JSON.stringify(pkg.version),
+    __DOGGO_STACK_CONTENT__: JSON.stringify(readContent(join(root, "content"))),
   },
   logLevel: "warning",
   metafile: true,

@@ -1,4 +1,4 @@
-// `ckforge story`: the commands that work on story files (TD-25, TD-46).
+// `doggo-stack story`: the commands that work on story files (TD-25, TD-46).
 // S-010 adds `new`. Approving, starting, blocking and closing a story join it in later stories.
 import { detect } from "../../core/detect.ts";
 import { applyTransaction, withProject } from "../../core/fsx.ts";
@@ -15,14 +15,14 @@ const subcommands: Record<string, Subcommand> = { new: storyNew };
 export function story(args: string[], io: Io): number {
   const [name, ...rest] = args;
   const names = Object.keys(subcommands).join(", ");
-  if (name === undefined) throw new UsageError(`ckforge story: say what to do. It takes: ${names}.`);
+  if (name === undefined) throw new UsageError(`doggo-stack story: say what to do. It takes: ${names}.`);
   const run = Object.hasOwn(subcommands, name) ? subcommands[name] : undefined;
-  if (!run) throw new UsageError(`ckforge story: unknown subcommand "${name}". It takes: ${names}.`);
+  if (!run) throw new UsageError(`doggo-stack story: unknown subcommand "${name}". It takes: ${names}.`);
   try {
     return run(rest, io);
   } catch (error) {
     if (!isExpected(error)) throw error;
-    io.err(`ckforge story ${name}: ${error.message}`);
+    io.err(`doggo-stack story ${name}: ${error.message}`);
     return EXIT.failed;
   }
 }
@@ -34,15 +34,15 @@ function readTitle(args: string[]): string {
   for (const arg of args) {
     if (options && arg === "--") options = false;
     else if (options && arg.startsWith("-") && arg !== "-")
-      throw new UsageError(`ckforge story new: unknown option "${arg}". It takes none.`);
+      throw new UsageError(`doggo-stack story new: unknown option "${arg}". It takes none.`);
     else words.push(arg);
   }
   const title = words.join(" ").trim();
   if (title === "")
     throw new UsageError(
-      'ckforge story new: give the story a title, for example: ckforge story new "Sign in with email"',
+      'doggo-stack story new: give the story a title, for example: doggo-stack story new "Sign in with email"',
     );
-  if (/[\r\n]/.test(title)) throw new UsageError("ckforge story new: the title must be one line.");
+  if (/[\r\n]/.test(title)) throw new UsageError("doggo-stack story new: the title must be one line.");
   return title;
 }
 
@@ -57,11 +57,11 @@ function storyNew(args: string[], io: Io): number {
   }
   const install = found.install;
   if (install.state === "none") {
-    io.err('ckforge story new: CKForge is not set up in this project. Run "ckforge init" first.');
+    io.err('doggo-stack story new: DOGGO Stack is not set up in this project. Run "doggo-stack init" first.');
     return EXIT.failed;
   }
   if (install.state === "newer" || install.state === "unreadable") {
-    io.err(`ckforge story new: ${install.why}`);
+    io.err(`doggo-stack story new: ${install.why}`);
     return EXIT.failed;
   }
   const root = found.root as string;
@@ -78,7 +78,7 @@ function storyNew(args: string[], io: Io): number {
     applyTransaction(root, "story new", { writes: [{ path, content, expect: null }] });
     io.out(`Created ${path}, story ${id}, in Draft.`);
     io.out(
-      `Next: write the story and its acceptance criteria, then approve it in a terminal with "ckforge story approve ${id}".`,
+      `Next: write the story and its acceptance criteria, then approve it in a terminal with "doggo-stack story approve ${id}".`,
     );
     return EXIT.ok;
   });

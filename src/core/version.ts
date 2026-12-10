@@ -1,10 +1,10 @@
 import { readFileSync } from "node:fs";
 
 // Set by the build. Absent when the source is run directly, as the tests do.
-declare const __CKFORGE_VERSION__: string | undefined;
+declare const __DOGGO_STACK_VERSION__: string | undefined;
 
 export function version(): string {
-  if (typeof __CKFORGE_VERSION__ === "string") return __CKFORGE_VERSION__;
+  if (typeof __DOGGO_STACK_VERSION__ === "string") return __DOGGO_STACK_VERSION__;
   const pkg = JSON.parse(readFileSync(new URL("../../package.json", import.meta.url), "utf8")) as { version: string };
   return pkg.version;
 }

@@ -26,7 +26,7 @@ type T = { after(fn: () => void): void };
 
 // A folder with these files in it, removed when the test ends.
 function folder(t: T, files: Record<string, string> = {}): string {
-  const root = realpathSync(mkdtempSync(join(tmpdir(), "ckforge-config-")));
+  const root = realpathSync(mkdtempSync(join(tmpdir(), "doggo-stack-config-")));
   t.after(() => rmSync(root, { recursive: true, force: true }));
   writeFiles(root, files);
   return root;
@@ -60,7 +60,7 @@ test("AC-1: every setting is read as written, and the gates keep their order", (
       { name: "unit-tests", command: "  npm test  " },
       { name: "e2e", command: "npm run e2e", timeoutMinutes: 1440 },
     ],
-    paths: { workspace: "notes/ckforge", tests: ["spec/**", "*.spec.ts", "spec/**"], sensitive: ["deploy/**"] },
+    paths: { workspace: "notes/doggo-stack", tests: ["spec/**", "*.spec.ts", "spec/**"], sensitive: ["deploy/**"] },
     loop: {
       mode: "unattended",
       maxStoriesPerRun: 3,
@@ -74,7 +74,7 @@ test("AC-1: every setting is read as written, and the gates keep their order", (
     // Left out, the time limit is 10 minutes. The command is trimmed.
     gates: [gate("types", "npx tsc --noEmit", 5), gate("unit-tests", "npm test"), gate("e2e", "npm run e2e", 1440)],
     // A pattern given twice is kept once. The lists replace the defaults: they are not added to them.
-    paths: { workspace: "notes/ckforge", tests: ["spec/**", "*.spec.ts"], sensitive: ["deploy/**"] },
+    paths: { workspace: "notes/doggo-stack", tests: ["spec/**", "*.spec.ts"], sensitive: ["deploy/**"] },
     loop: {
       mode: "unattended",
       maxStoriesPerRun: 3,
@@ -98,29 +98,29 @@ test("AC-1: every setting is read as written, and the gates keep their order", (
 test("AC-1: a wrong value is refused, with the setting and what is wrong", () => {
   const ok = { name: "test", command: "npm test" };
   const cases: [string, RegExp][] = [
-    ["{ schema: 1 }", /^\.ckforge\/config\.json is not valid JSON: .*\. Fix it, then try again\.$/],
-    ["[1]", /^\.ckforge\/config\.json must hold one JSON object, such as \{ "schema": 1 \}\.$/],
-    ["{}", /^"schema" in \.ckforge\/config\.json must be 1\. It is missing\.$/],
-    ['{ "schema": "1" }', /^"schema" in \.ckforge\/config\.json must be 1\. It is "1"\.$/],
+    ["{ schema: 1 }", /^\.doggo-stack\/config\.json is not valid JSON: .*\. Fix it, then try again\.$/],
+    ["[1]", /^\.doggo-stack\/config\.json must hold one JSON object, such as \{ "schema": 1 \}\.$/],
+    ["{}", /^"schema" in \.doggo-stack\/config\.json must be 1\. It is missing\.$/],
+    ['{ "schema": "1" }', /^"schema" in \.doggo-stack\/config\.json must be 1\. It is "1"\.$/],
     [
       '{ "schema": 2 }',
-      /written for a newer CKForge: its schema is 2, and this one reads 1\. Use the newer version here\./,
+      /written for a newer DOGGO Stack: its schema is 2, and this one reads 1\. Use the newer version here\./,
     ],
     [
       config({ gate: [] }),
-      /^"gate" in \.ckforge\/config\.json is not a setting\. The settings are: schema, gates, paths, loop\.$/,
+      /^"gate" in \.doggo-stack\/config\.json is not a setting\. The settings are: schema, gates, paths, loop\.$/,
     ],
     [
       config({ gates: { test: "npm test" } }),
-      /^"gates" in \.ckforge\/config\.json must be a list of gates.* It is a set of fields\.$/,
+      /^"gates" in \.doggo-stack\/config\.json must be a list of gates.* It is a set of fields\.$/,
     ],
     [
       config({ gates: ["npm test"] }),
-      /^gate 1 in \.ckforge\/config\.json must be a set of fields: .* It is "npm test"\.$/,
+      /^gate 1 in \.doggo-stack\/config\.json must be a set of fields: .* It is "npm test"\.$/,
     ],
     [
       config({ gates: [ok, { command: "x" }] }),
-      /^gate 2 in \.ckforge\/config\.json needs a "name" .* It is missing\.$/,
+      /^gate 2 in \.doggo-stack\/config\.json needs a "name" .* It is missing\.$/,
     ],
     [
       config({ gates: [{ ...ok, name: "Unit Tests" }] }),
@@ -129,19 +129,19 @@ test("AC-1: a wrong value is refused, with the setting and what is wrong", () =>
     [config({ gates: [{ ...ok, name: "a".repeat(41) }] }), /^gate 1 in .* needs a "name"/],
     [
       config({ gates: [ok, ok] }),
-      /^two gates in \.ckforge\/config\.json are named "test"\. Each gate needs a name of its own\.$/,
+      /^two gates in \.doggo-stack\/config\.json are named "test"\. Each gate needs a name of its own\.$/,
     ],
     [
       config({ gates: [{ ...ok, when: "src/**" }] }),
-      /^the "test" gate in \.ckforge\/config\.json has "when", which is not supported yet: in this version every gate runs every time\.$/,
+      /^the "test" gate in \.doggo-stack\/config\.json has "when", which is not supported yet: in this version every gate runs every time\.$/,
     ],
     [
       config({ gates: [{ ...ok, cmd: "npm test" }] }),
-      /^the "test" gate in \.ckforge\/config\.json has "cmd", which is not a gate setting\. A gate has: name, command, timeoutMinutes\.$/,
+      /^the "test" gate in \.doggo-stack\/config\.json has "cmd", which is not a gate setting\. A gate has: name, command, timeoutMinutes\.$/,
     ],
     [
       config({ gates: [{ name: "test" }] }),
-      /^the "test" gate in \.ckforge\/config\.json needs a "command" of one line\. It is missing\.$/,
+      /^the "test" gate in \.doggo-stack\/config\.json needs a "command" of one line\. It is missing\.$/,
     ],
     [
       config({ gates: [{ ...ok, command: "   " }] }),
@@ -164,13 +164,16 @@ test("AC-1: a wrong value is refused, with the setting and what is wrong", () =>
     [config({ gates: [{ ...ok, timeoutMinutes: 1441 }] }), /needs a "timeoutMinutes" .* It is 1441\.$/],
     [
       config({ paths: ["docs"] }),
-      /^"paths" in \.ckforge\/config\.json must be a set of settings: workspace, tests and sensitive\. It is a list\.$/,
+      /^"paths" in \.doggo-stack\/config\.json must be a set of settings: workspace, tests and sensitive\. It is a list\.$/,
     ],
     [
       config({ paths: { test: [] } }),
-      /^"paths\.test" in \.ckforge\/config\.json is not a setting\. The settings in "paths" are: workspace, tests, sensitive\.$/,
+      /^"paths\.test" in \.doggo-stack\/config\.json is not a setting\. The settings in "paths" are: workspace, tests, sensitive\.$/,
     ],
-    [config({ paths: { workspace: "/home/docs" } }), /^"paths\.workspace" in \.ckforge\/config\.json cannot be used: /],
+    [
+      config({ paths: { workspace: "/home/docs" } }),
+      /^"paths\.workspace" in \.doggo-stack\/config\.json cannot be used: /,
+    ],
     [config({ paths: { workspace: "../docs" } }), /^"paths\.workspace" .* cannot be used: /],
     [config({ paths: { workspace: "docs/" } }), /^"paths\.workspace" .* cannot be used: /],
     [config({ paths: { workspace: 7 } }), /^"paths\.workspace" .* cannot be used: it is not a path\./],
@@ -179,17 +182,17 @@ test("AC-1: a wrong value is refused, with the setting and what is wrong", () =>
       /^"paths\.workspace" .* cannot be used: it is inside git's own folder\./,
     ],
     [
-      config({ paths: { workspace: ".ckforge" } }),
-      /^"paths\.workspace" .* cannot be used: it is inside \.ckforge, which holds CKForge's own files\.$/,
+      config({ paths: { workspace: ".doggo-stack" } }),
+      /^"paths\.workspace" .* cannot be used: it is inside \.doggo-stack, which holds DOGGO Stack's own files\.$/,
     ],
-    [config({ paths: { workspace: ".ckforge/docs" } }), /it is inside \.ckforge/],
+    [config({ paths: { workspace: ".doggo-stack/docs" } }), /it is inside \.doggo-stack/],
     [
       config({ paths: { tests: "test/**" } }),
-      /^"paths\.tests" in \.ckforge\/config\.json must be a list of path patterns, such as \["test\/\*\*"\]\. It is "test\/\*\*"\.$/,
+      /^"paths\.tests" in \.doggo-stack\/config\.json must be a list of path patterns, such as \["test\/\*\*"\]\. It is "test\/\*\*"\.$/,
     ],
     [
       config({ paths: { tests: ["test/**", "[ab].ts"] } }),
-      /^"paths\.tests" in \.ckforge\/config\.json holds "\[ab\]\.ts", which cannot be used: only \*, \? and \*\* are understood in a pattern\.$/,
+      /^"paths\.tests" in \.doggo-stack\/config\.json holds "\[ab\]\.ts", which cannot be used: only \*, \? and \*\* are understood in a pattern\.$/,
     ],
     [
       config({ paths: { sensitive: ["/etc/passwd"] } }),
@@ -201,15 +204,15 @@ test("AC-1: a wrong value is refused, with the setting and what is wrong", () =>
     ],
     [
       config({ loop: true }),
-      /^"loop" in \.ckforge\/config\.json must be a set of settings: mode, maxStoriesPerRun, .* It is true\.$/,
+      /^"loop" in \.doggo-stack\/config\.json must be a set of settings: mode, maxStoriesPerRun, .* It is true\.$/,
     ],
     [
       config({ loop: { maxStories: 2 } }),
-      /^"loop\.maxStories" in \.ckforge\/config\.json is not a setting\. The settings in "loop" are: mode, /,
+      /^"loop\.maxStories" in \.doggo-stack\/config\.json is not a setting\. The settings in "loop" are: mode, /,
     ],
     [
       config({ loop: { mode: "auto" } }),
-      /^"loop\.mode" in \.ckforge\/config\.json must be hitl or unattended\. It is "auto"\.$/,
+      /^"loop\.mode" in \.doggo-stack\/config\.json must be hitl or unattended\. It is "auto"\.$/,
     ],
     [
       config({ loop: { maxStoriesPerRun: 0 } }),
@@ -234,9 +237,9 @@ test("AC-1: a wrong value is refused, with the setting and what is wrong", () =>
 
 test("AC-1: a project with no config has the defaults, and a config that is there is read strictly", (t) => {
   assert.deepEqual(readConfig(folder(t)), parseConfig('{ "schema": 1 }'));
-  const root = folder(t, { ".ckforge/config.json": config({ paths: { workspace: "notes" } }) });
+  const root = folder(t, { ".doggo-stack/config.json": config({ paths: { workspace: "notes" } }) });
   assert.equal(readConfig(root).paths.workspace, "notes");
-  const broken = folder(t, { ".ckforge/config.json": config({ gates: "npm test" }) });
+  const broken = folder(t, { ".doggo-stack/config.json": config({ gates: "npm test" }) });
   assert.throws(() => readConfig(broken), ConfigError);
 });
 
@@ -320,10 +323,10 @@ test("AC-2: the lint and test scripts become gates, lint first, run with the pac
 
 test("AC-2: where there is nothing to propose, no gate is proposed, and the note says why", (t) => {
   const cases: [Record<string, string>, RegExp][] = [
-    [{ "pyproject.toml": "[project]\n" }, /^This is not a Node project, so CKForge proposes no gates\.$/],
-    [{ "package.json": "{ not json" }, /^package\.json cannot be read, so CKForge proposes no gates\.$/],
+    [{ "pyproject.toml": "[project]\n" }, /^This is not a Node project, so DOGGO Stack proposes no gates\.$/],
+    [{ "package.json": "{ not json" }, /^package\.json cannot be read, so DOGGO Stack proposes no gates\.$/],
     [{ "package.json": "[]" }, /cannot be read/],
-    [pkg({}), /^package\.json has no "lint" or "test" script, so CKForge proposes no gates\.$/],
+    [pkg({}), /^package\.json has no "lint" or "test" script, so DOGGO Stack proposes no gates\.$/],
     [pkg({ scripts: { test: " ", lint: "" } }), /no "lint" or "test" script/],
     [pkg({ scripts: { test: 5 } }), /no "lint" or "test" script/],
     [pkg({ scripts: "npm test" }), /no "lint" or "test" script/],
@@ -353,7 +356,7 @@ test("AC-5: the workspace is docs, unless docs/stories or docs/memory holds file
     [{ "docs/README.md": "# Docs\n", "docs/api/index.md": "x\n" }, null],
     [{ "docs/stories/login.md": "# Login\n" }, "docs/stories/login.md"],
     [{ "docs/memory/architecture.md": "x\n" }, "docs/memory/architecture.md"],
-    // Stories and memory that CKForge made, for example before an uninstall, do not count.
+    // Stories and memory that DOGGO Stack made, for example before an uninstall, do not count.
     [
       { "docs/stories/S-001-sign-in.md": own, "docs/memory/PROJECT.md": "x\n", "docs/memory/LEARNINGS.md": "x\n" },
       null,
@@ -380,8 +383,8 @@ test("AC-5: the workspace is docs, unless docs/stories or docs/memory holds file
       assert.deepEqual(
         proposed,
         {
-          workspace: "docs/ckforge",
-          note: `${where} already holds files of yours, such as ${foreign}, so CKForge keeps its own in docs/ckforge.`,
+          workspace: "docs/doggo-stack",
+          note: `${where} already holds files of yours, such as ${foreign}, so DOGGO Stack keeps its own in docs/doggo-stack.`,
         },
         JSON.stringify(files),
       );
@@ -394,13 +397,13 @@ test("AC-5: the workspace is docs, unless docs/stories or docs/memory holds file
 
 test("the config init writes holds the schema, the gates and the workspace, and reads back as the proposal", () => {
   const gates = [gate("lint", "npm run lint"), gate("test", "npm test")];
-  const text = configSeed(gates, "docs/ckforge");
-  assert.deepEqual(JSON.parse(text), { schema: 1, gates, paths: { workspace: "docs/ckforge" } });
+  const text = configSeed(gates, "docs/doggo-stack");
+  assert.deepEqual(JSON.parse(text), { schema: 1, gates, paths: { workspace: "docs/doggo-stack" } });
   assert.ok(text.endsWith("}\n"));
   assert.match(text, /^ {2}"schema": 1,$/m, "it is laid out for people to edit");
   const read = parseConfig(text);
   assert.deepEqual(read.gates, gates);
-  assert.equal(read.paths.workspace, "docs/ckforge");
+  assert.equal(read.paths.workspace, "docs/doggo-stack");
   assert.deepEqual(read.loop, LOOP_DEFAULTS);
   assert.deepEqual(parseConfig(configSeed([], "docs")).gates, []);
 });
@@ -436,9 +439,9 @@ test("an approval record is read only when it is whole and matches itself", () =
   const record = JSON.parse(text);
   const cases: [string, RegExp][] = [
     ["{ broken", /\(it is not valid JSON\)/],
-    ["[]", /\(it has no schema this CKForge reads\)/],
-    [JSON.stringify({ ...record, schema: 2 }), /\(it has no schema this CKForge reads\)/],
-    [JSON.stringify({ ...record, stories: {} }), /\(it holds something CKForge did not write\)/],
+    ["[]", /\(it has no schema this DOGGO Stack reads\)/],
+    [JSON.stringify({ ...record, schema: 2 }), /\(it has no schema this DOGGO Stack reads\)/],
+    [JSON.stringify({ ...record, stories: {} }), /\(it holds something DOGGO Stack did not write\)/],
     [
       JSON.stringify({ ...record, gates: { ...approval, hash: undefined } }),
       /\(its record of the gates is not complete\)/,
@@ -462,7 +465,7 @@ test("an approval record is read only when it is whole and matches itself", () =
         error instanceof ApprovalsError &&
         why.test(error.message) &&
         error.message.startsWith(`${APPROVALS_PATH} cannot be read (`) &&
-        error.message.endsWith('Approve the gates again with "ckforge gate approve" in a terminal.'),
+        error.message.endsWith('Approve the gates again with "doggo-stack gate approve" in a terminal.'),
       bad,
     );
   }

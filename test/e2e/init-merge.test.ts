@@ -1,4 +1,4 @@
-// S-007: CKForge's entries in files that belong to the user. Theirs stay exactly as they were.
+// S-007: DOGGO Stack's entries in files that belong to the user. Theirs stay exactly as they were.
 import assert from "node:assert/strict";
 import { existsSync, rmSync, writeFileSync } from "node:fs";
 import { join } from "node:path";
@@ -52,19 +52,22 @@ test("an existing .gitignore gains one marked block and keeps every line it had"
     const root = installed(name, t);
     const text = read(root, IGNORE);
     assert.ok(text.startsWith(original), name);
-    assert.equal(count(text, "# ckforge:start local-state"), 1);
-    assert.equal(count(text, "# ckforge:end local-state"), 1);
+    assert.equal(count(text, "# doggo-stack:start local-state"), 1);
+    assert.equal(count(text, "# doggo-stack:end local-state"), 1);
     const block = text.slice(original.length).trim().split("\n");
     assert.equal(block.length, 3);
-    assert.equal(block[1], ".ckforge/local/");
+    assert.equal(block[1], ".doggo-stack/local/");
     assert.equal(merged(root, IGNORE).created, false);
   }
 });
 
-test("when neither file exists, each is created with only CKForge's entry", (t) => {
+test("when neither file exists, each is created with only DOGGO Stack's entry", (t) => {
   const root = installed("empty", t);
   const ignore = read(root, IGNORE);
-  assert.match(ignore, /^# ckforge:start local-state[^\n]*\n\.ckforge\/local\/\n# ckforge:end local-state\n$/);
+  assert.match(
+    ignore,
+    /^# doggo-stack:start local-state[^\n]*\n\.doggo-stack\/local\/\n# doggo-stack:end local-state\n$/,
+  );
   const settings = JSON.parse(read(root, SETTINGS));
   assert.deepEqual(Object.keys(settings), ["hooks"]);
   assert.deepEqual(Object.keys(settings.hooks), ["SessionStart"]);
@@ -76,7 +79,7 @@ test("each entry can be recognised with no manifest: the hook by the runtime pat
   const root = installed("node-agent", t);
   const hook = JSON.parse(read(root, SETTINGS)).hooks.SessionStart[0];
   assert.ok(JSON.stringify(hook).includes(RUNTIME));
-  assert.match(read(root, IGNORE), /^# ckforge:start local-state/m);
+  assert.match(read(root, IGNORE), /^# doggo-stack:start local-state/m);
 
   rmSync(join(root, MANIFEST));
   const preview = runCli(root, ["init", "--dry-run"]);
