@@ -47,7 +47,7 @@ Status values used below:
 | TD-20 | Git is required in v0.1. | Decided |
 | TD-21 | Build CKForge. Do not adopt an existing kit. | Decided. Reviewed by the founder, not vetoed. Confirmed by a hands on check on 2026-12-10. |
 | TD-22 | Names and namespaces. | Decided |
-| TD-23 | Platforms: Node 22 or later, hooks written OS neutral from the first line. | Decided |
+| TD-23 | Platforms: Node 22 or later, hooks written OS neutral from the first line. Includes what the first Windows CI run found. | Decided |
 | TD-24 | One workspace folder for human Markdown, with a collision rule. | Decided |
 | TD-25 | Story file format, and what is committed. | Decided |
 | TD-26 | Goal Loop scope and limits in v0.1. | Decided. Item 2 is superseded by TD-34. |
@@ -487,6 +487,15 @@ Decisions TD-21 to TD-33 were made on 2026-12-10 after the founder delegated tec
 | Windows required in v0.1 | Widest reach on day one | Doubles the fixture and debugging work before there is one user. |
 | Ignore Windows until v0.3 | Cheapest now | Shell and path habits get baked into every hook and must be rewritten. |
 | **Portable habits now, informational CI** | Costs almost nothing when started on day one. Drift is visible early. | One more CI job, and some failures to triage. |
+
+**First run of the Windows job, 2026-12-10.** On pull request #1, 204 of the 226 tests passed on Windows. The 22 failures have four causes.
+
+- **Paths, 8 tests.** The tests compare the temporary folder's path in the short form Windows gives it with the long form that git reports.
+- **Line endings, 2 tests.** The Windows checkout gives CKForge's own content files CRLF line endings, so a test that turns LF into CRLF doubles the carriage returns. A `.gitattributes` file that keeps LF on every checkout settles it.
+- **`npm`, 1 test.** On Windows the command is `npm.cmd`.
+- **Permissions, 11 tests.** Windows keeps one permission bit, read only. Most of these tests check permissions that Windows cannot hold. The four interruption tests show a gap in CKForge itself. Since TD-45, recovery compares a file's permissions as well as its content. The runtime is recorded with mode 755 and reads back on Windows as 666, so after an interrupted `init`, recovery took it for a file the person had changed, left it in place and reported it. Nothing of the person's is lost, but they have to delete the file by hand. This is a reliance on POSIX permissions, which this decision rules out, and the job caught it.
+
+**What is done about it.** Nothing in v0.1, which does not support Windows. The list above is where the Windows work starts in v0.3, when the job becomes required. The fix in CKForge is to compare only the permission bits that the file system keeps. File systems on macOS and Linux that keep none, such as FAT drives and some network shares, are checked at the same time.
 
 <a id="td-24"></a>
 ## TD-24. One workspace folder for human Markdown
@@ -1138,7 +1147,7 @@ None ships in v0.1, and TD-16 stands: an integration is an optional descriptor. 
 | Write the user's files in place, to keep their metadata | A crash in the middle would leave a file that is neither the old content nor the new, and recovery could not tell it from an edit by the user. |
 | Keep ACLs, extended attributes and hard links | Each needs code per platform, for a few lines in the user's settings and files that only CKForge writes. |
 
-**What is still weak.** A file that held nothing before `init`, `{}` or an empty `.gitignore`, is taken for CKForge's after a rebuild, so uninstall deletes it. Nothing is lost but the empty file. A lock left by a command that died on another machine or in a container stays until someone deletes it, and the message says which file. A command that finds another one running waits up to half a second before it says so.
+**What is still weak.** A file that held nothing before `init`, `{}` or an empty `.gitignore`, is taken for CKForge's after a rebuild, so uninstall deletes it. Nothing is lost but the empty file. A lock left by a command that died on another machine or in a container stays until someone deletes it, and the message says which file. A command that finds another one running waits up to half a second before it says so. On Windows, which keeps no permission bit but read only, comparing permissions makes recovery leave CKForge's own new files in place after an interruption (TD-23). Windows is not supported until v0.3.
 
 **Cost.** The suite grew from 212 to 226 tests and takes about half a minute.
 
