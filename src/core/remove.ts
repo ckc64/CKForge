@@ -7,9 +7,9 @@ import type { Manifest, MergedEntry } from "./manifest.ts";
 import { unmerge } from "./merge.ts";
 
 export type RemovalAction =
-  // The file is CKForge's and unchanged. It is deleted.
+  // The file is DOGGO Stack's and unchanged. It is deleted.
   | "remove"
-  // The user's file. CKForge's entry is taken out and the rest stays.
+  // The user's file. DOGGO Stack's entry is taken out and the rest stays.
   | "restore"
   // Left in place, with the reason in the note.
   | "keep"
@@ -64,13 +64,13 @@ function planMerged(root: string, entry: MergedEntry, writes: FileChange[], remo
 
   if (text === null) {
     removes.push(entry.path);
-    return item("remove", "CKForge made this file, and nothing else is in it");
+    return item("remove", "DOGGO Stack made this file, and nothing else is in it");
   }
   if (text !== original) writes.push({ path: entry.path, content: text });
-  if (blocked) return item("keep", `${blocked}, so CKForge's entry cannot be found in it; not touched`);
-  if (changed > 0) return item("keep", "CKForge's entry in it was changed; left in place");
-  if (text === original) return item("gone", "CKForge's entry is already gone from it");
-  return item("restore", "CKForge's entry is taken out; the rest stays as it is");
+  if (blocked) return item("keep", `${blocked}, so DOGGO Stack's entry cannot be found in it; not touched`);
+  if (changed > 0) return item("keep", "DOGGO Stack's entry in it was changed; left in place");
+  if (text === original) return item("gone", "DOGGO Stack's entry is already gone from it");
+  return item("restore", "DOGGO Stack's entry is taken out; the rest stays as it is");
 }
 
 export function planUninstall(root: string, manifest: Manifest, options: { purge: boolean }): Removal {
@@ -96,7 +96,7 @@ export function planUninstall(root: string, manifest: Manifest, options: { purge
     if (!disk) item("gone", "already gone");
     else if (hashContent(disk.content) === entry.hash) {
       removes.push(entry.path);
-      item("remove", entry.class === "seeded" ? "unchanged since CKForge wrote it" : "");
+      item("remove", entry.class === "seeded" ? "unchanged since DOGGO Stack wrote it" : "");
     } else if (entry.class === "seeded" && options.purge) {
       removes.push(entry.path);
       item("remove", "yours, and deleted because you asked for a purge", true);
@@ -104,7 +104,7 @@ export function planUninstall(root: string, manifest: Manifest, options: { purge
     else item("keep", "you changed this file; it is kept as yours");
   }
 
-  // CKForge's own records, which the manifest does not list because they change after the install (TD-46).
+  // DOGGO Stack's own records, which the manifest does not list because they change after the install (TD-46).
   const state = (path: string, note: string) => {
     try {
       if (!readProjectFile(root, path)) return;
@@ -115,7 +115,7 @@ export function planUninstall(root: string, manifest: Manifest, options: { purge
       items.push({ action: "keep", path, class: "state", note: `${error.why}; not touched` });
     }
   };
-  state(APPROVALS_PATH, "CKForge's record of the approved gates");
+  state(APPROVALS_PATH, "DOGGO Stack's record of the approved gates");
 
   return { items, tx: { writes, removes, pruneDirs: manifest.dirs } };
 }

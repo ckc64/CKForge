@@ -10,14 +10,14 @@ status: Done
 ---
 
 ## Story
-As a developer with my own hooks and ignore rules I want CKForge to add its entries without disturbing mine so that my setup keeps working exactly as before.
+As a developer with my own hooks and ignore rules I want DOGGO Stack to add its entries without disturbing mine so that my setup keeps working exactly as before.
 
 ## Acceptance criteria
 | ID | Criterion | Verified by |
 |---|---|---|
 | AC-1 | A hook entry is added to an existing `.claude/settings.json`. The user's own hooks, key order and formatting are unchanged | test |
-| AC-2 | An existing `.gitignore` gains one marked block for `.ckforge/local/` and keeps every line it had | test |
-| AC-3 | When either file does not exist, it is created with only CKForge's entry | test |
+| AC-2 | An existing `.gitignore` gains one marked block for `.doggo-stack/local/` and keeps every line it had | test |
+| AC-3 | When either file does not exist, it is created with only DOGGO Stack's entry | test |
 | AC-4 | Each entry can be recognised without the manifest: the hook entry by the runtime path in its command, the block by its marker | test |
 | AC-5 | Running `init` again adds nothing twice | test |
 | AC-6 | A settings file that cannot be parsed is not touched. `init` reports it and skips the merge | test |
@@ -27,6 +27,6 @@ As a developer with my own hooks and ignore rules I want CKForge to add its entr
 - TD-39, item 3. This is the delicate part of TD-05.
 - Decision point at the end of M1: if this merge cannot be made reliably reversible, hooks move to a plugin (ROADMAP).
 
-<!-- ckforge:record:start -->
+<!-- doggo-stack:record:start -->
 <!-- written by the CLI at Done. Do not edit. -->
-<!-- ckforge:record:end -->
+<!-- doggo-stack:record:end -->

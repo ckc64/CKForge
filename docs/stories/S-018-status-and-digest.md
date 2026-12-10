@@ -20,11 +20,13 @@ As a developer I want one board that shows every story, what blocks it and what 
 | AC-3 | Progress is worked out from the story files each time and stored nowhere | test |
 | AC-4 | `status --brief` gives the active story, its phase, the last gate result, the next action and any blocker, in 300 tokens or less | test |
 | AC-5 | The board reads easily: a person can tell at a glance what needs them | manual |
+| AC-6 | `status --json` gives the board and the progress as JSON with a `schema` number, and a test pins the fields that number promises, as for `next` | test |
 
 ## Notes
 - Milestone M2. Covers the second half of exit criterion 13.
 - TD-14 and TD-43 item 6. The hook that gives the digest to the agent at session start comes in M3a.
+- AC-6 was added on 2026-12-10 with the rename. It is the format a future dashboard reads (TD-48 item 7).
 
-<!-- ckforge:record:start -->
+<!-- doggo-stack:record:start -->
 <!-- written by the CLI at Done. Do not edit. -->
-<!-- ckforge:record:end -->
+<!-- doggo-stack:record:end -->

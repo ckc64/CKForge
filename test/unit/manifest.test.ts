@@ -1,4 +1,4 @@
-// S-004: the manifest is the exact record of what CKForge put in a repo.
+// S-004: the manifest is the exact record of what DOGGO Stack put in a repo.
 import assert from "node:assert/strict";
 import { existsSync, mkdtempSync, readFileSync, realpathSync, rmSync } from "node:fs";
 import { tmpdir } from "node:os";
@@ -31,7 +31,7 @@ const child = fileURLToPath(new URL("../helpers/manifest-child.ts", import.meta.
 type T = { after(fn: () => void): void };
 
 function tempDir(t: T): string {
-  const root = realpathSync(mkdtempSync(join(tmpdir(), "ckforge-manifest-")));
+  const root = realpathSync(mkdtempSync(join(tmpdir(), "doggo-stack-manifest-")));
   t.after(() => rmSync(root, { recursive: true, force: true }));
   return root;
 }
@@ -50,19 +50,19 @@ test("line endings are left alone in content that is not text", () => {
 });
 
 test("a file entry records the path, the ownership class, a content hash and the adapter", () => {
-  assert.deepEqual(fileEntry(".claude/rules/ckforge.md", "managed", "claude-code", "rules\n"), {
-    path: ".claude/rules/ckforge.md",
+  assert.deepEqual(fileEntry(".claude/rules/doggo-stack.md", "managed", "claude-code", "rules\n"), {
+    path: ".claude/rules/doggo-stack.md",
     class: "managed",
     adapter: "claude-code",
     hash: hashContent("rules\n"),
   });
-  assert.equal(fileEntry(".ckforge/config.json", "seeded", "core", "{}\n").class, "seeded");
+  assert.equal(fileEntry(".doggo-stack/config.json", "seeded", "core", "{}\n").class, "seeded");
 });
 
-const blockOp: MergeOp = { format: "block", id: "local-state", comment: "#", lines: [".ckforge/local/"] };
+const blockOp: MergeOp = { format: "block", id: "local-state", comment: "#", lines: [".doggo-stack/local/"] };
 
 test("a merged entry records how to find the part again, the exact text that was added, and its hash", () => {
-  const text = "\n# ckforge\n.ckforge/local/\n";
+  const text = "\n# doggo-stack\n.doggo-stack/local/\n";
   const entry = mergedEntry(".gitignore", "core", false, [
     { id: "local-state", op: blockOp, text, replaced: "", depth: 0 },
   ]);
@@ -101,7 +101,7 @@ test("a manifest survives a round trip to disk", (t) => {
   const manifest = newManifest([
     fileEntry("a.md", "managed", "claude-code", "a"),
     mergedEntry(".gitignore", "core", true, [
-      { id: "local-state", op: blockOp, text: ".ckforge/local/\n", replaced: "", depth: 0 },
+      { id: "local-state", op: blockOp, text: ".doggo-stack/local/\n", replaced: "", depth: 0 },
     ]),
   ]);
   writeFiles(root, { [MANIFEST_PATH]: serializeManifest(manifest) });
@@ -161,7 +161,7 @@ test("commit writes the files and the manifest as one unit", (t) => {
   assert.equal(readFileSync(join(root, "a.md"), "utf8"), "a\n");
   assert.deepEqual(readManifest(root), manifest);
   withProject(root, "uninstall", () => commit(root, "uninstall", { removes: ["a.md"] }, null));
-  assert.ok(!existsSync(join(root, ".ckforge")), "removing the manifest leaves no state folder");
+  assert.ok(!existsSync(join(root, ".doggo-stack")), "removing the manifest leaves no state folder");
 });
 
 // The invariant behind "the manifest is written last": whenever a manifest is on disk,

@@ -25,6 +25,6 @@ As a developer I want to take a story through every phase with the CLI alone so 
 - Milestone M2. Covers exit criterion 5.
 - Release criteria 3 and 13 in MVP_SCOPE.md. This path is also how a person finishes a story when no agent is available.
 
-<!-- ckforge:record:start -->
+<!-- doggo-stack:record:start -->
 <!-- written by the CLI at Done. Do not edit. -->
-<!-- ckforge:record:end -->
+<!-- doggo-stack:record:end -->

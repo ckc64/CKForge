@@ -1,4 +1,4 @@
-// Fixture repos: every kind of project CKForge will meet, built fresh in a temporary folder.
+// Fixture repos: every kind of project DOGGO Stack will meet, built fresh in a temporary folder.
 // Every fixture is synthetic. None holds code or names from a real project.
 import { execFileSync } from "node:child_process";
 import { existsSync, mkdirSync, mkdtempSync, realpathSync, rmSync, writeFileSync } from "node:fs";
@@ -46,7 +46,7 @@ const fixtures = {
       "---\nname: my-skill\ndescription: The user's own skill.\n---\n\nDo the thing.\n",
   },
 
-  // Not a Node project. Node is only needed to run CKForge itself.
+  // Not a Node project. Node is only needed to run DOGGO Stack itself.
   "non-node": {
     "pyproject.toml": '[project]\nname = "fixture-service"\nversion = "1.0.0"\n',
     "app/main.py": "def add(a, b):\n    return a + b\n",
@@ -71,10 +71,10 @@ const fixtures = {
   // A committed Node project with uncommitted work in it. The changes are added after the commit.
   dirty: nodeProject,
 
-  // The user already has their own files at paths CKForge wants to use.
+  // The user already has their own files at paths DOGGO Stack wants to use.
   collision: {
     ...nodeProject,
-    ".claude/rules/ckforge.md": "# My own notes\n\nThis file is the user's. It happens to have this name.\n",
+    ".claude/rules/doggo-stack.md": "# My own notes\n\nThis file is the user's. It happens to have this name.\n",
   },
 
   // A repo with its own ignore rules: comments, a blank line, and no newline at the end.
@@ -104,7 +104,7 @@ export function writeFiles(root: string, files: Files): void {
 // Builds a fixture into a new temporary git repo and returns its path.
 // Pass the test context to have the folder removed when the test ends.
 export function makeRepo(name: FixtureName, t?: { after(fn: () => void): void }): string {
-  const root = realpathSync(mkdtempSync(join(tmpdir(), `ckforge-${name}-`)));
+  const root = realpathSync(mkdtempSync(join(tmpdir(), `doggo-stack-${name}-`)));
   t?.after(() => rmSync(root, { recursive: true, force: true }));
   git(root, "init", "-q", "-b", "main");
   git(root, "config", "user.name", "Fixture");

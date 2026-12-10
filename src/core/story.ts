@@ -15,8 +15,8 @@ export type Status = (typeof STATUSES)[number];
 export type Kind = (typeof KINDS)[number];
 
 // The record block. The CLI writes the record between these lines at Done.
-export const RECORD_START = "<!-- ckforge:record:start -->";
-export const RECORD_END = "<!-- ckforge:record:end -->";
+export const RECORD_START = "<!-- doggo-stack:record:start -->";
+export const RECORD_END = "<!-- doggo-stack:record:end -->";
 export const RECORD_NOTICE = "<!-- written by the CLI at Done. Do not edit. -->";
 
 // What a person approved, in a terminal: the locked spec and the gate settings, each by hash (TD-36, item 4).
@@ -273,7 +273,7 @@ function readFields(texts: string[], close: number, fail: Fail): Omit<Story, "cr
 
 function readApproval(value: unknown, line: number | null, id: string, fail: Fail): Approval | null {
   if (value === undefined || value === null) return null;
-  const again = `The CLI writes this field. Take it out, and approve the story again with "ckforge story approve ${id}".`;
+  const again = `The CLI writes this field. Take it out, and approve the story again with "doggo-stack story approve ${id}".`;
   const keys = isObject(value) ? Object.keys(value).sort().join(",") : "";
   if (keys !== "date,gates,spec") fail(line, `"approval" must hold spec, gates and date, and nothing else. ${again}`);
   const { spec, gates, date } = value as Record<string, unknown>;
@@ -452,7 +452,7 @@ function checked(file: string, written: string, expected: Story, part: string): 
     throw new StoryError(
       file,
       null,
-      `CKForge could not write ${part} without changing other parts of the file, so it wrote nothing. Put ${part} on lines of its own, starting at the left edge, and try again.`,
+      `DOGGO Stack could not write ${part} without changing other parts of the file, so it wrote nothing. Put ${part} on lines of its own, starting at the left edge, and try again.`,
     );
   return written;
 }

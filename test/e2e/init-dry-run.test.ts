@@ -13,15 +13,15 @@ const special: Partial<Record<FixtureName, Record<string, string>>> = {
   "node-agent": { ".claude/settings.json": "merge" },
   mobile: { ".gitignore": "merge" },
   gitignore: { ".gitignore": "merge" },
-  collision: { ".claude/rules/ckforge.md": "STOP" },
+  collision: { ".claude/rules/doggo-stack.md": "STOP" },
 };
 
 const classes: Record<string, string> = {
-  ".ckforge/bin/ckforge.mjs": "managed",
-  ".ckforge/config.json": "seeded",
+  ".doggo-stack/bin/doggo-stack.mjs": "managed",
+  ".doggo-stack/config.json": "seeded",
   ".gitignore": "merged",
-  ".claude/rules/ckforge.md": "managed",
-  ".claude/skills/ckf-placeholder/SKILL.md": "managed",
+  ".claude/rules/doggo-stack.md": "managed",
+  ".claude/skills/doghouse/SKILL.md": "managed",
   ".claude/settings.json": "merged",
 };
 
@@ -43,7 +43,7 @@ for (const name of fixtureNames) {
     }
     if (name === "collision") {
       assert.equal(result.status, 1);
-      assert.match(result.stderr, /\.claude\/rules\/ckforge\.md/);
+      assert.match(result.stderr, /\.claude\/rules\/doggo-stack\.md/);
       assert.match(result.stderr, /Nothing was written/);
     } else {
       assert.equal(result.status, 0, result.stderr);
@@ -54,14 +54,14 @@ for (const name of fixtureNames) {
 
 test("the plan explains the three kinds of ownership in plain words", (t) => {
   const result = runCli(makeRepo("node-agent", t), ["init", "--dry-run"]);
-  assert.match(result.stdout, /managed\s+CKForge's own files/);
+  assert.match(result.stdout, /managed\s+DOGGO Stack's own files/);
   assert.match(result.stdout, /seeded\s+/);
   assert.match(result.stdout, /merged\s+your own file/i);
   assert.match(result.stdout, /Claude Code/, "it says which agent setup it found");
 });
 
 test("outside a git repo init stops and says why", (t) => {
-  const dir = realpathSync(mkdtempSync(join(tmpdir(), "ckforge-nogit-")));
+  const dir = realpathSync(mkdtempSync(join(tmpdir(), "doggo-stack-nogit-")));
   t.after(() => rmSync(dir, { recursive: true, force: true }));
   for (const args of [
     ["init", "--dry-run"],

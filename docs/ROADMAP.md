@@ -1,8 +1,8 @@
-# CKForge: Roadmap
+# DOGGO Stack: Roadmap
 
 | | |
 |---|---|
-| Status | Sequenced by the CTO on 2026-12-10. The founder approved the v0.1 scope the same day and added unattended mode. Work starts on the founder's go ahead. Revised the same day after an independent review: M3 is split and the estimate is about a week longer (TD-41). The founder gave the go ahead for M1 on 2026-12-10 by approving its stories. M1 was merged into `main` the same day. The founder approved M2's stories the same day, which is the go ahead for M2. |
+| Status | Sequenced by the CTO on 2026-12-10. The founder approved the v0.1 scope the same day and added unattended mode. Work starts on the founder's go ahead. Revised the same day after an independent review: M3 is split and the estimate is about a week longer (TD-41). The founder gave the go ahead for M1 on 2026-12-10 by approving its stories. M1 was merged into `main` the same day. The founder approved M2's stories the same day, which is the go ahead for M2. Also on 2026-12-10, with S-010 and S-011 merged, the founder renamed the product DOGGO Stack. S-020 carries out the rename before the rest of M2 (TD-48). |
 | Date | 2026-12-10 |
 | Related | [MVP_SCOPE.md](MVP_SCOPE.md), [ARCHITECTURE.md](ARCHITECTURE.md), [OPEN_QUESTIONS.md](OPEN_QUESTIONS.md) |
 
@@ -49,9 +49,9 @@ The order follows risk, not the lifecycle in the brief.
 - Repo scaffold: `package.json` marked private until a release is approved, TypeScript config, test runner, lint, CI on macOS and Linux, and a Windows job that reports without failing the build (TD-23).
 - Core modules: manifest and ownership classes, atomic writes with a journal, the recover first check, the install lock, the manifest schema guard (TD-39), project detection, config schema.
 - Claude Code adapter skeleton: renders a placeholder bundle (one rule file, one skill, one hook entry) and merges the hook entry into `.claude/settings.json` with format preserving edits. The adapter returns a plan and writes nothing itself, and the manifest records the adapter id (TD-40).
-- Vendored runtime written to `.ckforge/bin/ckforge.mjs`.
+- Vendored runtime written to `.doggo-stack/bin/doggo-stack.mjs`.
 - Commands: `init` (`--dry-run`, `--yes`), `uninstall` (`--purge`), `doctor` (`--repair`).
-- Fixtures: empty repo, Node repo with an existing `.claude/settings.json` that has the user's own hooks and a `CLAUDE.md`, non Node repo, dirty working tree, repo with files already at CKForge's target paths, a mobile app project with generated folders and nested platform projects, a repo with its own `.gitignore`, a repo with CKForge already installed (the same version, and an older one), and a repo where the user has edited managed files and merged entries (TD-41).
+- Fixtures: empty repo, Node repo with an existing `.claude/settings.json` that has the user's own hooks and a `CLAUDE.md`, non Node repo, dirty working tree, repo with files already at DOGGO Stack's target paths, a mobile app project with generated folders and nested platform projects, a repo with its own `.gitignore`, a repo with DOGGO Stack already installed (the same version, and an older one), and a repo where the user has edited managed files and merged entries (TD-41).
 
 **Exit criteria.** Each one is an automated test.
 
@@ -59,12 +59,12 @@ The order follows risk, not the lifecycle in the brief.
 2. `init` creates exactly the planned files on every fixture. Existing files are byte identical, except the recorded merged entries.
 3. `init` run twice makes no change the second time.
 4. A path collision is never overwritten. The run reports it and stops or skips.
-5. `uninstall` after `init` restores every fixture. Created files are gone. Merged files are byte identical if nothing else changed them, and otherwise lose only CKForge's entries.
+5. `uninstall` after `init` restores every fixture. Created files are gone. Merged files are byte identical if nothing else changed them, and otherwise lose only DOGGO Stack's entries.
 6. A managed file the user edited is reported, not deleted, on `uninstall`.
 7. An interruption after any single write in `init` or `uninstall` leaves a repo that the next command returns to the old state or the new state, never a mix. The test covers every write step, not one (TD-39).
 8. `doctor` reports a modified managed file, a missing file, a runtime hash mismatch, an old Node version and a missing git repo.
 9. The published tarball contains no install scripts and no runtime dependencies.
-10. With the manifest deleted, `doctor --repair` rebuilds it, and `uninstall` then removes exactly what `init` created. A file at a CKForge path whose content is not ours is kept and reported.
+10. With the manifest deleted, `doctor --repair` rebuilds it, and `uninstall` then removes exactly what `init` created. A file at a DOGGO Stack path whose content is not ours is kept and reported.
 11. A merged entry the user has changed is left in place and reported by `uninstall`.
 12. `init`, then changes to the project, then `doctor`, then `uninstall`: every user change is intact.
 13. A runtime that meets a manifest with a newer schema stops and changes nothing.
@@ -82,9 +82,11 @@ The order follows risk, not the lifecycle in the brief.
 
 **Goal:** the deterministic heart. A story can be created, approved, gated and closed from the terminal with no agent involved.
 
-**Size:** 7 to 10 days.
+**Size:** 7 to 10 days, and about 2 more for the rename and the JSON read contract (TD-48).
 
 **Stories:** S-010 to S-019 in [stories/](stories/), approved by the founder on 2026-12-10. Together they cover all fourteen exit criteria below (TD-46).
+
+**Rename.** The founder renamed the product DOGGO Stack on 2026-12-10, after S-010 and S-011 were merged. S-020 renames the package, the command, the files an install writes and the documents, and points an install made under the earlier name to its own uninstall. It adds no feature, and it comes before S-012 so that no later story is written twice. S-016 and S-018 also gain the versioned JSON that a future dashboard reads (TD-48).
 
 **Scope:** story file format and parser, checkpoint and evidence store, the fingerprint as a content hash of the working tree (TD-36), `story` subcommands, `gate` (with `--red`), baseline, spec lock, terminal only `approve`, `next`, `status` and `status --brief`, the run mode recorded in the armed loop, the router's split between what the agent can do and what needs a person, approval recorded in the story file, gate settings approved by hash, the checks on existing tests and sensitive paths at Done (TD-37), the run limits counted by the CLI (TD-35), and a feature as the loop's goal with progress per feature (TD-43). The two checks the plan set before M2 were done on 2026-12-10: the hands on check of GSD Core and `bmad-loop` (TD-41), and how GSD Core parses test reports and how its guards block (TD-21).
 
@@ -111,9 +113,9 @@ The order follows risk, not the lifecycle in the brief.
 
 **Goal:** the real content. Claude Code can run a story end to end with a person answering.
 
-**Size:** 5 to 8 days.
+**Size:** 6 to 9 days. One more than first planned, for `/doghouse` (TD-48).
 
-**Scope:** constitution, six skills, reviewer subagent, three hooks, permission rules from the policy, the armed loop and stop gate, handoff protocol, context budget rule, the capability table for Claude Code (TD-40), three headless smoke scenarios. Every skill has one procedure, and the run mode is a parameter read at decision points (TD-41). The parameter exists from here on, because a headless scenario has nobody to answer it. Unattended mode is not offered to users until M3b is done.
+**Scope:** constitution, five skills (`/unleash`, `/doghouse`, `chew`, `dig`, `stay`), the `watchdog` reviewer subagent, three hooks, permission rules from the policy, the armed loop and stop gate, handoff protocol, context budget rule, the capability table for Claude Code (TD-40), three headless smoke scenarios. Every skill has one procedure, and the run mode is a parameter read at decision points (TD-41). The parameter exists from here on, because a headless scenario has nobody to answer it. Unattended mode is not offered to users until M3b is done.
 
 **Exit criteria**
 
@@ -135,12 +137,12 @@ The order follows risk, not the lifecycle in the brief.
 
 **Size:** 3 to 5 days.
 
-**Scope:** the preconditions and `doctor --unattended`, the mechanism that refuses approval class commands, the hook integrity check, the limits wired into the stop gate, the commit authorisation with commit isolation, the run record, the unattended behaviour of `ckf-plan` and `ckf-handoff`, smoke scenario D (TD-34, TD-35).
+**Scope:** the preconditions and `doctor --unattended`, the mechanism that refuses approval class commands, the hook integrity check, the limits wired into the stop gate, the commit authorisation with commit isolation, the run record, the unattended behaviour of `chew` and `stay`, smoke scenario D (TD-34, TD-35).
 
 **Exit criteria**
 
 1. Smoke scenario D: an unattended run stops at an unapproved story, at a manual sign off and at a command on the approval list. It passes none of them.
-2. An unattended loop is not armed on a dirty tree, with a second loop armed, with CKForge's hook entries missing, or on an agent version without the capabilities it needs. One test per case.
+2. An unattended loop is not armed on a dirty tree, with a second loop armed, with DOGGO Stack's hook entries missing, or on an agent version without the capabilities it needs. One test per case.
 3. The mechanism that refuses approval class commands is confirmed by a recorded run in each permission mode. A mode where nothing refuses is a mode where the loop is not armed.
 4. A run that reaches its time limit or its gate run limit ends with the reason in the run record, and the working tree is intact.
 5. With the commit authorisation on, the commit holds exactly the verified content. A run that would commit a file matching the secret patterns stops instead. A run on the default branch does not commit.
@@ -155,11 +157,11 @@ The order follows risk, not the lifecycle in the brief.
 
 **Size:** 5 to 10 days of elapsed use.
 
-**Scope:** CKForge develops itself with CKForge from here on. One existing project on a different stack runs at least one story through it. `update` is built and tested across two versions. README and quick start are written from what a new user really trips on.
+**Scope:** DOGGO Stack develops itself with DOGGO Stack from here on. One existing project on a different stack runs at least one story through it. `update` is built and tested across two versions. README and quick start are written from what a new user really trips on.
 
 **Exit criteria**
 
-1. Three or more CKForge stories built through its own loop.
+1. Three or more DOGGO Stack stories built through its own loop.
 2. One story completed in a second project that is not a Node project, starting from `init` on the existing repo.
 3. `update` from a tagged pre release to the next one passes the round trip tests, including a state migration, and the same interruption test as `init` (TD-39). It refuses to run while a loop is armed.
 4. A list of every time the loop was wrong or annoying, each one fixed, deferred with a reason, or turned into an open question.
@@ -171,20 +173,20 @@ The order follows risk, not the lifecycle in the brief.
 
 **Size:** 1 to 2 days.
 
-**Scope:** final name and licence, publish with provenance, changelog, minimum supported Claude Code version stated, one person outside the project follows the README cold.
+**Scope:** the licence, the trademark check on the name (OQ-37), publish with provenance, changelog, minimum supported Claude Code version stated, one person outside the project follows the README cold.
 
 **Exit:** the release criteria in [MVP_SCOPE.md](MVP_SCOPE.md) all pass.
 
-**Total for v0.1:** about 5 to 8 weeks of focused work. That is about a week more than the first estimate, for the hardening recorded in TD-35 to TD-41. The widest uncertainty is M3 and M4, because content quality is found by use, not by design.
+**Total for v0.1:** about 5 to 8 weeks of focused work. That is about a week more than the first estimate, for the hardening recorded in TD-35 to TD-41, and about three days more again for the rename, the JSON read contract and `/doghouse` (TD-48). The widest uncertainty is M3 and M4, because content quality is found by use, not by design.
 
 ## After v0.1
 
 | Release | Theme | Contents |
 |---|---|---|
-| v0.2 | The front of the lifecycle, and proof in CI | Discovery, PRD, architecture and scope skills. `gate --ci` with a GitHub Actions recipe. Draft PR flow through `gh` with the verification table. "Driven" criteria. `doctor --budget`. One release skill: changelog, release notes, checklist. Stack advice inside the architecture skill. A look at CCUsage for token figures in run records. The choice of which skill sets to install (TD-42). |
+| v0.2 | The front of the lifecycle, and proof in CI | Discovery, PRD, architecture and scope skills, with discovery to PRD as `sniff` (TD-48). `gate --ci` with a GitHub Actions recipe. Draft PR flow through `gh` with the verification table. "Driven" criteria. `doctor --budget`. One release skill: changelog, release notes, checklist. Stack advice inside the architecture skill. A look at CCUsage for token figures in run records. The choice of which skill sets to install (TD-42). |
 | v0.3 | Second agent and scale | Codex adapter. Path mapped gates. More kinds of standing authorisation. Windows. A security lens for the reviewer (TD-42). |
 | v0.4 | Optional power | Integration descriptors and `doctor` detection: RTK, Serena first. Plugin channel if there is demand. The six tools from the original brief that are not yet researched are evaluated first (TD-42). |
-| Later | Breadth | Parallel lanes in worktrees. Cursor, OpenCode, Gemini CLI adapters. CodeGraph, Headroom. Team conventions. Progress report. Metrics. |
+| Later | Breadth | Parallel lanes in worktrees, under the name `herd`, which is kept for them (TD-48). Cursor, OpenCode, Gemini CLI adapters. CodeGraph, Headroom. Team conventions. Progress report. Metrics. A local dashboard that reads `status --json` and `next --json`, with no server, database or hosted backend (TD-48). |
 
 Each later release starts with the same question: did anyone need this while using the previous one. If not, it waits.
 
@@ -192,7 +194,8 @@ Each later release starts with the same question: did anyone need this while usi
 
 | When | Signal | Change |
 |---|---|---|
-| Before M5 | The npm name is taken | Publish a scoped package that keeps the command name (TD-22). |
+| Before M5 | The npm name is taken | Publish a scoped package that keeps the command name (TD-22). `doggo-stack` was free on 2026-12-10 (OQ-34). |
+| Before the first publish | The trademark check finds a close mark | Rename again before anything is published (OQ-37). |
 | End of M1 | The settings merge cannot be made reliably reversible | Move hooks to a plugin and keep files for the rest. |
 | Before M2 | The hands on check finds an existing kit that already observes its own checks, uninstalls cleanly and stops at human gates | TD-21 goes back to the founder as a vision question (TD-41). Checked on 2026-12-10: neither kit does all three, so nothing changes (TD-21). |
 | End of M3a | The native `/goal` feature covers the stop gate well enough | Drop our stop hook and document the pairing instead. |

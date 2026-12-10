@@ -16,7 +16,7 @@ As the maintainer I want a repo that builds, tests and packs from the first comm
 | ID | Criterion | Verified by |
 |---|---|---|
 | AC-1 | `npm test` runs TypeScript tests with Node's built in test runner and passes | test |
-| AC-2 | The build produces one unminified file, `dist/ckforge.mjs`, and `node dist/ckforge.mjs --version` prints the package version | test |
+| AC-2 | The build produces one unminified file, `dist/doggo-stack.mjs`, and `node dist/doggo-stack.mjs --version` prints the package version | test |
 | AC-3 | The packed tarball holds only `dist` and `content`, declares no `dependencies` and has no install scripts | test |
 | AC-4 | `package.json` is marked private, so an accidental publish fails | test |
 | AC-5 | CI runs lint, tests and the build on macOS and Linux with Node 22 and 24. A Windows job reports without failing the build | manual |
@@ -27,6 +27,6 @@ As the maintainer I want a repo that builds, tests and packs from the first comm
 - The one lint and format tool is chosen here (TD-42).
 - Nothing is published. The package stays private until a release is approved.
 
-<!-- ckforge:record:start -->
+<!-- doggo-stack:record:start -->
 <!-- written by the CLI at Done. Do not edit. -->
-<!-- ckforge:record:end -->
+<!-- doggo-stack:record:end -->

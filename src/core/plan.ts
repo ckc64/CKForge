@@ -22,13 +22,13 @@ export type Action =
   | "create"
   // The user's file gains one entry.
   | "merge"
-  // Already there with CKForge's content, and not yet on record. It is recorded and not rewritten.
+  // Already there with DOGGO Stack's content, and not yet on record. It is recorded and not rewritten.
   | "adopt"
   // On record and as it should be. Nothing to do.
   | "keep"
   // Left as it is, with the reason in the note.
   | "skip"
-  // A file of the user's is at a path CKForge needs. Nothing at all is written while one of these stands.
+  // A file of the user's is at a path DOGGO Stack needs. Nothing at all is written while one of these stands.
   | "collision"
   // Only when rebuilding a record: this part of the install is not there.
   | "absent";
@@ -53,7 +53,7 @@ export interface Plan {
 }
 
 // The state folder is made and removed by the lock itself, so it is never listed as a folder the install made.
-const STATE_DIR = ".ckforge";
+const STATE_DIR = ".doggo-stack";
 
 const keyOf = (adapter: string, path: string) => `${adapter}\n${path}`;
 
@@ -85,9 +85,9 @@ function openTarget(root: string, path: string): Target {
   }
 }
 
-// True when the file is byte for byte what CKForge writes into a project that does not have it: taking the parts out,
+// True when the file is byte for byte what DOGGO Stack writes into a project that does not have it: taking the parts out,
 // each one exactly, leaves nothing (TD-45). The same entries in any other layout were written by someone else, so the
-// file is theirs. This is the rule TD-39 applies to whole files: only an exact match is CKForge's.
+// file is theirs. This is the rule TD-39 applies to whole files: only an exact match is DOGGO Stack's.
 function holdsOnlyOurs(text: string | null, parts: MergedPartInput[]): boolean {
   let rest = text;
   for (const part of [...parts].reverse()) {
@@ -113,8 +113,8 @@ export function planInstall(
   const entries = new Map<string, Entry>();
   const dirs = new Set(current?.dirs ?? []);
 
-  // Folders that will be made for a new file are CKForge's. For a file found in place, who made the folders around it
-  // is not known. Such a folder counts as CKForge's only when everything in it is (TD-45), checked once the plan is
+  // Folders that will be made for a new file are DOGGO Stack's. For a file found in place, who made the folders around it
+  // is not known. Such a folder counts as DOGGO Stack's only when everything in it is (TD-45), checked once the plan is
   // complete: a folder that held the user's own files must never be removed, even after they empty it.
   const foundDirs = new Set<string>();
   const noteDirs = (path: string, found: boolean) => {
@@ -124,7 +124,7 @@ export function planInstall(
       else if (found) foundDirs.add(dir);
     }
   };
-  // Files that are CKForge's once the plan is applied: written by it, or found holding exactly what it writes.
+  // Files that are DOGGO Stack's once the plan is applied: written by it, or found holding exactly what it writes.
   const owned = new Set<string>();
 
   const targets = new Map<string, Target>();
@@ -175,9 +175,9 @@ export function planInstall(
         entries.set(key, record ?? fresh);
         owned.add(op.path);
         if (!record) noteDirs(op.path, true);
-        item(record ? "keep" : "adopt", record ? "already in place" : "already here with CKForge's content");
+        item(record ? "keep" : "adopt", record ? "already in place" : "already here with DOGGO Stack's content");
       } else if (op.class === "seeded" && (install || record)) {
-        // Whatever is here is the project's. It is recorded with the hash of what CKForge would have written,
+        // Whatever is here is the project's. It is recorded with the hash of what DOGGO Stack would have written,
         // so it is known to be edited and uninstall keeps it.
         entries.set(key, record ?? fresh);
         if (!record) noteDirs(op.path, true);
@@ -185,7 +185,7 @@ export function planInstall(
       } else if (record && onDisk === record.hash) {
         if (install) {
           write();
-          item("create", "replaces CKForge's own earlier copy, which you had not changed");
+          item("create", "replaces DOGGO Stack's own earlier copy, which you had not changed");
         } else {
           entries.set(key, record);
           owned.add(op.path);
@@ -195,8 +195,8 @@ export function planInstall(
         entries.set(key, record);
         item("skip", "you changed this file; it is kept as yours");
       } else if (install) item("collision", "a file of yours is already at this path");
-      // Rebuilding a lost record: content that is not what CKForge ships is never taken for CKForge's (TD-39).
-      else item("collision", "not CKForge's content, so it is treated as yours");
+      // Rebuilding a lost record: content that is not what DOGGO Stack ships is never taken for DOGGO Stack's (TD-39).
+      else item("collision", "not DOGGO Stack's content, so it is treated as yours");
       continue;
     }
 
@@ -220,7 +220,7 @@ export function planInstall(
     const result = merge(target.text, op.op);
     if (result.status === "added") {
       if (!install) {
-        item("absent", "CKForge's entry is not in it");
+        item("absent", "DOGGO Stack's entry is not in it");
         continue;
       }
       target.text = result.text;
@@ -236,11 +236,11 @@ export function planInstall(
         // The entry is there and nothing says what exactly was written. It is recorded by what identifies it.
         draft.parts.push({ id: op.id, op: op.op, text: "", replaced: "", depth: null });
         draft.adopted = true;
-        item("adopt", "CKForge's entry is already in it");
+        item("adopt", "DOGGO Stack's entry is already in it");
       }
     } else if (result.status === "modified") {
       keepRecord();
-      item("skip", "CKForge's entry in it was changed; left as it is");
+      item("skip", "DOGGO Stack's entry in it was changed; left as it is");
     } else {
       keepRecord();
       item("skip", `${result.why}; not touched`);
@@ -265,9 +265,9 @@ export function planInstall(
     noteDirs(path, false);
   }
 
-  // A folder found in place is CKForge's only when it holds nothing but CKForge's files and folders. An empty folder
-  // is not: CKForge never makes one. A link, or a folder that cannot be read, is not either. The look stops at the
-  // first thing that is not CKForge's, so a large folder of the user's is never read through.
+  // A folder found in place is DOGGO Stack's only when it holds nothing but DOGGO Stack's files and folders. An empty folder
+  // is not: DOGGO Stack never makes one. A link, or a folder that cannot be read, is not either. The look stops at the
+  // first thing that is not DOGGO Stack's, so a large folder of the user's is never read through.
   const onlyOurs = (dir: string): boolean => {
     try {
       const names = readdirSync(join(root, dir));

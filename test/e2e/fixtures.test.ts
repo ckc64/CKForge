@@ -51,9 +51,9 @@ test("the mobile fixture has nested platform projects and ignored generated fold
   assert.match(git(root, "status", "--porcelain", "--ignored"), /^!! build\/$/m);
 });
 
-test("the collision fixture has a user file at a path CKForge wants", (t) => {
+test("the collision fixture has a user file at a path DOGGO Stack wants", (t) => {
   const root = makeRepo("collision", t);
-  assert.match(readFileSync(join(root, ".claude/rules/ckforge.md"), "utf8"), /the user's/);
+  assert.match(readFileSync(join(root, ".claude/rules/doggo-stack.md"), "utf8"), /the user's/);
 });
 
 test("the gitignore fixture ends without a newline", (t) => {

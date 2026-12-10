@@ -1,7 +1,8 @@
-// `ckforge uninstall`: remove what CKForge put in, and only that (S-008).
+// `doggo-stack uninstall`: remove what DOGGO Stack put in, and only that (S-008).
 import { RUNTIME_PATH } from "../../core/bundle.ts";
 import { detect } from "../../core/detect.ts";
 import { withProject } from "../../core/fsx.ts";
+import { LEGACY_FOUND, LEGACY_NEXT } from "../../core/legacy.ts";
 import { commit, type Manifest, readManifest } from "../../core/manifest.ts";
 import { planUninstall, type Removal } from "../../core/remove.ts";
 import { adapters } from "../adapters.ts";
@@ -15,7 +16,7 @@ function show(io: Io, removal: Removal): void {
     io.out(`  ${item.action.padEnd(8)} ${item.path.padEnd(width)}  ${item.class.padEnd(7)}  ${item.note}`.trimEnd());
   }
   io.out("");
-  io.out("  The manifest goes too, and so do the folders CKForge made, where they are left empty.");
+  io.out("  The manifest goes too, and so do the folders DOGGO Stack made, where they are left empty.");
   io.out("");
 }
 
@@ -38,28 +39,30 @@ export function uninstall(args: string[], io: Io): number {
     found = detect(io.cwd, adapters, io.nodeVersion);
   }
   if (found.install.state === "newer" || found.install.state === "unreadable") {
-    io.err(`ckforge uninstall: ${found.install.why}`);
+    io.err(`doggo-stack uninstall: ${found.install.why}`);
     return EXIT.failed;
   }
 
-  // With no manifest, what is CKForge's is worked out from what this version ships, as doctor --repair does (TD-39).
+  // With no manifest, what is DOGGO Stack's is worked out from what this version ships, as doctor --repair does (TD-39).
   const record = (): Manifest | null => readManifest(root) ?? rebuildRecord(root)?.manifest ?? null;
   const manifest = record();
   if (!manifest) {
-    io.out("CKForge is not installed in this project. Nothing to do.");
+    io.out("DOGGO Stack is not installed in this project. Nothing to do.");
+    // Someone taking the tool out may mean the install made under its earlier name (TD-48).
+    if (found.legacy) io.out(`Note: ${LEGACY_FOUND}. ${LEGACY_NEXT}`);
     return EXIT.ok;
   }
   const rebuilt = found.install.state === "none" ? rebuildRecord(root) : null;
   if (rebuilt) {
     io.out(
-      "The manifest is missing, so CKForge worked out what is its own from what this version ships. " +
+      "The manifest is missing, so DOGGO Stack worked out what is its own from what this version ships. " +
         "Files at its paths that do not match are treated as yours and kept.",
     );
   }
 
-  io.out(`CKForge ${manifest.runtime} will be taken out of ${root}`);
+  io.out(`DOGGO Stack ${manifest.runtime} will be taken out of ${root}`);
   show(io, planUninstall(root, manifest, { purge: false }));
-  if (!flags.has("--yes") && !saidYes(io.ask("Remove CKForge from this project? [y/N] "))) {
+  if (!flags.has("--yes") && !saidYes(io.ask("Remove DOGGO Stack from this project? [y/N] "))) {
     io.out("Nothing was removed.");
     return EXIT.failed;
   }
@@ -70,7 +73,7 @@ export function uninstall(args: string[], io: Io): number {
     const theirs = planUninstall(root, manifest, { purge: true }).items.filter((item) => item.purged);
     if (theirs.length > 0) {
       io.out(`--purge also deletes what you made yourself: ${theirs.map((item) => item.path).join(", ")}`);
-      if (!saidYes(io.ask("Delete these too? They cannot be brought back by CKForge. [y/N] "))) {
+      if (!saidYes(io.ask("Delete these too? They cannot be brought back by DOGGO Stack. [y/N] "))) {
         io.out("Nothing was removed.");
         return EXIT.failed;
       }
@@ -90,12 +93,12 @@ export function uninstall(args: string[], io: Io): number {
   });
   if (!done) {
     io.err(
-      'ckforge uninstall: the project changed while the list was on screen. Nothing was removed. Run "ckforge uninstall" again.',
+      'doggo-stack uninstall: the project changed while the list was on screen. Nothing was removed. Run "doggo-stack uninstall" again.',
     );
     return EXIT.failed;
   }
 
-  io.out("CKForge was taken out of this project.");
+  io.out("DOGGO Stack was taken out of this project.");
   for (const item of rebuilt ? notOurs(rebuilt) : []) io.out(`Kept: ${item.path} (${item.note}).`);
   for (const item of done.items.filter((entry) => entry.action === "keep")) {
     const calls = item.class === "merged" && item.note.includes("was changed");

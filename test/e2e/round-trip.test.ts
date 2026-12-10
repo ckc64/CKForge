@@ -1,4 +1,4 @@
-// S-008: `init` then `uninstall` gives the project back as it was. Trying CKForge costs nothing.
+// S-008: `init` then `uninstall` gives the project back as it was. Trying DOGGO Stack costs nothing.
 import assert from "node:assert/strict";
 import { mkdirSync } from "node:fs";
 import { join } from "node:path";
@@ -19,7 +19,7 @@ type T = Parameters<typeof makeRepo>[1];
 
 function run(root: string, ...args: string[]): void {
   const result = runCli(root, args);
-  assert.equal(result.status, 0, `ckforge ${args.join(" ")}\n${result.stdout}${result.stderr}`);
+  assert.equal(result.status, 0, `doggo-stack ${args.join(" ")}\n${result.stdout}${result.stderr}`);
 }
 
 for (const name of fixtureNames.filter((fixture) => fixture !== "collision")) {
@@ -76,7 +76,7 @@ test("an ignore file in a style of its own comes back byte for byte", (t) => {
     writeFiles(root, { [IGNORE]: text });
     const before = snapshot(root);
     run(root, "init", "--yes");
-    assert.ok(read(root, IGNORE).includes(".ckforge/local/"));
+    assert.ok(read(root, IGNORE).includes(".doggo-stack/local/"));
     run(root, "uninstall", "--yes");
     assert.equal(read(root, IGNORE), text, style);
     assert.equal(firstDifference(before, snapshot(root)), null, style);
@@ -92,11 +92,11 @@ test("an empty folder of the user's at one of our paths is still there afterward
   assert.equal(firstDifference(before, snapshot(root)), null);
 });
 
-// The same work done in a project with CKForge and in one without must end in the same tree.
-function sameWork(name: FixtureName, t: T, withCkforge: Change[], without: Change[]): void {
+// The same work done in a project with DOGGO Stack and in one without must end in the same tree.
+function sameWork(name: FixtureName, t: T, withDoggoStack: Change[], without: Change[]): void {
   const root = makeRepo(name, t);
   run(root, "init", "--yes");
-  applyChanges(root, withCkforge);
+  applyChanges(root, withDoggoStack);
   run(root, "uninstall", "--yes");
 
   const expected = makeRepo(name, t);
@@ -109,14 +109,14 @@ test("init, then changes to the project, then uninstall: every user change is in
     { edit: "src/greet.js", content: "export const greet = (name) => name;\n" },
     { add: "docs/notes.md", content: "# Notes\n" },
     { remove: "test/greet.test.js" },
-    // A file of the user's inside a folder CKForge made: the folder has to stay for it.
-    { add: ".claude/skills/ckf-placeholder/mine.md", content: "my own notes on this skill\n" },
+    // A file of the user's inside a folder DOGGO Stack made: the folder has to stay for it.
+    { add: ".claude/skills/doghouse/mine.md", content: "my own notes on this skill\n" },
     { add: ".claude/rules/team.md", content: "# Team rules\n" },
   ];
   sameWork("node-agent", t, work, work);
 });
 
-test("lines the user added to an ignore file that CKForge made are kept, and the file stays", (t) => {
+test("lines the user added to an ignore file that DOGGO Stack made are kept, and the file stays", (t) => {
   sameWork("node-agent", t, [{ append: IGNORE, text: "dist/\n" }], [{ add: IGNORE, content: "dist/\n" }]);
 });
 
@@ -126,7 +126,7 @@ test("lines the user added after our block are kept, each on a line of its own",
   sameWork("gitignore", t, [{ append: IGNORE, text: "dist/\n" }], [{ edit: IGNORE, content: `${original}\ndist/\n` }]);
 });
 
-test("changes the user made to their own settings while CKForge was installed are kept", (t) => {
+test("changes the user made to their own settings while DOGGO Stack was installed are kept", (t) => {
   const root = makeRepo("node-agent", t);
   const original = read(root, SETTINGS);
   run(root, "init", "--yes");

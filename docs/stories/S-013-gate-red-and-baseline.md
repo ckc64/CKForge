@@ -10,7 +10,7 @@ status: Approved
 ---
 
 ## Story
-As a developer I want CKForge to run my project's checks itself and keep what it saw so that "the tests pass" is something observed, not something said.
+As a developer I want DOGGO Stack to run my project's checks itself and keep what it saw so that "the tests pass" is something observed, not something said.
 
 ## Acceptance criteria
 | ID | Criterion | Verified by |
@@ -26,6 +26,6 @@ As a developer I want CKForge to run my project's checks itself and keep what it
 - Milestone M2. Covers exit criterion 3 and the first half of exit criterion 14. Serves exit criteria 1 and 5.
 - TD-14, TD-21 and TD-27. v0.1 trusts exit codes and parses no test reports. So inside a check that already fails, a new failure cannot be told from an old one, and the output says so (TD-46).
 
-<!-- ckforge:record:start -->
+<!-- doggo-stack:record:start -->
 <!-- written by the CLI at Done. Do not edit. -->
-<!-- ckforge:record:end -->
+<!-- doggo-stack:record:end -->

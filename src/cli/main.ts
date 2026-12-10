@@ -14,22 +14,22 @@ export type Command = (args: string[], io: Io) => number;
 // `hook` is not in the help: agents call it, people do not.
 const commands: Record<string, Command> = { init, uninstall, doctor, story, gate, hook };
 
-const USAGE = `ckforge ${version()}
+const USAGE = `doggo-stack ${version()}
 
-Usage: ckforge <command> [options]
+Usage: doggo-stack <command> [options]
 
 Commands:
-  init        Set CKForge up in this project
+  init        Set DOGGO Stack up in this project
                 --dry-run   show what would be written, and write nothing
                 --yes       do not ask before writing
-  uninstall   Take CKForge out of this project again
+  uninstall   Take DOGGO Stack out of this project again
                 --yes       do not ask before removing
-                --purge     also delete CKForge files that you edited to hold your own settings
+                --purge     also delete DOGGO Stack files that you edited to hold your own settings
   doctor      Check that the install is healthy, and say what to do about each problem
                 --repair    put right an interrupted run, and rebuild a lost manifest
   story       Work with the project's stories
                 new "<title>"   start a story, in Draft, at the next free number
-  gate        The checks every story must pass, set in .ckforge/config.json
+  gate        The checks every story must pass, set in .doggo-stack/config.json
                 approve     show how the gates differ from the approved ones, and approve them, in a terminal
 
 Options:
@@ -49,7 +49,7 @@ export async function main(argv: string[], io: Io = stdio): Promise<number> {
   // Only the table's own names: every object also answers to names such as "constructor".
   const command = Object.hasOwn(commands, first) ? commands[first] : undefined;
   if (!command) {
-    io.err(`ckforge: unknown command "${first}". Run "ckforge --help" for the list.`);
+    io.err(`doggo-stack: unknown command "${first}". Run "doggo-stack --help" for the list.`);
     return EXIT.usage;
   }
   try {
@@ -60,7 +60,7 @@ export async function main(argv: string[], io: Io = stdio): Promise<number> {
       return EXIT.usage;
     }
     if (isExpected(error)) {
-      io.err(`ckforge ${first}: ${error.message}`);
+      io.err(`doggo-stack ${first}: ${error.message}`);
       return EXIT.failed;
     }
     throw error;

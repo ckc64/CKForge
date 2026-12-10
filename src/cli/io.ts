@@ -67,7 +67,7 @@ export function parseFlags(command: string, args: string[], allowed: string[]): 
     if (!allowed.includes(arg)) {
       const kind = arg.startsWith("-") ? "option" : "argument";
       const known = allowed.length > 0 ? ` It takes: ${allowed.join(", ")}.` : "";
-      throw new UsageError(`ckforge ${command}: unknown ${kind} "${arg}".${known}`);
+      throw new UsageError(`doggo-stack ${command}: unknown ${kind} "${arg}".${known}`);
     }
   }
   return new Set(args);

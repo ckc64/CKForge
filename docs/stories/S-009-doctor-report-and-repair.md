@@ -10,7 +10,7 @@ status: Approved
 ---
 
 ## Story
-As a developer I want one command that tells me whether my CKForge install is healthy and can mend its own record so that I am never left with a half known state.
+As a developer I want one command that tells me whether my DOGGO Stack install is healthy and can mend its own record so that I am never left with a half known state.
 
 ## Acceptance criteria
 | ID | Criterion | Verified by |
@@ -19,7 +19,7 @@ As a developer I want one command that tells me whether my CKForge install is he
 | AC-2 | `doctor` changes nothing unless `--repair` is given | test |
 | AC-3 | With the manifest deleted, `doctor --repair` rebuilds it from the runtime's index of shipped files and from the entries that identify themselves | test |
 | AC-4 | After that repair, `uninstall` removes exactly what `init` created | test |
-| AC-5 | A file at a CKForge path whose content is not ours is treated as the user's. `--repair` and `uninstall` both keep it and report it | test |
+| AC-5 | A file at a DOGGO Stack path whose content is not ours is treated as the user's. `--repair` and `uninstall` both keep it and report it | test |
 | AC-6 | `uninstall` with no manifest and no repair follows the same rule | test |
 | AC-7 | `init`, then changes to the project, then `doctor`, then `uninstall`: every user change is intact | test |
 | AC-8 | Each finding says what to do next, in one line | manual |
@@ -28,6 +28,6 @@ As a developer I want one command that tells me whether my CKForge install is he
 - Milestone M1. Covers exit criteria 8, 10 and 12.
 - TD-39, item 5.
 
-<!-- ckforge:record:start -->
+<!-- doggo-stack:record:start -->
 <!-- written by the CLI at Done. Do not edit. -->
-<!-- ckforge:record:end -->
+<!-- doggo-stack:record:end -->

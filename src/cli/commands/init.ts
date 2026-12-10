@@ -1,10 +1,11 @@
-// `ckforge init`: detect, plan, show, confirm, apply (S-005, S-006). It also proposes the gates and the workspace,
+// `doggo-stack init`: detect, plan, show, confirm, apply (S-005, S-006). It also proposes the gates and the workspace,
 // and confirming the plan in a terminal approves the gates it showed (S-011, TD-46 item 2).
 import { APPROVALS_PATH, approvalsText, gatesHash } from "../../core/approvals.ts";
 import { today } from "../../core/clock.ts";
 import { propose } from "../../core/config.ts";
 import { detect } from "../../core/detect.ts";
 import { type FileChange, withProject } from "../../core/fsx.ts";
+import { LEGACY_FOUND, LEGACY_NEXT } from "../../core/legacy.ts";
 import { commit, readManifest, serializeManifest } from "../../core/manifest.ts";
 import { type Plan, planInstall } from "../../core/plan.ts";
 import { version } from "../../core/version.ts";
@@ -33,7 +34,7 @@ export function init(args: string[], io: Io): number {
   // Recover first: an interrupted run is undone before anything is planned on top of it.
   if (found.interrupted && dryRun) {
     io.out(
-      `Note: an earlier "${found.interrupted.command}" was interrupted here. The next ckforge command that writes ` +
+      `Note: an earlier "${found.interrupted.command}" was interrupted here. The next doggo-stack command that writes ` +
         "will first put the project back as it was. This preview shows the project as it is now.",
     );
   } else if (found.interrupted) {
@@ -44,14 +45,22 @@ export function init(args: string[], io: Io): number {
     found = detect(io.cwd, adapters, io.nodeVersion);
   }
 
+  // Installed beside an install made under the earlier name, every hook would run twice (TD-48).
+  if (found.legacy) {
+    io.err(
+      `doggo-stack init: ${LEGACY_FOUND}. Nothing was changed, because two installs would run every hook twice.\n` +
+        `${LEGACY_NEXT} Then run "doggo-stack init" again.`,
+    );
+    return EXIT.failed;
+  }
   if (found.install.state === "newer" || found.install.state === "unreadable") {
-    io.err(`ckforge init: ${found.install.why}`);
+    io.err(`doggo-stack init: ${found.install.why}`);
     return EXIT.failed;
   }
   if (found.install.state === "older") {
     io.err(
-      `ckforge init: this project has CKForge ${found.install.version}, and this is ${version()}. Nothing was changed.\n` +
-        'Moving an install to a newer version is the job of "ckforge update".',
+      `doggo-stack init: this project has DOGGO Stack ${found.install.version}, and this is ${version()}. Nothing was changed.\n` +
+        'Moving an install to a newer version is the job of "doggo-stack update".',
     );
     return EXIT.failed;
   }
@@ -60,17 +69,17 @@ export function init(args: string[], io: Io): number {
   const plan = planInstall(root, shippedOps(root, proposal), readManifest(root));
   const gates = gateView(root, proposal);
   const agents = found.agents.filter((agent) => agent.found);
-  io.out(`CKForge ${version()}, in ${root}`);
+  io.out(`DOGGO Stack ${version()}, in ${root}`);
   io.out(
     agents.length > 0
       ? `Agent setup found: ${agents.map((agent) => `${agent.name} (${agent.paths.join(", ")})`).join("; ")}`
-      : `No agent setup found yet. CKForge adds its files for: ${found.agents.map((agent) => agent.name).join(", ")}.`,
+      : `No agent setup found yet. DOGGO Stack adds its files for: ${found.agents.map((agent) => agent.name).join(", ")}.`,
   );
 
   if (!plan.changes) {
-    io.out(`CKForge ${version()} is already set up here. Nothing to do.`);
+    io.out(`DOGGO Stack ${version()} is already set up here. Nothing to do.`);
     if (approvable(gates) || gates.approval.state === "differs")
-      io.out('The gates are not approved as they stand. Run "ckforge gate approve" in a terminal to review them.');
+      io.out('The gates are not approved as they stand. Run "doggo-stack gate approve" in a terminal to review them.');
     return EXIT.ok;
   }
   showPlan(io, plan);
@@ -79,20 +88,20 @@ export function init(args: string[], io: Io): number {
   showGates(io, gates, how);
 
   if (plan.collisions.length > 0) {
-    for (const item of plan.collisions) io.err(`ckforge init: ${item.path} is in the way (${item.note}).`);
+    for (const item of plan.collisions) io.err(`doggo-stack init: ${item.path} is in the way (${item.note}).`);
     io.err(
-      'CKForge never overwrites your files. Nothing was written. Move or rename what is in the way, then run "ckforge init" again.',
+      'DOGGO Stack never overwrites your files. Nothing was written. Move or rename what is in the way, then run "doggo-stack init" again.',
     );
     return EXIT.failed;
   }
   if (dryRun) {
-    io.out('Dry run: nothing was written. Run "ckforge init" to apply this plan.');
+    io.out('Dry run: nothing was written. Run "doggo-stack init" to apply this plan.');
     return EXIT.ok;
   }
 
   if (found.dirty) {
     io.out(
-      "Note: this project has uncommitted changes. CKForge writes only the paths listed above. " +
+      "Note: this project has uncommitted changes. DOGGO Stack writes only the paths listed above. " +
         "Committing or stashing first keeps the install in a commit of its own.\n",
     );
   }
@@ -118,20 +127,20 @@ export function init(args: string[], io: Io): number {
   });
   if (written === null) {
     io.err(
-      'ckforge init: the project changed while the plan was on screen. Nothing was written. Run "ckforge init" again.',
+      'doggo-stack init: the project changed while the plan was on screen. Nothing was written. Run "doggo-stack init" again.',
     );
     return EXIT.failed;
   }
 
-  io.out(`Done. CKForge ${version()} is set up: ${written.length} files written.`);
+  io.out(`Done. DOGGO Stack ${version()} is set up: ${written.length} files written.`);
   for (const item of plan.items.filter((entry) => entry.action === "skip")) {
     io.out(`Skipped ${item.path}: ${item.note}.`);
   }
   if (approve) io.out("The gates are approved, so stories can be approved against them.");
   else if (approvable(gates))
-    io.out('The gates are not approved yet. Run "ckforge gate approve" in a terminal before you approve a story.');
+    io.out('The gates are not approved yet. Run "doggo-stack gate approve" in a terminal before you approve a story.');
   io.out(
-    'Commit these files so that everyone on the project gets the same setup. To take CKForge out again: "ckforge uninstall".',
+    'Commit these files so that everyone on the project gets the same setup. To take DOGGO Stack out again: "doggo-stack uninstall".',
   );
   return EXIT.ok;
 }

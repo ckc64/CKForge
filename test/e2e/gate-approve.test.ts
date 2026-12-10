@@ -18,7 +18,7 @@ const gate = (name: string, command: string, timeoutMinutes = 10): Gate => ({ na
 const PROPOSED = [gate("lint", "npm run lint"), gate("test", "npm test")];
 const QUESTION = "Approve these gates? [y/N] ";
 const NO_TERMINAL =
-  'ckforge gate approve: approving the gates needs a person at a terminal, and this is not one. Nothing was changed. Run "ckforge gate approve" yourself, in a terminal.\n';
+  'doggo-stack gate approve: approving the gates needs a person at a terminal, and this is not one. Nothing was changed. Run "doggo-stack gate approve" yourself, in a terminal.\n';
 
 // A Node project with a lint and a test script, set up with --yes, so its gates are written and not approved.
 function installed(t: Parameters<typeof makeRepo>[1]): string {
@@ -45,7 +45,7 @@ test("AC-4: without a terminal it shows the gates, refuses, and changes nothing"
   assert.equal(
     result.stdout,
     [
-      "No gates are approved in this project yet. These are the gates in .ckforge/config.json, in the order they run:",
+      "No gates are approved in this project yet. These are the gates in .doggo-stack/config.json, in the order they run:",
       "",
       "  + lint  npm run lint  time limit 10 minutes",
       "  + test  npm test      time limit 10 minutes",
@@ -64,7 +64,7 @@ test("AC-4: at a terminal, a person's yes approves the gates and records their h
   assert.deepEqual(result.asked, [QUESTION]);
   assert.match(
     result.stdout,
-    /\nApproved\. Stories can now be approved against these gates\. Commit \.ckforge\/approvals\.json with the config\.$/,
+    /\nApproved\. Stories can now be approved against these gates\. Commit \.doggo-stack\/approvals\.json with the config\.$/,
   );
   assert.deepEqual(approvals(root), { hash: gatesHash(PROPOSED), date: today(), gates: PROPOSED });
 
@@ -72,7 +72,7 @@ test("AC-4: at a terminal, a person's yes approves the gates and records their h
   const again = await atTerminal(root, ["gate", "approve"]);
   assert.equal(again.status, 0);
   assert.deepEqual(again.asked, []);
-  const done = `The gates in .ckforge/config.json are approved already, since ${today()}. Nothing to do.`;
+  const done = `The gates in .doggo-stack/config.json are approved already, since ${today()}. Nothing to do.`;
   assert.equal(again.stdout, done);
   const piped = runCli(root, ["gate", "approve"]);
   assert.equal(piped.status, 0, piped.stderr);
@@ -91,7 +91,7 @@ test("AC-4: a change is shown line by line against what was approved, and approv
   assert.equal(
     shown.stdout,
     [
-      `The gates in .ckforge/config.json differ from the ones approved on ${today()}.`,
+      `The gates in .doggo-stack/config.json differ from the ones approved on ${today()}.`,
       "Lines with - were approved and are gone or changed now. Lines with + are new, and not approved:",
       "",
       "  - lint   npm run lint         time limit 10 minutes",
@@ -143,7 +143,7 @@ test("AC-4: the gates approved are the gates shown: a change while they are on s
   assert.equal(result.status, 1);
   assert.equal(
     result.stderr,
-    'ckforge gate approve: the gates changed while they were on screen. Nothing was approved. Run "ckforge gate approve" again.',
+    'doggo-stack gate approve: the gates changed while they were on screen. Nothing was approved. Run "doggo-stack gate approve" again.',
   );
   assert.equal(readMaybe(root, APPROVALS_PATH), null);
 });
@@ -162,7 +162,10 @@ test("an approval record that changed while the gates were on screen is not over
     return "y";
   });
   assert.equal(appeared.status, 1);
-  assert.equal(appeared.stderr, "ckforge gate approve: .ckforge/approvals.json already exists. Nothing was written.");
+  assert.equal(
+    appeared.stderr,
+    "doggo-stack gate approve: .doggo-stack/approvals.json already exists. Nothing was written.",
+  );
   assert.equal(read(fresh, APPROVALS_PATH), theirs);
 
   const changed = installed(t);
@@ -175,7 +178,7 @@ test("an approval record that changed while the gates were on screen is not over
   assert.equal(result.status, 1);
   assert.equal(
     result.stderr,
-    "ckforge gate approve: .ckforge/approvals.json changed while CKForge was working on it. Nothing was written. Run the command again.",
+    "doggo-stack gate approve: .doggo-stack/approvals.json changed while DOGGO Stack was working on it. Nothing was written. Run the command again.",
   );
   assert.match(read(changed, APPROVALS_PATH), /2026-12-02/);
 });
@@ -195,7 +198,7 @@ test("an approval record that cannot be read is said so, and approving writes a 
     const [first, second] = result.stdout.split("\n");
     assert.match(
       first ?? "",
-      new RegExp(`^\\.ckforge/approvals\\.json cannot be read ${(why[index] as RegExp).source}`),
+      new RegExp(`^\\.doggo-stack/approvals\\.json cannot be read ${(why[index] as RegExp).source}`),
     );
     assert.match(second ?? "", /^No gates are approved in this project yet\./);
     assert.deepEqual(approvals(root), { hash: gatesHash(PROPOSED), date: today(), gates: PROPOSED });
@@ -209,7 +212,7 @@ test("a project with no gates has nothing to approve, and is told how to add one
   assert.equal(result.status, 1);
   assert.equal(
     result.stderr,
-    'ckforge gate approve: there are no gates in .ckforge/config.json to approve. Add one under "gates", such as { "name": "test", "command": "npm test", "timeoutMinutes": 10 }, then run this again.\n',
+    'doggo-stack gate approve: there are no gates in .doggo-stack/config.json to approve. Add one under "gates", such as { "name": "test", "command": "npm test", "timeoutMinutes": 10 }, then run this again.\n',
   );
   assert.equal(firstDifference(before, snapshot(root)), null);
 });
@@ -223,16 +226,16 @@ test("a config that cannot be read is refused, with the setting and what is wron
   assert.deepEqual(result.asked, []);
   assert.equal(
     result.stderr,
-    'ckforge gate approve: the "test" gate in .ckforge/config.json has "when", which is not supported yet: in this version every gate runs every time.',
+    'doggo-stack gate approve: the "test" gate in .doggo-stack/config.json has "when", which is not supported yet: in this version every gate runs every time.',
   );
   assert.equal(firstDifference(before, snapshot(root)), null);
 });
 
-test("gate approve needs a git repo with CKForge set up in it, and its config", (t) => {
+test("gate approve needs a git repo with DOGGO Stack set up in it, and its config", (t) => {
   const plain = makeRepo("node-agent", t);
   assert.equal(
     runCli(plain, ["gate", "approve"]).stderr,
-    'ckforge gate approve: CKForge is not set up in this project. Run "ckforge init" first.\n',
+    'doggo-stack gate approve: DOGGO Stack is not set up in this project. Run "doggo-stack init" first.\n',
   );
 
   const root = installed(t);
@@ -241,25 +244,25 @@ test("gate approve needs a git repo with CKForge set up in it, and its config", 
   assert.equal(missing.status, 1);
   assert.equal(
     missing.stderr,
-    'ckforge gate approve: .ckforge/config.json is missing. Run "ckforge init" to put it back, then try again.\n',
+    'doggo-stack gate approve: .doggo-stack/config.json is missing. Run "doggo-stack init" to put it back, then try again.\n',
   );
 
-  const dir = realpathSync(mkdtempSync(join(tmpdir(), "ckforge-nogit-")));
+  const dir = realpathSync(mkdtempSync(join(tmpdir(), "doggo-stack-nogit-")));
   t.after(() => rmSync(dir, { recursive: true, force: true }));
   const nogit = runCli(dir, ["gate", "approve"]);
   assert.equal(nogit.status, 1);
-  assert.match(nogit.stderr, /^ckforge gate approve: this folder is not inside a git repository\./);
+  assert.match(nogit.stderr, /^doggo-stack gate approve: this folder is not inside a git repository\./);
 });
 
 test("a call that is wrong exits with 2 and changes nothing", (t) => {
   const root = installed(t);
   const before = snapshot(root);
   const calls: [string[], RegExp][] = [
-    [["gate"], /^ckforge gate: say what to do\. It takes: approve\.$/m],
-    [["gate", "bogus"], /^ckforge gate: unknown subcommand "bogus"\. It takes: approve\.$/m],
-    [["gate", "constructor"], /^ckforge gate: unknown subcommand "constructor"/m],
-    [["gate", "approve", "--yes"], /^ckforge gate approve: unknown option "--yes"\.$/m],
-    [["gate", "approve", "lint"], /^ckforge gate approve: unknown argument "lint"\.$/m],
+    [["gate"], /^doggo-stack gate: say what to do\. It takes: approve\.$/m],
+    [["gate", "bogus"], /^doggo-stack gate: unknown subcommand "bogus"\. It takes: approve\.$/m],
+    [["gate", "constructor"], /^doggo-stack gate: unknown subcommand "constructor"/m],
+    [["gate", "approve", "--yes"], /^doggo-stack gate approve: unknown option "--yes"\.$/m],
+    [["gate", "approve", "lint"], /^doggo-stack gate approve: unknown argument "lint"\.$/m],
   ];
   for (const [args, pattern] of calls) {
     const result = runCli(root, args);

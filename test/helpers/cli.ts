@@ -2,7 +2,7 @@
 import { spawnSync } from "node:child_process";
 import { fileURLToPath } from "node:url";
 
-export const bundle = fileURLToPath(new URL("../../dist/ckforge.mjs", import.meta.url));
+export const bundle = fileURLToPath(new URL("../../dist/doggo-stack.mjs", import.meta.url));
 const crashPreload = new URL("./crash-preload.mjs", import.meta.url).href;
 
 // The exit status the crash helper uses, the same as a process killed by SIGKILL.
@@ -28,7 +28,7 @@ export function runNode(script: string, args: string[], cwd: string, options: Ru
   // Node 22 needs the flag to run TypeScript directly. Later versions accept it.
   const nodeArgs: string[] = script.endsWith(".ts") ? ["--experimental-strip-types", "--no-warnings"] : [];
   if (options.crashAfterWrites !== undefined) {
-    env.CKFORGE_TEST_CRASH_AFTER_WRITES = String(options.crashAfterWrites);
+    env.DOGGO_STACK_TEST_CRASH_AFTER_WRITES = String(options.crashAfterWrites);
     nodeArgs.push("--import", crashPreload);
   }
   const result = spawnSync(process.execPath, [...nodeArgs, script, ...args], {

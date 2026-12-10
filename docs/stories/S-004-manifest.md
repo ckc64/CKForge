@@ -10,7 +10,7 @@ status: Done
 ---
 
 ## Story
-As a developer I want CKForge to keep an exact record of what it put in my repo so that it can update and remove its own files and never mine.
+As a developer I want DOGGO Stack to keep an exact record of what it put in my repo so that it can update and remove its own files and never mine.
 
 ## Acceptance criteria
 | ID | Criterion | Verified by |
@@ -25,6 +25,6 @@ As a developer I want CKForge to keep an exact record of what it put in my repo 
 - Milestone M1. Covers exit criteria 13 and 15.
 - TD-05. TD-39, items 3, 6 and 8. TD-40, item 5.
 
-<!-- ckforge:record:start -->
+<!-- doggo-stack:record:start -->
 <!-- written by the CLI at Done. Do not edit. -->
-<!-- ckforge:record:end -->
+<!-- doggo-stack:record:end -->

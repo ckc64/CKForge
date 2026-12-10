@@ -31,7 +31,7 @@ test("the repo is found from a folder inside it", (t) => {
 });
 
 test("outside a git repo there is no project root", (t) => {
-  const dir = realpathSync(mkdtempSync(join(tmpdir(), "ckforge-nogit-")));
+  const dir = realpathSync(mkdtempSync(join(tmpdir(), "doggo-stack-nogit-")));
   t.after(() => rmSync(dir, { recursive: true, force: true }));
   const found = detect(dir, adapters);
   assert.equal(found.root, null);
@@ -85,7 +85,7 @@ test("an interrupted run is noticed without touching it", (t) => {
   const root = makeRepo("empty", t);
   assert.equal(detect(root, adapters).interrupted, null);
   const journal = { schema: 1, id: "abcd1234", command: "init", startedAt: "2026-12-10T00:00:00.000Z", steps: [] };
-  writeFiles(root, { ".ckforge/local/journal.json": JSON.stringify(journal) });
+  writeFiles(root, { ".doggo-stack/local/journal.json": JSON.stringify(journal) });
   const before = snapshot(root);
   assert.deepEqual(detect(root, adapters).interrupted, { command: "init", startedAt: "2026-12-10T00:00:00.000Z" });
   assert.equal(firstDifference(before, snapshot(root)), null);
@@ -93,9 +93,9 @@ test("an interrupted run is noticed without touching it", (t) => {
 
 test("what a run that died left behind is noticed too: an empty state folder, or the lock of a dead process", (t) => {
   const emptyFolder = makeRepo("empty", t);
-  mkdirSync(join(emptyFolder, ".ckforge/local"), { recursive: true });
+  mkdirSync(join(emptyFolder, ".doggo-stack/local"), { recursive: true });
   assert.notEqual(detect(emptyFolder, adapters).interrupted, null);
-  rmdirSync(join(emptyFolder, ".ckforge/local"));
+  rmdirSync(join(emptyFolder, ".doggo-stack/local"));
   assert.notEqual(detect(emptyFolder, adapters).interrupted, null, "the outer folder alone, left empty, counts too");
 
   const deadLock = makeRepo("empty", t);

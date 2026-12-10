@@ -27,7 +27,7 @@ test("the package has no install scripts", () => {
 test("the package is an ES module for Node 22 or later with one command", () => {
   assert.equal(pkg.type, "module");
   assert.equal(pkg.engines.node, ">=22");
-  assert.deepEqual(pkg.bin, { ckforge: "dist/ckforge.mjs" });
+  assert.deepEqual(pkg.bin, { "doggo-stack": "dist/doggo-stack.mjs" });
   assert.deepEqual(pkg.files, ["dist", "content"]);
 });
 
@@ -43,5 +43,5 @@ test("the packed tarball holds only dist and content", () => {
   const always = new Set(["package.json", "README.md", "LICENSE"]);
   const stray = paths.filter((p) => !always.has(p) && !p.startsWith("dist/") && !p.startsWith("content/"));
   assert.deepEqual(stray, []);
-  assert.ok(paths.includes("dist/ckforge.mjs"), "the bundled runtime is in the tarball");
+  assert.ok(paths.includes("dist/doggo-stack.mjs"), "the bundled runtime is in the tarball");
 });

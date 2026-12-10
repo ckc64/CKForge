@@ -21,11 +21,14 @@ As a developer or an agent I want one command that says what to do next, worked 
 | AC-4 | Every action says whether the agent can take it or a person must. In unattended mode `next` never returns an action a person must take. It returns Waiting, with what the person must do | test |
 | AC-5 | With a feature as the goal, `next` picks that feature's eligible stories in dependency order. When stories remain and none is eligible, it returns Waiting with the reason | test |
 | AC-6 | `next` is read only: running it changes no story, checkpoint or evidence, and it reads git without taking git's lock | test |
+| AC-7 | With no stories at all, `next` returns Plan, an action the agent can take | test |
+| AC-8 | The JSON carries a `schema` number, and a test pins the fields that number promises, so no field is removed or renamed without raising it | test |
 
 ## Notes
 - Milestone M2. Covers exit criteria 2 and 6, and the first half of exit criterion 13.
 - TD-08, TD-26 item 1, TD-34 and TD-43 item 3. The reference loop's cases are ported in general form, and the test file does not name that project. Porting waits for the founder's check that its tooling may be reused (OQ-16).
+- AC-7 and AC-8 were added on 2026-12-10 with the rename. `/unleash` plans when there are no stories, and a future dashboard reads the JSON (TD-48 items 6 and 7).
 
-<!-- ckforge:record:start -->
+<!-- doggo-stack:record:start -->
 <!-- written by the CLI at Done. Do not edit. -->
-<!-- ckforge:record:end -->
+<!-- doggo-stack:record:end -->

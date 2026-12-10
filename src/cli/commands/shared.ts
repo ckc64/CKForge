@@ -33,14 +33,14 @@ export const shippedOps = (root: string, proposal: Proposal = propose(root)) =>
 // Why a command cannot run here at all, or null when it can.
 export function cannotRun(command: string, found: Detection): string | null {
   if (found.git === "not-installed")
-    return `ckforge ${command}: git was not found on this machine. CKForge needs git. Install it, then try again.`;
+    return `doggo-stack ${command}: git was not found on this machine. DOGGO Stack needs git. Install it, then try again.`;
   if (!found.root)
     return (
-      `ckforge ${command}: this folder is not inside a git repository.\n` +
-      `CKForge relies on git to show you what it changed and to undo it. Run "git init" first, then "ckforge ${command}" again.`
+      `doggo-stack ${command}: this folder is not inside a git repository.\n` +
+      `DOGGO Stack relies on git to show you what it changed and to undo it. Run "git init" first, then "doggo-stack ${command}" again.`
     );
   if (!found.node.ok)
-    return `ckforge ${command}: CKForge needs Node ${MIN_NODE_MAJOR} or later, and this is Node ${found.node.version}. Nothing was changed.`;
+    return `doggo-stack ${command}: DOGGO Stack needs Node ${MIN_NODE_MAJOR} or later, and this is Node ${found.node.version}. Nothing was changed.`;
   return null;
 }
 
@@ -51,7 +51,7 @@ export function reportRecovery(io: Io, recovered: Recovery | null): void {
     `Note: an earlier "${recovered.command}" was interrupted here. The project was put back as it was before that run.`,
   );
   if (recovered.conflicts.length > 0) {
-    // Nothing else keeps this list (TD-45): the files themselves are the record, and doctor notes any in CKForge's way.
+    // Nothing else keeps this list (TD-45): the files themselves are the record, and doctor notes any in DOGGO Stack's way.
     io.out(
       `These files were changed after it, so they were left as they are, and may still hold some of what it wrote: ${recovered.conflicts.join(", ")}. Check each one and keep only what you want.`,
     );
@@ -59,12 +59,12 @@ export function reportRecovery(io: Io, recovered: Recovery | null): void {
 }
 
 // The record of an install whose manifest is lost, worked out from what this version ships (TD-39, item 5).
-// Null when nothing of CKForge's is found.
+// Null when nothing of DOGGO Stack's is found.
 export function rebuildRecord(root: string): Plan | null {
   const plan = planInstall(root, shippedOps(root), null, "rebuild");
   return plan.manifest.entries.length > 0 ? plan : null;
 }
 
-// Files at CKForge's paths that a rebuild did not take for CKForge's.
+// Files at DOGGO Stack's paths that a rebuild did not take for DOGGO Stack's.
 export const notOurs = (plan: Plan) =>
   plan.items.filter((item) => item.action === "collision" || item.action === "skip");

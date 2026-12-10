@@ -1,7 +1,7 @@
 import { createHash } from "node:crypto";
 
 // A content hash that ignores line ending style in text (TD-39).
-// A checkout that converts line endings must not make every file CKForge installed look edited.
+// A checkout that converts line endings must not make every file DOGGO Stack installed look edited.
 // Content with a NUL byte is treated as binary and hashed as it is.
 export function hashContent(content: string | Uint8Array): string {
   let bytes = typeof content === "string" ? Buffer.from(content, "utf8") : Buffer.from(content);

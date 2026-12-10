@@ -1,4 +1,4 @@
-// `ckforge gate`: the checks every story must pass, set in the config (TD-27, TD-37, TD-46).
+// `doggo-stack gate`: the checks every story must pass, set in the config (TD-27, TD-37, TD-46).
 // S-011 adds `approve`. Running the gates, `--red` and the baseline join it in S-013.
 import { APPROVALS_PATH, ApprovalsError, approvalsText, gatesHash, readApprovals } from "../../core/approvals.ts";
 import { CONFIG_PATH } from "../../core/bundle.ts";
@@ -18,14 +18,14 @@ const subcommands: Record<string, Subcommand> = { approve: gateApprove };
 export function gate(args: string[], io: Io): number {
   const [name, ...rest] = args;
   const names = Object.keys(subcommands).join(", ");
-  if (name === undefined) throw new UsageError(`ckforge gate: say what to do. It takes: ${names}.`);
+  if (name === undefined) throw new UsageError(`doggo-stack gate: say what to do. It takes: ${names}.`);
   const run = Object.hasOwn(subcommands, name) ? subcommands[name] : undefined;
-  if (!run) throw new UsageError(`ckforge gate: unknown subcommand "${name}". It takes: ${names}.`);
+  if (!run) throw new UsageError(`doggo-stack gate: unknown subcommand "${name}". It takes: ${names}.`);
   try {
     return run(rest, io);
   } catch (error) {
     if (!isExpected(error)) throw error;
-    io.err(`ckforge gate ${name}: ${error.message}`);
+    io.err(`doggo-stack gate ${name}: ${error.message}`);
     return EXIT.failed;
   }
 }
@@ -77,22 +77,24 @@ function gateApprove(args: string[], io: Io): number {
   }
   const install = found.install;
   if (install.state === "none") {
-    io.err('ckforge gate approve: CKForge is not set up in this project. Run "ckforge init" first.');
+    io.err('doggo-stack gate approve: DOGGO Stack is not set up in this project. Run "doggo-stack init" first.');
     return EXIT.failed;
   }
   if (install.state === "newer" || install.state === "unreadable") {
-    io.err(`ckforge gate approve: ${install.why}`);
+    io.err(`doggo-stack gate approve: ${install.why}`);
     return EXIT.failed;
   }
   const root = found.root as string;
   if (!readProjectFile(root, CONFIG_PATH)) {
-    io.err(`ckforge gate approve: ${CONFIG_PATH} is missing. Run "ckforge init" to put it back, then try again.`);
+    io.err(
+      `doggo-stack gate approve: ${CONFIG_PATH} is missing. Run "doggo-stack init" to put it back, then try again.`,
+    );
     return EXIT.failed;
   }
   const { gates } = readConfig(root);
   if (gates.length === 0) {
     io.err(
-      `ckforge gate approve: there are no gates in ${CONFIG_PATH} to approve. Add one under "gates", ` +
+      `doggo-stack gate approve: there are no gates in ${CONFIG_PATH} to approve. Add one under "gates", ` +
         'such as { "name": "test", "command": "npm test", "timeoutMinutes": 10 }, then run this again.',
     );
     return EXIT.failed;
@@ -130,8 +132,8 @@ function gateApprove(args: string[], io: Io): number {
 
   if (!io.terminal) {
     io.err(
-      "ckforge gate approve: approving the gates needs a person at a terminal, and this is not one. Nothing was changed. " +
-        'Run "ckforge gate approve" yourself, in a terminal.',
+      "doggo-stack gate approve: approving the gates needs a person at a terminal, and this is not one. Nothing was changed. " +
+        'Run "doggo-stack gate approve" yourself, in a terminal.',
     );
     return EXIT.failed;
   }
@@ -145,7 +147,7 @@ function gateApprove(args: string[], io: Io): number {
     // What was approved must be what was shown.
     if (gatesHash(readConfig(root).gates) !== hash) {
       io.err(
-        'ckforge gate approve: the gates changed while they were on screen. Nothing was approved. Run "ckforge gate approve" again.',
+        'doggo-stack gate approve: the gates changed while they were on screen. Nothing was approved. Run "doggo-stack gate approve" again.',
       );
       return EXIT.failed;
     }

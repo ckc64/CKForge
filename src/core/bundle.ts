@@ -3,10 +3,10 @@ import type { Adapter, Bundle, FileOp, TaggedOp } from "./adapter.ts";
 
 // The adapter id recorded for what core installs itself.
 export const CORE = "core";
-export const RUNTIME_PATH = ".ckforge/bin/ckforge.mjs";
-export const CONFIG_PATH = ".ckforge/config.json";
+export const RUNTIME_PATH = ".doggo-stack/bin/doggo-stack.mjs";
+export const CONFIG_PATH = ".doggo-stack/config.json";
 // State that belongs to one machine: the lock, the journal and, later, checkpoints. Never committed.
-export const LOCAL_STATE = ".ckforge/local/";
+export const LOCAL_STATE = ".doggo-stack/local/";
 
 // The smallest config: every setting has its default, and there are no gates. `init` writes one made for the
 // project instead, with the gates it proposes and the workspace it chose (S-011).
@@ -39,9 +39,9 @@ export function coreOps(runtime: Uint8Array, config: string = CONFIG_SEED): File
       class: "managed",
       content: runtime,
       mode: 0o755,
-      note: "the CKForge runtime that hooks call, pinned to this version",
+      note: "the DOGGO Stack runtime that hooks call, pinned to this version",
     },
-    { kind: "file", path: CONFIG_PATH, class: "seeded", content: config, note: "project settings for CKForge" },
+    { kind: "file", path: CONFIG_PATH, class: "seeded", content: config, note: "project settings for DOGGO Stack" },
     {
       kind: "merge",
       path: ".gitignore",

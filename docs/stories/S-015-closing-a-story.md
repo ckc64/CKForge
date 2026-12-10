@@ -27,6 +27,6 @@ As a developer I want a story to reach Done only when the evidence on the curren
 - Milestone M2. Covers exit criteria 1, 8 and 9.
 - TD-09, TD-36, TD-37 items 2 to 5, and TD-38. The reviewer that finds problems arrives in M3a. Here a review is recorded through the CLI, so that a story can be closed by hand (TD-46).
 
-<!-- ckforge:record:start -->
+<!-- doggo-stack:record:start -->
 <!-- written by the CLI at Done. Do not edit. -->
-<!-- ckforge:record:end -->
+<!-- doggo-stack:record:end -->

@@ -1,4 +1,4 @@
-// `ckforge hook <agent> <event>`: what the hook entries that CKForge installs call.
+// `doggo-stack hook <agent> <event>`: what the hook entries that DOGGO Stack installs call.
 // Hooks fail open (TD-02): whatever happens here, the agent's session goes on. So this never fails and never throws.
 import { adapters } from "../adapters.ts";
 import { EXIT, type Io } from "../io.ts";
