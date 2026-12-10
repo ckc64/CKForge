@@ -6,7 +6,7 @@ feature: installer
 after: [S-002]
 priority: 1
 tests: [test/unit/fsx.test.ts]
-status: Approved
+status: Done
 ---
 
 ## Story

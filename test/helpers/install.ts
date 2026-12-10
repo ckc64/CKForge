@@ -1,0 +1,40 @@
+// What an install is expected to put in a project. Shared by the init, uninstall and doctor tests.
+import { readFileSync } from "node:fs";
+import { join } from "node:path";
+import type { Manifest } from "../../src/core/manifest.ts";
+import { runCli } from "./cli.ts";
+import { type FixtureName, makeRepo } from "./fixtures.ts";
+import type { Snapshot } from "./snapshot.ts";
+
+export const RUNTIME = ".ckforge/bin/ckforge.mjs";
+export const CONFIG = ".ckforge/config.json";
+export const MANIFEST = ".ckforge/manifest.json";
+export const RULE = ".claude/rules/ckforge.md";
+export const SKILL = ".claude/skills/ckf-placeholder/SKILL.md";
+export const SETTINGS = ".claude/settings.json";
+export const IGNORE = ".gitignore";
+
+// Files of the user's that CKForge adds an entry to, when they exist.
+export const MERGED = [SETTINGS, IGNORE];
+export const FILES = [RUNTIME, CONFIG, MANIFEST, RULE, SKILL, SETTINGS, IGNORE];
+
+// Every path an install adds to a project that looked like `before`: its files and the folders they need.
+export function expectedAdditions(before: Snapshot): string[] {
+  const paths = new Set<string>();
+  for (const file of FILES) {
+    const parts = file.split("/");
+    for (let depth = 1; depth <= parts.length; depth += 1) paths.add(parts.slice(0, depth).join("/"));
+  }
+  return [...paths].filter((path) => !before.has(path)).sort();
+}
+
+export const read = (root: string, path: string) => readFileSync(join(root, path), "utf8");
+export const readManifestFile = (root: string) => JSON.parse(read(root, MANIFEST)) as Manifest;
+
+// A fixture with CKForge installed in it.
+export function installedRepo(name: FixtureName, t?: Parameters<typeof makeRepo>[1]): string {
+  const root = makeRepo(name, t);
+  const result = runCli(root, ["init", "--yes"]);
+  if (result.status !== 0) throw new Error(`init failed on the ${name} fixture: ${result.stderr}`);
+  return root;
+}

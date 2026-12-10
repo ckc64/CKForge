@@ -1,0 +1,50 @@
+// Bundles the CLI into one readable file, dist/ckforge.mjs.
+// The same file is what `init` copies into a project as the pinned runtime (TD-06),
+// so it carries its version and its content inside it and needs nothing beside it.
+import { chmodSync, readdirSync, readFileSync, rmSync } from "node:fs";
+import { join, relative, sep } from "node:path";
+import { fileURLToPath } from "node:url";
+import { build } from "esbuild";
+
+const root = fileURLToPath(new URL("../", import.meta.url));
+const pkg = JSON.parse(readFileSync(join(root, "package.json"), "utf8"));
+const outfile = join(root, "dist", "ckforge.mjs");
+
+// Every file under content/, keyed by its path with forward slashes, in a stable order.
+function readContent(dir) {
+  const files = {};
+  const walk = (current) => {
+    for (const entry of readdirSync(current, { withFileTypes: true }).sort((a, b) => a.name.localeCompare(b.name))) {
+      const path = join(current, entry.name);
+      if (entry.isDirectory()) walk(path);
+      else if (path === join(dir, "README.md"))
+        continue; // about the folder, not installed
+      else files[relative(dir, path).split(sep).join("/")] = readFileSync(path, "utf8");
+    }
+  };
+  walk(dir);
+  return files;
+}
+
+rmSync(join(root, "dist"), { recursive: true, force: true });
+
+await build({
+  absWorkingDir: root,
+  entryPoints: ["src/cli/bin.ts"],
+  outfile,
+  bundle: true,
+  platform: "node",
+  // Bundled libraries are taken in their ES module form, so the output has no `require`.
+  mainFields: ["module", "main"],
+  format: "esm",
+  target: "node22",
+  minify: false,
+  banner: { js: "#!/usr/bin/env node" },
+  define: {
+    __CKFORGE_VERSION__: JSON.stringify(pkg.version),
+    __CKFORGE_CONTENT__: JSON.stringify(readContent(join(root, "content"))),
+  },
+  logLevel: "warning",
+});
+
+chmodSync(outfile, 0o755);

@@ -2,7 +2,7 @@
 
 | | |
 |---|---|
-| Status | Decided by the CTO under delegated authority on 2026-12-10. The founder approved the v0.1 scope the same day, so no entry is waiting on scope. The founder can reopen any entry. TD-35 to TD-41 were added the same day, in answer to an independent review. TD-42 checks the plan against the founder's original brief. The founder gave the go ahead for M1 the same day. |
+| Status | Decided by the CTO under delegated authority on 2026-12-10. The founder approved the v0.1 scope the same day, so no entry is waiting on scope. The founder can reopen any entry. TD-35 to TD-41 were added the same day, in answer to an independent review. TD-42 checks the plan against the founder's original brief. The founder gave the go ahead for M1 the same day. TD-44 records details settled while building M1, and TD-45 answers a review of its code. |
 | Date | 2026-12-10 |
 | Related | [ARCHITECTURE.md](ARCHITECTURE.md), [OPEN_QUESTIONS.md](OPEN_QUESTIONS.md) |
 
@@ -45,9 +45,9 @@ Status values used below:
 | TD-18 | Three test levels, built test first. | Decided |
 | TD-19 | No telemetry and no network at run time. | Decided |
 | TD-20 | Git is required in v0.1. | Decided |
-| TD-21 | Build CKForge. Do not adopt an existing kit. | Decided. Reviewed by the founder, not vetoed. A hands on check is scheduled (TD-41). |
+| TD-21 | Build CKForge. Do not adopt an existing kit. | Decided. Reviewed by the founder, not vetoed. Confirmed by a hands on check on 2026-12-10. |
 | TD-22 | Names and namespaces. | Decided |
-| TD-23 | Platforms: Node 22 or later, hooks written OS neutral from the first line. | Decided |
+| TD-23 | Platforms: Node 22 or later, hooks written OS neutral from the first line. Includes what the first Windows CI run found. | Decided |
 | TD-24 | One workspace folder for human Markdown, with a collision rule. | Decided |
 | TD-25 | Story file format, and what is committed. | Decided |
 | TD-26 | Goal Loop scope and limits in v0.1. | Decided. Item 2 is superseded by TD-34. |
@@ -63,11 +63,13 @@ Status values used below:
 | TD-36 | The fingerprint is a content hash. Evidence and approvals are bound to spec and gate settings. | Decided, after review |
 | TD-37 | Tests and verification settings are protected by the CLI. | Decided, after review |
 | TD-38 | Three evidence categories, and a precise statement of what Done claims. | Decided, after review |
-| TD-39 | Recovery: interrupted operations, a lost manifest, safe uninstall. | Decided, after review |
+| TD-39 | Recovery: interrupted operations, a lost manifest, safe uninstall. | Decided, after review. Extended by TD-45. |
 | TD-40 | The adapter contract, neutral events and a capability map. | Decided, after review |
 | TD-41 | Build order inside v0.1, and a hands on check of the prior art. | Decided, after review |
 | TD-42 | The plan reconciled with the founder's original brief. | Decided. Its one open point was answered by the founder (TD-43). |
 | TD-43 | A goal can be a group of stories: optional `feature` and `points`, progress per feature. | Decided by the founder (OQ-36) |
+| TD-44 | Details settled while building M1: the merge, the manifest's shape, collisions, the hook command, doctor. | Decided. Its weak point is closed by TD-45. |
+| TD-45 | The M1 code review answered: a strict rebuild, a lock without races, a journal checked in full, permissions kept, `.git` never written. | Decided, after review |
 
 ---
 
@@ -415,13 +417,43 @@ Decisions TD-21 to TD-33 were made on 2026-12-10 after the founder delegated tec
 
 **Why.** The product is the founder's own loop made installable. Neither alternative can carry that without replacing its method.
 
-**Cost and honesty.** This rests on documentation research. Neither tool was run. Two follow ups reduce that risk: before the gate is designed in M2, read how GSD Core parses test reports and how its guards block, and record what to borrow. If real use during M4 shows one of them is plainly better, that goes to the founder as a vision question.
+**Cost and honesty.** This first rested on documentation research alone. The hands on check below came later and covers the follow up that was promised here: how GSD Core reads test reports, how its guards block, and what to borrow. If real use during M4 shows one of the two tools is plainly better, that goes to the founder as a vision question.
 
 **Limit of authority.** Building is what the brief directs, so this needs no approval. Deciding not to build would change the vision and would be the founder's call.
 
 **Founder review.** Shown to the founder on 2026-12-10. Not vetoed.
 
-**Hands on check.** The independent review of 2026-12-10 pointed out, as this entry does, that the decision rests on reading and not on use. TD-41 schedules a one day hands on comparison before M2. Its result is recorded here.
+**Hands on check, 2026-12-10.** The independent review of 2026-12-10 pointed out, as this entry did, that the decision rested on reading and not on use. TD-41 scheduled a one day comparison and the founder agreed to it (OQ-35). This is the result.
+
+*What was done.* GSD Core 1.24.0 (the npm package `@opengsd/gsd-core`) and `bmad-loop` 0.13.2 (from its tagged source) were installed into disposable copies of a fixture project. The work ran with a stand in home folder, inside a sandbox that could not write to the founder's real home folder. Both installers and GSD Core's uninstaller were run, and the manual uninstall steps of `bmad-loop` were followed as written. The gates of both tools were called directly, with passing and with failing tests. The findings that matter most were then checked a second time against the downloaded source. The folder was deleted afterwards.
+
+*What was not done.* No agent session was started and no model was called. TD-41 asked for one small story to be run through each tool. That did not happen. The loops were read in the source and exercised through the tools' own tests, so the answers to question C rest on reading and on those tests.
+
+| Question | GSD Core | `bmad-loop` |
+|---|---|---|
+| A. Does the tool itself observe the checks, and notice stale results? | Partly. It runs no tests. A program files a verdict that the model wrote, and takes a hash of the files the model listed. A phase was marked complete on a verdict typed by hand while the tests were failing. It does notice when a listed file changes afterwards. | Yes, once set up. Its program runs the commands and decides by exit code. It ships with no commands configured, and nothing ties a result to the state of the files. |
+| B. Does it uninstall cleanly? | Mostly. The user's own entries and files were kept. It left a few empty folders and one leftover setting, and it wrote a settings file back in a different layout. | No. There is no uninstall command. The written procedure has seven manual steps and misses one of the four lines the installer adds to `.gitignore`. |
+| C. Does its loop stop at a human gate? | No. In its automatic mode the instructions tell the model to answer a human checkpoint with "approved". | Yes, as a real pause in the program, by default at the end of an epic. Any process that can run the resume command can pass it. |
+
+*Result.* Neither tool does all three well. TD-21 stands, and nothing goes back to the founder as a vision question. Each tool turned out better than its documentation suggested in one place: GSD Core at noticing stale results and at uninstalling, `bmad-loop` at running the checks itself and at pausing.
+
+*Taken into the build.*
+
+| What | Seen in | Where it goes |
+|---|---|---|
+| Whoever reads stored evidence gets `stale`, `missing` or `unreadable` when it does not match. Never a silent pass. | GSD Core | M2, with the fingerprint (TD-36) |
+| A gate with no check configured reports "not run". It is never a pass. "Ran nothing" and "did not run" are recorded as different things. | `bmad-loop` | M2 (TD-27) |
+| A check that could not start, for example because its command is missing, pauses the loop and does not use up a fix attempt. | `bmad-loop` | M3b (TD-35) |
+| Reading test reports for counts and names. | GSD Core | Not in v0.1. Its reader covers five report formats, and it still accepted a record typed by hand, because the tool had not watched the run. Trust comes from running the command ourselves. Exit codes stay the verdict (TD-27). |
+
+*What it confirmed in our own design.*
+
+- Both tools write a path that exists on one machine only into settings that a team shares. CKForge's hook entry uses a path relative to the project.
+- With no terminal attached and no flags, GSD Core installs into the home folder. CKForge never writes outside the project, and with no terminal and no `--yes` it changes nothing.
+- GSD Core's gate exits with success even when it reports a block, and the model chooses which files the hash covers. CKForge's gate exits with a failure, and its fingerprint covers the whole working tree (TD-36).
+- `bmad-loop` starts agent sessions with permission prompts switched off, and works in place on the checked out branch by default. CKForge starts no sessions at all (TD-10).
+- GSD Core puts the hooks of a local install in the personal settings file and leaves the shared one alone. CKForge keeps the shared file, so a whole team gets the same hooks. The price is the reversible merge that M1 has to prove.
+- Neither tool ties an approval to a person. CKForge asks in a terminal (TD-36, TD-37). That shows a terminal was there, not who sat at it, and CKForge's documents must not claim more than that.
 
 <a id="td-22"></a>
 ## TD-22. Names and namespaces
@@ -455,6 +487,15 @@ Decisions TD-21 to TD-33 were made on 2026-12-10 after the founder delegated tec
 | Windows required in v0.1 | Widest reach on day one | Doubles the fixture and debugging work before there is one user. |
 | Ignore Windows until v0.3 | Cheapest now | Shell and path habits get baked into every hook and must be rewritten. |
 | **Portable habits now, informational CI** | Costs almost nothing when started on day one. Drift is visible early. | One more CI job, and some failures to triage. |
+
+**First run of the Windows job, 2026-12-10.** On pull request #1, 204 of the 226 tests passed on Windows. The 22 failures have four causes.
+
+- **Paths, 8 tests.** The tests compare the temporary folder's path in the short form Windows gives it with the long form that git reports.
+- **Line endings, 2 tests.** The Windows checkout gives CKForge's own content files CRLF line endings, so a test that turns LF into CRLF doubles the carriage returns. A `.gitattributes` file that keeps LF on every checkout settles it.
+- **`npm`, 1 test.** On Windows the command is `npm.cmd`.
+- **Permissions, 11 tests.** Windows keeps one permission bit, read only. Most of these tests check permissions that Windows cannot hold. The four interruption tests show a gap in CKForge itself. Since TD-45, recovery compares a file's permissions as well as its content. The runtime is recorded with mode 755 and reads back on Windows as 666, so after an interrupted `init`, recovery took it for a file the person had changed, left it in place and reported it. Nothing of the person's is lost, but they have to delete the file by hand. This is a reliance on POSIX permissions, which this decision rules out, and the job caught it.
+
+**What is done about it.** Nothing in v0.1, which does not support Windows. The list above is where the Windows work starts in v0.3, when the job becomes required. The fix in CKForge is to compare only the permission bits that the file system keeps. File systems on macOS and Linux that keep none, such as FAT drives and some network shares, are checked at the same time.
 
 <a id="td-24"></a>
 ## TD-24. One workspace folder for human Markdown
@@ -540,7 +581,7 @@ Decisions TD-21 to TD-33 were made on 2026-12-10 after the founder delegated tec
 |---|---|---|
 | Red rule | Required for every type | Makes refactors and docs awkward and invites fake tests written only to satisfy the rule. |
 | Red rule | Recorded, never required | The claim "TDD by default" becomes impossible to verify. |
-| Evidence of red | Parse test reports for counts and names | Richer, but one parser per test runner. Exit codes are universal. Revisit after studying GSD Core's approach (TD-21). |
+| Evidence of red | Parse test reports for counts and names | Richer, but one parser per test runner. Exit codes are universal. GSD Core's approach was studied on 2026-12-10 and this stays out of v0.1 (TD-21). |
 | Flaky tests | Retry automatically | Hides real intermittent bugs and teaches the loop that a failure is negotiable. |
 | Criterion kinds | `driven` in v0.1 | It matters for mobile and visual work, but needs an evidence store and a way to judge artifacts. The manual kind with evidence paths bridges the gap. |
 
@@ -911,7 +952,7 @@ The CLI checks the limits on every call it receives: `next`, `gate`, `story` and
 2. **M3 is split.** M3a delivers the whole loop with a human in the loop. M3b makes unattended mode safe to offer, on top of a loop that already works. The mode parameter exists from M3a, because a headless scenario test has nobody to answer it. The mode is not offered to users until M3b's exit criteria pass. If M3b runs long, that is reported to the founder with options. It is not dropped quietly.
 3. **One workflow, one policy.** There is a single procedure per skill. The mode is a parameter read at decision points by the router and the guard. A content test fails if a skill carries a separate procedure for a mode. This was the design in TD-34. It is now a rule with a test.
 4. **More install fixtures in M1,** as the review lists: a mobile app project with generated folders and nested platform projects, a repo with its own `.gitignore`, a repo that already has CKForge installed (the same version, and an older one), and a repo where the user has edited managed files and merged entries. One more round trip is tested: `init`, then changes to the project, then `doctor`, then `uninstall`, with every user change intact.
-5. **A hands on check of the prior art.** One working day at most, before M2. Install GSD Core and `bmad-loop` in a disposable copy of a fixture project, run one small story through each, and record in TD-21 what happened against three questions. Does the tool itself observe the checks and notice stale results? Does it uninstall cleanly? Does its loop stop at a human gate? If either does all three well, TD-21 goes back to the founder as a vision question. Running other people's installers on the founder's machine needs the founder's agreement (OQ-35).
+5. **A hands on check of the prior art.** One working day at most, before M2. Install GSD Core and `bmad-loop` in a disposable copy of a fixture project, run one small story through each, and record in TD-21 what happened against three questions. Does the tool itself observe the checks and notice stale results? Does it uninstall cleanly? Does its loop stop at a human gate? If either does all three well, TD-21 goes back to the founder as a vision question. Running other people's installers on the founder's machine needs the founder's agreement (OQ-35). **Done on 2026-12-10.** Neither does all three, so TD-21 stands. No agent session was started, so the loops were read and not run. The result is in TD-21.
 6. **Estimates are revised** for the hardening in TD-35 to TD-40.
 
 | Milestone | Before, in days | Now, in days |
@@ -1040,6 +1081,78 @@ None ships in v0.1, and TD-16 stands: an integration is an optional descriptor. 
 
 ---
 
+<a id="td-44"></a>
+## TD-44. Details settled while building M1
+
+**Origin.** Building M1 raised questions that the plan left open. Each was settled in code and is covered by a test. They are recorded here so that the reasons are not lost.
+
+**Decision.**
+
+1. **Entries are added by inserting text, never by rewriting the file.** The JSON library `jsonc-parser` is used only to find positions. Its own edit function reformats neighbouring lines, so CKForge writes the insertion itself, in the file's own indent and line ending style. The library is bundled into the runtime, so the package still has no runtime dependency (TD-04).
+2. **What the manifest keeps for each merged entry:** the exact text added, the text it took the place of (for example the inside of an empty `{}`), how many missing parents were made to hold it, and the rule that finds it again. The manifest also lists the folders the install made, so uninstall can remove them when they are empty.
+3. **Removal finds the entry by what identifies it first,** the runtime path or the marker comment, and only then uses the recorded text to give back the exact bytes. Recorded text that merely appears somewhere in the file, for example inside a comment, is never enough to take anything out.
+4. **A block of ignore lines says when it brought its own line ending.** If the user's `.gitignore` did not end with one, the block adds it and its first line carries `+eol`. So that line ending goes with the block, even with no manifest. If the user has since added lines after the block, it stays, because it now keeps their lines apart.
+5. **A collision stops the whole install.** S-006 allowed either stopping or skipping. Stopping was chosen: a half installed toolkit is harder to understand than none, and the person can move the file and run `init` again.
+6. **A file of the user's that cannot be merged into is skipped, and the rest is installed.** A broken `settings.json` is reported and left alone. `doctor` keeps reporting it until it is fixed, and `init` then adds the entry.
+7. **The hook command holds no path from one machine.** It is `node "$CLAUDE_PROJECT_DIR/.ckforge/bin/ckforge.mjs" hook claude-code SessionStart`. In M1 the `hook` command does nothing and always exits with success (TD-02).
+8. **Under the lock, the plan is made again** and compared with the one shown. If the project changed while the person was reading, nothing is written.
+9. **A rebuilt manifest is strict.** A file at a CKForge path is recorded as CKForge's only if its content matches what this version ships. That applies to seeded files too, so a config the user edited is theirs after a rebuild. `doctor` also compares the project with what this version ships, so a file that is missing or in the way is reported even when the record does not mention it.
+10. **`doctor` exits with 1 when it has any finding,** so a script can use it as a check. Each finding is one line that ends with what to do next.
+11. **A run that died leaves something to notice.** An empty state folder, or a lock whose process is gone, counts as an interrupted run, and the next command that writes tidies it up.
+
+**Alternatives.**
+
+| Choice | Rejected option | Why rejected |
+|---|---|---|
+| Merge | The library's own edit function | It reformats lines next to the edit, so the user's file changes beyond the entry and the change cannot be undone byte for byte. |
+| Merge | Parse and write the whole file back | Loses comments, key order and formatting. |
+| Collision | Skip the colliding file and install the rest | Leaves an install with a piece missing. |
+| Rebuild | Treat a seeded file at our path as ours | That is how an uninstall with `--purge` would delete the user's own config. |
+
+**Found by the tests.** The interruption tests, which cut a run after every single write, found two states that one test in the middle would have missed. Both were cases where a run that died left an empty state folder behind. The merge tests found that a recorded insertion could leave a stray comma when the user had added a key beside it. That is why removal now starts from the entry itself (item 3).
+
+**What was still weak.** A folder the user made empty, at a path CKForge also uses, was removed when the manifest had been rebuilt, because a rebuild could not tell who made it. TD-45 closes this (item 8).
+
+---
+
+<a id="td-45"></a>
+## TD-45. Answering the review of the M1 code
+
+**Origin.** On 2026-12-10, once M1 was built, the founder had ChatGPT review its code with the request in [M1_REVIEW_PROMPT.md](M1_REVIEW_PROMPT.md). As with the first review, the reviewer advised and the CTO decided. Each finding was checked against the code, and reproduced by a failing test where it could be, before anything changed. The findings and answers are listed under [Independent review on record](#independent-review-on-record).
+
+**Decision.**
+
+1. **After a rebuild, a merged file is CKForge's only if it is byte for byte what CKForge writes.** (Finding 1.) With the manifest lost, nothing says whether CKForge made `.claude/settings.json` or `.gitignore`, or added its entry to a file that was already there. The rebuild used to take a file for CKForge's whenever removing CKForge's entry left nothing. Now it also requires that adding the entry to an empty project gives exactly this file. Anything else was written by someone else, so uninstall takes the entry out and keeps the file. This is TD-39's rule for whole files, applied to merged ones. The review's way of getting there, a file reformatted since, did not reproduce. The guess it pointed at was real: a file in a compact layout holding only CKForge's entry was deleted. It is kept now.
+2. **Conflicts found by recovery are not stored anywhere new.** (Finding 2.) Recovery leaves alone a file that was changed after the interrupted run, says so once, and keeps no record of it. The problem is accepted. The remedies proposed are not: a journal kept until the person acknowledges it would stop every later command, and a separate list of conflicts is a second record that can disagree with the files. The files are the record. Each one is at a path CKForge uses, so `doctor` reports it: as a changed file when CKForge is installed, and now also when CKForge is not, which is the state after an interrupted first `init`. The recovery message now says that these files may still hold some of what the run wrote, and asks the person to check each one.
+3. **Recovery compares permissions as well as content.** (Finding 3.) A file whose permissions changed after the crash is a conflict, and is left as it is. Writing the test found a bug the review did not mention: a step that changed only a file's permissions was never undone. It is now.
+4. **Each command has a lock file of its own, and no lock is ever taken from a live process.** (Finding 4.) The old lock was one file. A lock whose process had died was deleted and made again, so two commands that found the same dead lock could both do that and both go on. The race was not reproduced, as its window is a few microseconds, but the reading is right. Now a command puts its own lock file in place, named after its process and a random value, and only then looks at the others. It goes on only if no other lock belongs to a live process. A lock whose process has ended is deleted, and since its name belongs to that process alone, deleting it can never remove a running command's lock. Of two commands that overlap, the one that looks second always sees the first, so two can never hold the lock together. Commands that start at the same moment may all step back, so each waits a short random time and tries again, for at most half a second, before it reports the command in its way. The message names the lock file to delete if no command is running. A lock from another machine or container counts as held, because its process cannot be checked from here. In 40 rounds of eight processes starting together, with and without a dead lock, two never held the lock at once. The suite runs four such rounds.
+5. **The journal is checked in full before recovery uses it.** (Finding 5.) It was checked only for its schema number and a list of steps. A journal is a file in the project, so a hostile repository can bring one, and the next CKForge command would have followed it. Two harms were reproduced: a planted journal wrote `.git/hooks/pre-commit`, which git runs on the next commit, and a folder step made a folder outside the project. The journal's id also went into temporary file names unchecked. Now the id must have CKForge's form, each step a known kind, content valid base64, permissions between 0 and 777, and every path must pass the checks a write makes, with no link on the way and the right kind of file at the end. One failure stops recovery with nothing touched. What a planted journal can still do is no more than the repository's own files can: its paths are inside the project and outside `.git`, and a file is touched only when it holds exactly what the journal says. Duplicate steps are not refused, as each step is safe alone and a repeat adds nothing.
+6. **CKForge never writes inside `.git`.** (Finding 5, widened.) A path with a `.git` folder anywhere in it is refused, in every spelling a file system may treat as the same folder: any case, and with trailing dots or spaces, which Windows drops. The project's `.git` folder is also recognised by its device and file number, so another name for it, such as a Windows short name, is refused too. This matches TD-28: CKForge only reads git.
+7. **The manifest's paths are checked when it is read.** The manifest is committed, so it can come from anyone. A path outside the project or inside `.git` makes it unreadable, and `doctor --repair` rebuilds it.
+8. **A folder found in place is recorded only if everything in it is CKForge's.** (Finding 7.) When a rebuild, or an install, finds CKForge's files already in place, who made the folders around them is not known. Such a folder is recorded, and so removed by uninstall once empty, only if everything in it, at any depth, is CKForge's. An empty folder inside counts as not CKForge's, because CKForge never makes one. With the record intact this was already right.
+9. **What CKForge keeps of a file: its bytes and its permission bits.** (Finding 6.) Not its owner, ACLs, extended attributes, hard links or timestamps. A file is rewritten by writing a new file and renaming it into place, so a rewritten file loses its extended attributes and any hard link to it. This is the contract. No code changes.
+10. **What the safe writes do not defend against.** (Finding 8.) A path is checked and then used. A process that swaps a folder for a link between the two could send a write elsewhere. CKForge does not defend against a hostile process running on the same machine at the same time, which could change the files directly anyway. Links that are there when the command starts are refused, as before. The lock also assumes a local file system. On a network share a folder listing can lag, so running CKForge on one project from two machines at once is not supported.
+11. **Generated tests for the merge.** (Suggested with the findings.) Accepted, with no new dependency. A seeded generator makes 500 settings files and 500 ignore files in varied styles. In each, the entry goes in and comes out again, with and without the record, and nothing of the user's changes. They found no fault in the merge code.
+
+**Found while fixing.** Three problems the review did not report. A command that was ending removed a half written journal file, left by an earlier crash, after it had let go of the lock, when that name could already belong to the next command's journal on its way into place. It is now removed while the lock is still held. And two races between a command that is ending, which removes the empty state folders, and one that is starting: listing a folder that has just gone, and making a folder while it is being removed, which macOS reports as EINVAL and Windows as EPERM. Both are retried, and removing the empty state folders is now tidying that never fails a command.
+
+**Rejected.**
+
+| Proposal | Why not |
+|---|---|
+| Treat every merged file as the user's after a rebuild | Uninstall would then leave an empty `{}` or an empty `.gitignore` behind every time the record had been rebuilt. |
+| Keep the journal until the person acknowledges the conflicts | Every later command would stop on it, and a journal that stays is one the next run tries to undo again. |
+| A separate, lasting list of conflicts | A second record that can disagree with the files. `doctor` reads the files. |
+| Never record a folder that was already there | The folders CKForge made would stay behind after uninstall whenever the record had been rebuilt. |
+| Write the user's files in place, to keep their metadata | A crash in the middle would leave a file that is neither the old content nor the new, and recovery could not tell it from an edit by the user. |
+| Keep ACLs, extended attributes and hard links | Each needs code per platform, for a few lines in the user's settings and files that only CKForge writes. |
+
+**What is still weak.** A file that held nothing before `init`, `{}` or an empty `.gitignore`, is taken for CKForge's after a rebuild, so uninstall deletes it. Nothing is lost but the empty file. A lock left by a command that died on another machine or in a container stays until someone deletes it, and the message says which file. A command that finds another one running waits up to half a second before it says so. On Windows, which keeps no permission bit but read only, comparing permissions makes recovery leave CKForge's own new files in place after an interruption (TD-23). Windows is not supported until v0.3.
+
+**Cost.** The suite grew from 212 to 226 tests and takes about half a minute.
+
+---
+
 ## Independent review on record
 
 On 2026-12-10 the founder asked ChatGPT for an independent review of the Phase 1 plan. The reviewer advised and did not decide. Its verdict was to go ahead, and to make unattended running, verification and the installer more reliable first. The CTO answered each finding as follows.
@@ -1050,12 +1163,28 @@ On 2026-12-10 the founder asked ChatGPT for an independent review of the Phase 1
 | 2 | Passing checks do not prove that the application works | True, and already a stated limit. Small changes accepted. | Before v0.1 | TD-38 |
 | 3 | Manifest recovery is not specified | Accepted, and moved earlier than the review asked. A change history inside the manifest was declined. | Before M1 | TD-39 |
 | 4 | v0.1 is slightly too large | Accepted as a risk. Nothing is cut. Handled by build order. | Roadmap, now | TD-41 |
-| 5 | Competing kits were judged from documentation only | Accepted. A one day hands on check is scheduled. | Before M2 | TD-41, TD-21 |
+| 5 | Competing kits were judged from documentation only | Accepted. The hands on check was done on 2026-12-10 and the decision stands. | Done | TD-41, TD-21 |
 | 6 | The adapter boundary needs a contract | Accepted, except that adapters do not remove files. Core does. | Before M1 | TD-40 |
 | 7 | Installer first is right, with more fixtures | Accepted in full. | Before M1 | TD-41 |
 | 8 | Platform changes will be a standing cost | Accepted in a small form. A general detection system was declined. | Before v0.1 | TD-40 |
 
 The CTO's own audit the same day found two further weaknesses, which the reviewer's closing questions also pointed at: the fingerprint definition (TD-36) and the protection of tests and gate settings (TD-37).
+
+Later the same day the founder had ChatGPT review the code of M1, with the request in [M1_REVIEW_PROMPT.md](M1_REVIEW_PROMPT.md). It found eight weaknesses and judged the transaction design, the merge and the adapter seam sound. Again the reviewer advised and the CTO decided.
+
+| # | Finding | Answer | Record |
+|---|---|---|---|
+| 1 | Manifest reconstruction can delete a pre-existing user settings file | Accepted in part. Only a byte for byte match counts as made by CKForge. A file that held nothing is still deleted. | TD-45, item 1 |
+| 2 | Recovery forgets conflicts after one attempt | The problem is accepted. A lasting record and an acknowledgement are not: the files are the record, and `doctor` reports them. | TD-45, item 2 |
+| 3 | Recovery compares file contents but not permissions | Accepted. | TD-45, item 3 |
+| 4 | Stale lock reclamation has a concurrent writer race | Accepted. The lock was redesigned. | TD-45, item 4 |
+| 5 | The journal validates too little before executing recovery steps | Accepted and widened: `.git` is refused everywhere, and the manifest is checked too. | TD-45, items 5 to 7 |
+| 6 | Atomic replacement does not preserve all filesystem metadata | Accepted as the stated contract. No code. | TD-45, item 9 |
+| 7 | The directory ownership guess can remove user-created empty directories | Accepted. A folder found in place is recorded only when everything in it is CKForge's. | TD-45, item 8 |
+| 8 | External filesystem changes can bypass the path checks between planning and writing | Accepted as a boundary. No code. | TD-45, item 10 |
+| | Generated tests for the merge | Accepted. | TD-45, item 11 |
+
+**When the next outside reviews happen.** Not after each round of fixes. Every finding answered in TD-45 has a test that failed before its fix, and CI runs them all. An outside review is worth its cost where a mistake costs most, so the next two come at the end of M3b, when an agent first works with no person watching, and before the v0.1.0 release in M5, which cannot be taken back.
 
 ---
 

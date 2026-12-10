@@ -1,0 +1,141 @@
+// `ckforge doctor`: is this install healthy, and what to do about each finding (S-009).
+// It changes nothing, unless `--repair` is given: then it puts right an interrupted run and rebuilds a lost manifest.
+import { type Detection, detect, installState, MIN_NODE_MAJOR } from "../../core/detect.ts";
+import { withProject } from "../../core/fsx.ts";
+import { checkInstall, type Finding } from "../../core/health.ts";
+import { commit, type Manifest, readManifest } from "../../core/manifest.ts";
+import { planInstall } from "../../core/plan.ts";
+import { version } from "../../core/version.ts";
+import { adapters } from "../adapters.ts";
+import { EXIT, type Io, parseFlags } from "../io.ts";
+import { rebuildRecord, reportRecovery, shippedOps } from "./shared.ts";
+
+const REPAIR = 'Run "ckforge doctor --repair".';
+
+function environment(found: Detection): Finding[] {
+  const findings: Finding[] = [];
+  if (found.git === "not-installed")
+    findings.push({ text: "git was not found on this machine", next: "Install git. CKForge needs it." });
+  else if (!found.root)
+    findings.push({
+      text: "this folder is not inside a git repository",
+      next: 'Run ckforge from inside your project\'s repository, or "git init" to make one here.',
+    });
+  if (!found.node.ok)
+    findings.push({
+      text: `Node ${found.node.version} is older than Node ${MIN_NODE_MAJOR}, which CKForge needs`,
+      next: `Install Node ${MIN_NODE_MAJOR} or later.`,
+    });
+  return findings;
+}
+
+// What this version ships and the record does not hold: never added, or no longer on record after a rebuild.
+// A project's own file at a seeded path is no problem: it is the project's either way. It is only noted.
+function unrecorded(root: string, manifest: Manifest): { findings: Finding[]; notes: string[] } {
+  const recorded = new Set(manifest.entries.map((entry) => `${entry.adapter}\n${entry.path}`));
+  const findings: Finding[] = [];
+  const notes: string[] = [];
+  for (const item of planInstall(root, shippedOps(), manifest).items) {
+    if (recorded.has(`${item.adapter}\n${item.path}`)) continue;
+    if (item.class === "seeded" && item.action === "skip") {
+      notes.push(`${item.path}: not CKForge's content, so it is treated as yours. Uninstall leaves it.`);
+      continue;
+    }
+    if (item.action === "create" || item.action === "merge")
+      findings.push({ text: `not set up: ${item.path}`, next: 'Run "ckforge init" to add it.' });
+    else if (item.action === "collision")
+      findings.push({
+        text: `${item.path} is not CKForge's content, so it is treated as yours and init will not overwrite it`,
+        next: 'If it is not yours, delete it and run "ckforge init".',
+      });
+    else if (item.action === "skip")
+      findings.push({
+        text: `${item.path} was left out: ${item.note}`,
+        next: 'Fix what is noted, then run "ckforge init".',
+      });
+  }
+  return { findings, notes };
+}
+
+// Files at paths CKForge would write, in a project where it is not installed. Each is the project's own, or one an
+// interrupted run wrote and someone changed since, which recovery leaves alone (TD-45). Either way init stops on it.
+function inTheWay(root: string): string[] {
+  return planInstall(root, shippedOps(), null).collisions.map(
+    (item) =>
+      `${item.path} is at a path CKForge uses, and init will stop on it. ` +
+      "Move it if it is yours, or delete it if an interrupted run left it and you do not want it.",
+  );
+}
+
+function print(io: Io, findings: Finding[]): void {
+  for (const finding of findings) io.out(`  problem  ${finding.text}. Next: ${finding.next}`);
+}
+
+export function doctor(args: string[], io: Io): number {
+  const repair = parseFlags("doctor", args, ["--repair"]).has("--repair");
+  let found = detect(io.cwd, adapters, io.nodeVersion);
+  const root = found.root;
+  io.out(`CKForge ${version()} doctor${root ? `, in ${root}` : ""}`);
+
+  if (repair && root && found.install.state !== "newer") {
+    withProject(root, "doctor", (recovered) => {
+      reportRecovery(io, recovered);
+      const state = installState(root).state;
+      if (state !== "none" && state !== "unreadable") return;
+      const plan = rebuildRecord(root);
+      if (!plan) return;
+      commit(root, "doctor", { writes: [] }, plan.manifest);
+      // Files that were not taken for CKForge's are listed below as findings, with what to do about each.
+      io.out(`The manifest was rebuilt from what CKForge ${version()} ships: ${plan.manifest.entries.length} entries.`);
+    });
+    found = detect(io.cwd, adapters, io.nodeVersion);
+  }
+
+  const findings = environment(found);
+  const base = root ?? io.cwd;
+  if (found.interrupted)
+    findings.push({
+      text: `an earlier "${found.interrupted.command}" was interrupted, and the project may be half changed`,
+      next: `${REPAIR} It puts the project back as it was.`,
+    });
+
+  const install = found.install;
+  if (install.state === "newer")
+    findings.push({ text: install.why.replace(/\.$/, ""), next: "Use that newer CKForge here." });
+  else if (install.state === "unreadable")
+    findings.push({
+      text: `the manifest at .ckforge/manifest.json cannot be read`,
+      next: `${REPAIR} It rebuilds the manifest.`,
+    });
+  else if (install.state === "none") {
+    if (root && rebuildRecord(root))
+      findings.push({
+        text: "CKForge's files are here, but its manifest is missing",
+        next: `${REPAIR} It rebuilds the manifest.`,
+      });
+    else if (findings.length === 0) {
+      io.out('CKForge is not installed in this project. Run "ckforge init" to set it up.');
+      if (root) for (const note of inTheWay(root)) io.out(`  note     ${note}`);
+      return EXIT.ok;
+    }
+  } else {
+    const manifest = readManifest(base);
+    if (manifest) findings.push(...checkInstall(base, manifest));
+    if (manifest && install.state === "current") {
+      const extra = unrecorded(base, manifest);
+      findings.push(...extra.findings);
+      for (const note of extra.notes) io.out(`  note     ${note}`);
+    }
+    if (install.state === "older")
+      io.out(
+        `  note     installed by CKForge ${install.version}; this is ${version()}. "ckforge update" will move it across.`,
+      );
+  }
+
+  if (findings.length === 0) {
+    io.out("The install is healthy.");
+    return EXIT.ok;
+  }
+  print(io, findings);
+  return EXIT.failed;
+}

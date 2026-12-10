@@ -1,0 +1,247 @@
+// S-006: `init` adds CKForge beside what the project already has, and the project loses nothing.
+import assert from "node:assert/strict";
+import { execFileSync } from "node:child_process";
+import { existsSync, readFileSync, statSync, writeFileSync } from "node:fs";
+import { join } from "node:path";
+import { test } from "node:test";
+import { hashContent } from "../../src/core/hash.ts";
+import type { MergedEntry } from "../../src/core/manifest.ts";
+import { bundle, runCli } from "../helpers/cli.ts";
+import { fixtureNames, git, makeRepo } from "../helpers/fixtures.ts";
+import {
+  CONFIG,
+  expectedAdditions,
+  IGNORE,
+  MANIFEST,
+  MERGED,
+  RULE,
+  RUNTIME,
+  read,
+  readManifestFile,
+  SETTINGS,
+  SKILL,
+} from "../helpers/install.ts";
+import { plantLock } from "../helpers/lock.ts";
+import { differences, firstDifference, snapshot } from "../helpers/snapshot.ts";
+
+const pkg = JSON.parse(readFileSync(new URL("../../package.json", import.meta.url), "utf8")) as { version: string };
+
+for (const name of fixtureNames.filter((fixture) => fixture !== "collision")) {
+  test(`init --yes on the ${name} fixture creates exactly the planned files and changes nothing else`, (t) => {
+    const root = makeRepo(name, t);
+    const before = snapshot(root);
+    const originals = Object.fromEntries(
+      MERGED.filter((path) => before.has(path)).map((path) => [path, read(root, path)]),
+    );
+    const result = runCli(root, ["init", "--yes"]);
+    assert.equal(result.status, 0, result.stderr);
+
+    const diff = differences(before, snapshot(root));
+    assert.deepEqual(diff.added, expectedAdditions(before));
+    assert.deepEqual(diff.removed, []);
+    assert.deepEqual(diff.changed, Object.keys(originals).sort(), "only files that take an entry are changed");
+
+    // In a file of the user's, the recorded text is the whole of the change.
+    const manifest = readManifestFile(root);
+    for (const [path, original] of Object.entries(originals)) {
+      const entry = manifest.entries.find((item) => item.path === path) as MergedEntry;
+      assert.equal(entry.created, false);
+      const [part] = entry.parts;
+      assert.ok(part && part.text.length > 0);
+      assert.equal(
+        read(root, path).replace(part.text, () => part.replaced),
+        original,
+        `${path} is otherwise untouched`,
+      );
+    }
+    assert.ok(!existsSync(join(root, ".ckforge/local")), "no lock or journal is left behind");
+  });
+}
+
+test("the manifest lists every file with its ownership class and the adapter that asked for it", (t) => {
+  const root = makeRepo("node-agent", t);
+  assert.equal(runCli(root, ["init", "--yes"]).status, 0);
+  const manifest = readManifestFile(root);
+  assert.equal(manifest.schema, 1);
+  assert.equal(manifest.runtime, pkg.version);
+  assert.deepEqual(
+    manifest.entries.map((entry) => [entry.path, entry.class, entry.adapter]),
+    [
+      [RUNTIME, "managed", "core"],
+      [CONFIG, "seeded", "core"],
+      [RULE, "managed", "claude-code"],
+      [SETTINGS, "merged", "claude-code"],
+      [SKILL, "managed", "claude-code"],
+      [IGNORE, "merged", "core"],
+    ],
+  );
+  assert.ok(!manifest.entries.some((entry) => entry.path === MANIFEST), "the manifest does not list itself");
+});
+
+test("the runtime is copied into the project, can be run from there, and its hash is on record", (t) => {
+  const root = makeRepo("empty", t);
+  assert.equal(runCli(root, ["init", "--yes"]).status, 0);
+  const copy = readFileSync(join(root, RUNTIME));
+  assert.ok(copy.equals(readFileSync(bundle)), "byte for byte the file that ran");
+  assert.equal(statSync(join(root, RUNTIME)).mode & 0o777, 0o755);
+  const entry = readManifestFile(root).entries.find((item) => item.path === RUNTIME);
+  assert.ok(entry?.class === "managed" && entry.hash === hashContent(copy));
+  const out = execFileSync(process.execPath, [join(root, RUNTIME), "--version"], { cwd: root, encoding: "utf8" });
+  assert.equal(out.trim(), pkg.version);
+});
+
+test("the hook entry that was installed runs, says nothing and never fails", (t) => {
+  const root = makeRepo("node-agent", t);
+  assert.equal(runCli(root, ["init", "--yes"]).status, 0);
+  const settings = JSON.parse(read(root, SETTINGS)) as { hooks: { SessionStart: { hooks: { command: string }[] }[] } };
+  const command = settings.hooks.SessionStart[0]?.hooks[0]?.command ?? "";
+  assert.match(command, /\.ckforge\/bin\/ckforge\.mjs/);
+  assert.ok(!command.includes(root), "no path that exists on this machine only");
+  const out = execFileSync("sh", ["-c", command], {
+    cwd: root,
+    env: { ...process.env, CLAUDE_PROJECT_DIR: root },
+    encoding: "utf8",
+    input: '{"hook_event_name":"SessionStart"}',
+  });
+  assert.equal(out, "");
+  for (const args of [["hook"], ["hook", "no-such-agent", "Whatever"], ["hook", "claude-code", "NoSuchEvent"]]) {
+    const result = runCli(root, args);
+    assert.deepEqual([result.status, result.stdout, result.stderr], [0, "", ""], `ckforge ${args.join(" ")}`);
+  }
+});
+
+test("without --yes nothing is written until the person says yes", (t) => {
+  for (const answer of ["n\n", "", "maybe\n"]) {
+    const root = makeRepo("node-agent", t);
+    const before = snapshot(root);
+    const result = runCli(root, ["init"], { input: answer });
+    assert.equal(result.status, 1, `answer ${JSON.stringify(answer)}`);
+    assert.match(result.stdout, /\[y\/N\]/);
+    assert.match(result.stdout, /Nothing was written/);
+    assert.equal(firstDifference(before, snapshot(root)), null, `answer ${JSON.stringify(answer)}`);
+  }
+  for (const answer of ["y\n", "YES\n"]) {
+    const root = makeRepo("node-agent", t);
+    const result = runCli(root, ["init"], { input: answer });
+    assert.equal(result.status, 0, result.stderr);
+    assert.ok(existsSync(join(root, MANIFEST)));
+  }
+});
+
+test("a second init changes nothing", (t) => {
+  for (const name of ["empty", "node-agent", "gitignore"] as const) {
+    const root = makeRepo(name, t);
+    assert.equal(runCli(root, ["init", "--yes"]).status, 0);
+    const installed = snapshot(root);
+    const again = runCli(root, ["init", "--yes"]);
+    assert.equal(again.status, 0, again.stderr);
+    assert.match(again.stdout, /already set up/);
+    assert.equal(firstDifference(installed, snapshot(root)), null, name);
+    assert.equal(firstDifference(installed, snapshot(root)), null);
+    const asked = runCli(root, ["init"], { input: "" });
+    assert.equal(asked.status, 0, "with nothing to do there is nothing to ask");
+  }
+});
+
+test("a file of the user's at one of our paths is never overwritten: init stops and writes nothing at all", (t) => {
+  const root = makeRepo("collision", t);
+  const before = snapshot(root);
+  const result = runCli(root, ["init", "--yes"]);
+  assert.equal(result.status, 1);
+  assert.match(result.stderr, /\.claude\/rules\/ckforge\.md/);
+  assert.match(result.stderr, /never overwrites/);
+  assert.equal(firstDifference(before, snapshot(root)), null);
+});
+
+test("on a dirty working tree init says so before it asks, and touches only its own paths", (t) => {
+  const root = makeRepo("dirty", t);
+  const before = snapshot(root);
+  const result = runCli(root, ["init"], { input: "y\n" });
+  assert.equal(result.status, 0, result.stderr);
+  const warned = result.stdout.indexOf("uncommitted changes");
+  assert.ok(warned >= 0 && warned < result.stdout.indexOf("[y/N]"), result.stdout);
+  const diff = differences(before, snapshot(root));
+  assert.deepEqual([diff.removed, diff.changed], [[], []]);
+  assert.deepEqual(diff.added, expectedAdditions(before));
+  assert.match(git(root, "status", "--porcelain"), / M src\/greet\.js/, "the user's uncommitted edit is still there");
+});
+
+test("on a clean tree there is no warning about uncommitted changes", (t) => {
+  const result = runCli(makeRepo("node-agent", t), ["init"], { input: "n\n" });
+  assert.ok(!result.stdout.includes("uncommitted changes"));
+});
+
+test("the ignore block works: machine local state is ignored by git, and the rest is there to commit", (t) => {
+  const root = makeRepo("node-agent", t);
+  assert.equal(runCli(root, ["init", "--yes"]).status, 0);
+  assert.equal(git(root, "check-ignore", ".ckforge/local/lock").trim(), ".ckforge/local/lock");
+  const status = git(root, "status", "--porcelain", "--untracked-files=all");
+  for (const path of [RUNTIME, CONFIG, MANIFEST, RULE, SKILL, IGNORE]) assert.ok(status.includes(`?? ${path}`), path);
+  assert.ok(status.includes(` M ${SETTINGS}`));
+});
+
+test("init started in a folder inside the repo sets up the repo, not the folder", (t) => {
+  const root = makeRepo("node-agent", t);
+  const result = runCli(join(root, "src"), ["init", "--yes"]);
+  assert.equal(result.status, 0, result.stderr);
+  assert.ok(existsSync(join(root, MANIFEST)));
+  assert.ok(!existsSync(join(root, "src/.ckforge")));
+});
+
+// Rewrites the manifest of an installed fixture, to build the states "installed by another version".
+function installedWith(t: Parameters<typeof makeRepo>[1], change: (manifest: Record<string, unknown>) => void): string {
+  const root = makeRepo("node-agent", t);
+  assert.equal(runCli(root, ["init", "--yes"]).status, 0);
+  const manifest = JSON.parse(read(root, MANIFEST)) as Record<string, unknown>;
+  change(manifest);
+  writeFileSync(join(root, MANIFEST), `${JSON.stringify(manifest, null, 2)}\n`);
+  return root;
+}
+
+test("on a repo with an older CKForge install init changes nothing and points to update", (t) => {
+  const root = installedWith(t, (manifest) => {
+    manifest.runtime = "0.0.0-alpha.1";
+  });
+  const before = snapshot(root);
+  const result = runCli(root, ["init", "--yes"]);
+  assert.equal(result.status, 1);
+  assert.match(result.stderr, /0\.0\.0-alpha\.1/);
+  assert.match(result.stderr, /ckforge update/);
+  assert.equal(firstDifference(before, snapshot(root)), null);
+});
+
+test("a runtime that meets a manifest with a newer schema stops and changes nothing", (t) => {
+  const root = installedWith(t, (manifest) => {
+    manifest.schema = 99;
+    manifest.runtime = "9.9.9";
+  });
+  const before = snapshot(root);
+  const result = runCli(root, ["init", "--yes"]);
+  assert.equal(result.status, 1);
+  assert.match(result.stderr, /newer CKForge/);
+  assert.match(result.stderr, /9\.9\.9/);
+  assert.equal(firstDifference(before, snapshot(root)), null);
+});
+
+test("a manifest that cannot be read stops init, with the way out", (t) => {
+  const root = makeRepo("node-agent", t);
+  assert.equal(runCli(root, ["init", "--yes"]).status, 0);
+  writeFileSync(join(root, MANIFEST), "{ not json");
+  const before = snapshot(root);
+  const result = runCli(root, ["init", "--yes"]);
+  assert.equal(result.status, 1);
+  assert.match(result.stderr, /doctor --repair/);
+  assert.equal(firstDifference(before, snapshot(root)), null);
+});
+
+test("a second init started while one is running is refused", (t) => {
+  const root = makeRepo("node-agent", t);
+  // This test process is alive, so a lock in its name is a command that is still running.
+  const holder = { pid: process.pid, command: "init", startedAt: new Date().toISOString() };
+  plantLock(root, holder);
+  const before = snapshot(root);
+  const result = runCli(root, ["init", "--yes"]);
+  assert.equal(result.status, 1);
+  assert.match(result.stderr, /Another ckforge command is running/);
+  assert.equal(firstDifference(before, snapshot(root)), null);
+});

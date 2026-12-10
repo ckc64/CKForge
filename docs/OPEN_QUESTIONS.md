@@ -62,7 +62,7 @@ On 2026-12-10 the founder accepted the CTO's recommendation on each of these and
 | OQ-02 | Licence and visibility | MIT. Public from v0.1.0. |
 | OQ-23 | Spend cap for scenario tests | A small fixed cap per run. The CTO set it at 3 US dollars per scenario, so at most 12 per release run. The founder can change the number at any time. |
 | OQ-01 | Is the npm name `ckforge` free | Checked on 2026-12-10. The public registry returned "not found", so the name was free on that date. See OQ-34. |
-| OQ-35 | A one day hands on comparison with GSD Core and `bmad-loop` | Approved on 2026-12-10. It runs in a disposable folder outside the founder's projects, which is deleted afterwards (TD-41). |
+| OQ-35 | A one day hands on comparison with GSD Core and `bmad-loop` | Approved on 2026-12-10. It ran the same day in a disposable folder outside the founder's projects, which was deleted afterwards. Neither tool changes the decision to build (TD-21, TD-41). |
 | OQ-36 | Should a goal be a group of stories again, as in the original brief? | Yes, in the light form recommended: optional `feature` and `points` on a story, a feature as the loop's goal, progress per feature (TD-43). |
 | The go ahead | Start of implementation | Given on 2026-12-10 by approving the nine M1 stories. The planning documents were committed first. Nothing is published. |
 
@@ -74,7 +74,7 @@ Each line is recorded with its alternatives and reasons in [TECHNICAL_DECISIONS.
 
 | ID | Question | Decision | Record |
 |---|---|---|---|
-| OQ-31 | Build, or adopt an existing kit? | Build. GSD Core and `bmad-loop` are prior art to study. Based on documentation, not hands on use. Shown to the founder on 2026-12-10 and not vetoed. | TD-21 |
+| OQ-31 | Build, or adopt an existing kit? | Build. GSD Core and `bmad-loop` are prior art to study. First based on documentation, then confirmed by a hands on check on 2026-12-10. Shown to the founder on 2026-12-10 and not vetoed. | TD-21 |
 | OQ-03 | Names | `ckforge`, `.ckforge/`, prefix `ckf-`. | TD-22 |
 | OQ-04 | Vendored runtime | Yes. One readable file, pinned to the installed version. | TD-06 |
 | OQ-05 | Files or a plugin | Files tracked in a manifest. A plugin channel later if asked for. | TD-05 |
@@ -111,6 +111,10 @@ Seven more decisions were recorded on 2026-12-10 in answer to an independent rev
 
 One more entry, TD-42, checks the plan against the founder's original brief, which is kept in [reference/ORIGINAL_BRIEF.md](reference/ORIGINAL_BRIEF.md). It places every item of the original that the shorter brief had dropped, and sends one of them to the founder as OQ-36.
 
+TD-44 records the details settled while M1 was built: how entries are merged into the user's files and taken out again, what the manifest keeps, and what `doctor` reports.
+
+TD-45 answers an independent review of the M1 code: a rebuilt record takes only exact matches for CKForge's, the lock can never be held twice, the recovery journal is checked in full before it is used, permissions are kept through recovery, and nothing is ever written inside `.git`. It closes no question here.
+
 ---
 
 ## 4. Scheduled tests
@@ -125,12 +129,13 @@ These were questions of fact. The design no longer depends on the answers (TD-33
 
 Other checks on the roadmap that are not open questions:
 
-- Before the gate is designed in M2: read how GSD Core parses test reports and how its guards block, and record what to borrow (TD-21).
 - In M3a: compare our stop gate with the native `/goal`. In M3b: check whether it can carry unattended runs (TD-26, TD-34).
 - Before any second adapter: check the current status of Cursor and Gemini CLI, which were reported as renamed or replaced in 2026 (TD-32).
-- Alongside M1 and before M2: the one day hands on check of GSD Core and `bmad-loop`, if the founder agrees (TD-41, OQ-35).
+- Done on 2026-12-10: the hands on check of GSD Core and `bmad-loop`. It also covered how GSD Core reads test reports and how its guards block. The result, and what is borrowed, is in TD-21.
 - In M3b: confirm by recorded runs which mechanism refuses approval class commands in each permission mode, and do not arm the loop where none does (TD-35).
 - In M4: review the default limits of an unattended run against real runs (TD-35).
+- In M3a: a hook that writes state takes the same lock as any command, and waits at most half a second for it. Check that this is short enough when Claude Code runs several hooks at once, alongside OQ-30 (TD-45).
+- In v0.3, when the Windows job becomes required: start from the four causes its first run found. One is in CKForge itself: recovery must compare only the permission bits the file system keeps (TD-23).
 - Before v0.4 is planned: research the six tools from the original brief that were never evaluated. CCUsage is looked at earlier, in v0.2 (TD-42).
 
 ---
