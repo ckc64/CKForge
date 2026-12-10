@@ -15,7 +15,9 @@ import { firstDifference, snapshot } from "../helpers/snapshot.ts";
 import { type Answer, atTerminal } from "../helpers/terminal.ts";
 
 const gate = (name: string, command: string, timeoutMinutes = 10): Gate => ({ name, command, timeoutMinutes });
-const PROPOSED = [gate("lint", "npm run lint"), gate("test", "npm test")];
+// What init proposes for the fixture: its test gate also says how to run a story's test files (S-013).
+const TEST_GATE: Gate = { ...gate("test", "npm test"), files: "npm test {files}" };
+const PROPOSED = [gate("lint", "npm run lint"), TEST_GATE];
 const QUESTION = "Approve these gates? [y/N] ";
 const NO_TERMINAL =
   'doggo-stack gate approve: approving the gates needs a person at a terminal, and this is not one. Nothing was changed. Run "doggo-stack gate approve" yourself, in a terminal.\n';
@@ -48,7 +50,7 @@ test("AC-4: without a terminal it shows the gates, refuses, and changes nothing"
       "No gates are approved in this project yet. These are the gates in .doggo-stack/config.json, in the order they run:",
       "",
       "  + lint  npm run lint  time limit 10 minutes",
-      "  + test  npm test      time limit 10 minutes",
+      "  + test  npm test      time limit 10 minutes; a story's tests: npm test {files}",
       "",
       "",
     ].join("\n"),
@@ -82,7 +84,7 @@ test("AC-4: at a terminal, a person's yes approves the gates and records their h
 test("AC-4: a change is shown line by line against what was approved, and approving it records the new hash", async (t) => {
   const root = installed(t);
   assert.equal((await approve(root)).status, 0);
-  const now = [gate("lint", "npm run lint:strict"), gate("test", "npm test"), gate("build", "npm run build", 20)];
+  const now = [gate("lint", "npm run lint:strict"), TEST_GATE, gate("build", "npm run build", 20)];
   setGates(root, now);
 
   const before = snapshot(root);
@@ -96,7 +98,7 @@ test("AC-4: a change is shown line by line against what was approved, and approv
       "",
       "  - lint   npm run lint         time limit 10 minutes",
       "  + lint   npm run lint:strict  time limit 10 minutes",
-      "    test   npm test             time limit 10 minutes",
+      "    test   npm test             time limit 10 minutes; a story's tests: npm test {files}",
       "  + build  npm run build        time limit 20 minutes",
       "",
       "",
@@ -118,7 +120,7 @@ test("AC-4: the order of the gates is part of what is approved", async (t) => {
   assert.equal(result.status, 1);
   assert.match(
     result.stdout,
-    /\n {2}- lint {2}npm run lint {2}time limit 10 minutes\n {4}test {2}npm test {6}time limit 10 minutes\n {2}\+ lint {2}npm run lint {2}time limit 10 minutes\n/,
+    /\n {2}- lint {2}npm run lint {2}time limit 10 minutes\n {4}test {2}npm test {6}time limit 10 minutes; a story's tests: npm test \{files\}\n {2}\+ lint {2}npm run lint {2}time limit 10 minutes\n/,
   );
 });
 
@@ -258,8 +260,8 @@ test("a call that is wrong exits with 2 and changes nothing", (t) => {
   const root = installed(t);
   const before = snapshot(root);
   const calls: [string[], RegExp][] = [
-    [["gate"], /^doggo-stack gate: say what to do\. It takes: approve\.$/m],
-    [["gate", "bogus"], /^doggo-stack gate: unknown subcommand "bogus"\. It takes: approve\.$/m],
+    [["gate", "bogus"], /^doggo-stack gate: unknown subcommand "bogus"\. It takes: approve, baseline, or --red\.$/m],
+    [["gate", "--bogus"], /^doggo-stack gate: unknown option "--bogus"\. It takes: --red\.$/m],
     [["gate", "constructor"], /^doggo-stack gate: unknown subcommand "constructor"/m],
     [["gate", "approve", "--yes"], /^doggo-stack gate approve: unknown option "--yes"\.$/m],
     [["gate", "approve", "lint"], /^doggo-stack gate approve: unknown argument "lint"\.$/m],

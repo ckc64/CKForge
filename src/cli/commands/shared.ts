@@ -4,7 +4,9 @@ import { desiredOps } from "../../core/bundle.ts";
 import { ConfigError, configSeed, type Proposal, propose } from "../../core/config.ts";
 import { loadContent } from "../../core/content.ts";
 import { type Detection, MIN_NODE_MAJOR } from "../../core/detect.ts";
+import { FingerprintError } from "../../core/fingerprint.ts";
 import { ChangedOnDiskError, JournalError, LockHeldError, type Recovery, UnsafePathError } from "../../core/fsx.ts";
+import { LedgerError } from "../../core/ledger.ts";
 import { ManifestError, SchemaTooNewError } from "../../core/manifest.ts";
 import { type Plan, planInstall } from "../../core/plan.ts";
 import { runtimeBytes } from "../../core/runtime.ts";
@@ -23,6 +25,8 @@ const EXPECTED = [
   ConfigError,
   ApprovalsError,
   StoryError,
+  LedgerError,
+  FingerprintError,
 ];
 export const isExpected = (error: unknown): error is Error => EXPECTED.some((kind) => error instanceof kind);
 

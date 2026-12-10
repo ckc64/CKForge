@@ -146,7 +146,7 @@ Rules that keep this from becoming a waterfall:
 | Start | CLI | Checkpoint | Baseline fingerprint recorded. |
 | Red | Agent writes tests | CLI observes the story's tests fail | `gate --red` saw a failure. Skipped for story types that are exempt. |
 | Green | Agent implements | CLI observes the story's tests pass | |
-| Gate | CLI | Evidence log, summary | Every configured check passed on the current fingerprint. |
+| Gate | CLI | Evidence log, summary | Every configured check passed on the current fingerprint, or failed as it did in the baseline (TD-46). |
 | Verify | Agent maps criteria, developer signs manual ones | CLI: criterion table | Every criterion is covered by a named passing test or signed off. |
 | Review | Reviewer subagent | Findings file | No open critical or high finding. |
 | Done | CLI | Status line and record block in the story file | All of the above hold for one fingerprint. |

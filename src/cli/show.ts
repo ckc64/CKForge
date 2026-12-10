@@ -98,9 +98,11 @@ export function gateView(root: string, proposal: Proposal): GateView {
 export function gateLines(gates: Gate[]): string[] {
   const name = Math.max(...gates.map((gate) => gate.name.length));
   const command = Math.max(...gates.map((gate) => gate.command.length));
-  return gates.map(
-    (gate) => `${gate.name.padEnd(name)}  ${gate.command.padEnd(command)}  time limit ${gate.timeoutMinutes} minutes`,
-  );
+  return gates.map((gate) => {
+    const line = `${gate.name.padEnd(name)}  ${gate.command.padEnd(command)}  time limit ${gate.timeoutMinutes} minutes`;
+    // What runs a story's own tests is approved with the rest, so it is shown with the rest.
+    return gate.files === undefined ? line : `${line}; a story's tests: ${gate.files}`;
+  });
 }
 
 // How the gates get approved in this run of `init`: by confirming the plan, or not at all, and why not.

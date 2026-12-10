@@ -96,7 +96,10 @@ const isTimestamp = (value: unknown) =>
 
 // ---------------------------------------------------------------- evidence
 
-export type Outcome = "pass" | "fail";
+// "not-run" is a gate with nothing to run: it ran nothing, which is not the same as passing (TD-21).
+export const OUTCOMES = ["pass", "fail", "not-run"] as const;
+export type Outcome = (typeof OUTCOMES)[number];
+const isOutcome = (value: unknown): value is Outcome => OUTCOMES.includes(value as Outcome);
 
 export interface Evidence {
   // What was seen, such as a gate run. It is also the record's file name.
@@ -120,6 +123,21 @@ export type EvidenceRead =
 
 export const evidencePath = (story: string | null, kind: string) =>
   `${EVIDENCE_DIR}/${story ?? PROJECT_SCOPE}/${kind}.json`;
+
+// The full output of one check in a piece of evidence, kept beside it. `check` is a gate's name, or a name with an
+// underscore, which no gate can have, for what DOGGO Stack runs itself.
+const LOG_NAME = /^([a-z]+(?:-[a-z]+)*)\.([a-z0-9_]+(?:-[a-z0-9_]+)*)\.log$/;
+export const logPath = (story: string | null, kind: string, check: string) =>
+  `${EVIDENCE_DIR}/${story ?? PROJECT_SCOPE}/${kind}.${check}.log`;
+
+// The logs of one kind of evidence that are on disk now, so that a new record can take the old ones out.
+export function logsOf(root: string, story: string | null, kind: string): string[] {
+  const folder = `${EVIDENCE_DIR}/${story ?? PROJECT_SCOPE}`;
+  return (folderNames(root, folder) ?? [])
+    .filter((entry) => entry.file && LOG_NAME.exec(entry.name)?.[1] === kind)
+    .map((entry) => `${folder}/${entry.name}`)
+    .sort();
+}
 
 // Only evidence that is current, and that saw a pass, counts as a pass. Stale, missing and unreadable never do.
 export const countsAsPass = (read: EvidenceRead) => read.state === "current" && read.evidence.outcome === "pass";
@@ -147,7 +165,7 @@ export function evidenceChange(evidence: Evidence): FileChange {
   if (story !== null && !STORY_ID.test(story)) refuse(`${JSON.stringify(story)} is not a story id`);
   const problem = bindingsProblem(bindings, story);
   if (problem) refuse(problem);
-  if (outcome !== "pass" && outcome !== "fail") refuse("its outcome is neither pass nor fail");
+  if (!isOutcome(outcome)) refuse("its outcome is not pass, fail or not-run");
   if (!isTimestamp(at)) refuse("its time is not an ISO timestamp");
   if (!isObject(detail)) refuse("its detail is not an object");
   const { fingerprint, gates, spec } = bindings;
@@ -167,7 +185,7 @@ export function readEvidence(root: string, story: string | null, kind: string, n
     if (data.story !== story) throw new Damaged(`it is filed under ${story ?? PROJECT_SCOPE}, and says otherwise`);
     const problem = bindingsProblem(data.bindings, story);
     if (problem) throw new Damaged(problem);
-    if (data.outcome !== "pass" && data.outcome !== "fail") throw new Damaged("its outcome is neither pass nor fail");
+    if (!isOutcome(data.outcome)) throw new Damaged("its outcome is not pass, fail or not-run");
     if (!isTimestamp(data.at)) throw new Damaged("its time is not an ISO timestamp");
     if (!isObject(data.detail)) throw new Damaged("its detail is not an object");
     return {
@@ -277,7 +295,10 @@ export function localRecords(root: string): { files: string[]; folders: string[]
       if (!scope.folder || !(scope.name === PROJECT_SCOPE || STORY_ID.test(scope.name))) continue;
       const folder = `${EVIDENCE_DIR}/${scope.name}`;
       for (const entry of folderNames(root, folder) ?? [])
-        if (entry.file && entry.name.endsWith(".json") && KIND.test(entry.name.slice(0, -5)))
+        if (
+          entry.file &&
+          ((entry.name.endsWith(".json") && KIND.test(entry.name.slice(0, -5))) || LOG_NAME.test(entry.name))
+        )
           files.push(`${folder}/${entry.name}`);
       folders.push(folder);
     }

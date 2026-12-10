@@ -20,7 +20,13 @@ export interface Gate {
   command: string;
   // A gate that runs longer has failed (TD-27).
   timeoutMinutes: number;
+  // The same check for some test files only, with {files} where they go, such as "npm test {files}". A story's own
+  // tests run through it (S-013, TD-47). At most one gate has it.
+  files?: string;
 }
+
+// Where the test files go in a gate's `files` command.
+export const FILES_PLACEHOLDER = "{files}";
 
 export type RunMode = "hitl" | "unattended";
 
@@ -151,8 +157,8 @@ function readGates(value: unknown, bad: Bad): Gate[] {
     for (const key of Object.keys(gate)) {
       if (key === "when")
         badGate('has "when", which is not supported yet: in this version every gate runs every time.');
-      if (!["name", "command", "timeoutMinutes"].includes(key))
-        badGate(`has "${key}", which is not a gate setting. A gate has: name, command, timeoutMinutes.`);
+      if (!["name", "command", "timeoutMinutes", "files"].includes(key))
+        badGate(`has "${key}", which is not a gate setting. A gate has: name, command, timeoutMinutes and files.`);
     }
     if (typeof command !== "string" || command.trim() === "" || /[\r\n]/.test(command))
       badGate(`needs a "command" of one line. It is ${describe(command)}.`);
@@ -169,7 +175,24 @@ function readGates(value: unknown, bad: Bad): Gate[] {
         );
       minutes = timeoutMinutes as number;
     }
-    gates.push({ name: name as string, command: (command as string).trim(), timeoutMinutes: minutes });
+    const files = gate.files;
+    if (files !== undefined) {
+      if (typeof files !== "string" || /[\r\n]/.test(files) || files.split(FILES_PLACEHOLDER).length !== 2)
+        badGate(
+          `needs a "files" of one line with ${FILES_PLACEHOLDER} in it once, where the test files go, such as "npm test ${FILES_PLACEHOLDER}". It is ${describe(files)}.`,
+        );
+      const other = gates.find((earlier) => earlier.files !== undefined);
+      if (other)
+        badGate(
+          `has "files", and so has the "${other.name}" gate. One gate runs a story's test files, so only one may have it.`,
+        );
+    }
+    gates.push({
+      name: name as string,
+      command: (command as string).trim(),
+      timeoutMinutes: minutes,
+      ...(files === undefined ? {} : { files: (files as string).trim() }),
+    });
   }
   return gates;
 }
@@ -324,7 +347,14 @@ export function proposeGates(root: string): { gates: Gate[]; note: string | null
       'The "test" script in package.json is the placeholder that npm writes, which always fails, so it is left out.',
     );
   else if (usable(scripts.test))
-    gates.push({ name: "test", command: scriptCommand(manager, "test"), timeoutMinutes: DEFAULT_TIMEOUT_MINUTES });
+    gates.push({
+      name: "test",
+      command: scriptCommand(manager, "test"),
+      timeoutMinutes: DEFAULT_TIMEOUT_MINUTES,
+      // The same script for some files only. Each of the four package managers hands the words after the script's
+      // name on to the script, so the files go at the end.
+      files: `${scriptCommand(manager, "test")} ${FILES_PLACEHOLDER}`,
+    });
   if (gates.length === 0 && notes.length === 0)
     notes.push('package.json has no "lint" or "test" script, so DOGGO Stack proposes no gates.');
   return { gates, note: notes.length > 0 ? notes.join(" ") : null };

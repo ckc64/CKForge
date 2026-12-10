@@ -28,19 +28,25 @@ export class ApprovalsError extends Error {
 const isObject = (value: unknown): value is Record<string, unknown> =>
   typeof value === "object" && value !== null && !Array.isArray(value);
 
-// What a gate approval binds (TD-36): the gates in their order, each with its name, command and time limit.
+// What a gate approval binds (TD-36): the gates in their order, each with its name, command and time limit, and the
+// command that runs some test files where a gate has one. A gate without it hashes as it did before it existed.
 export function gatesHash(gates: Gate[]): string {
   return hashContent(
-    JSON.stringify(gates.map(({ name, command, timeoutMinutes }) => ({ name, command, timeoutMinutes }))),
+    JSON.stringify(
+      gates.map(({ name, command, timeoutMinutes, files }) =>
+        files === undefined ? { name, command, timeoutMinutes } : { name, command, timeoutMinutes, files },
+      ),
+    ),
   );
 }
 
 const isGate = (value: unknown): value is Gate =>
   isObject(value) &&
-  Object.keys(value).sort().join(",") === "command,name,timeoutMinutes" &&
+  ["command,name,timeoutMinutes", "command,files,name,timeoutMinutes"].includes(Object.keys(value).sort().join(",")) &&
   typeof value.name === "string" &&
   typeof value.command === "string" &&
-  Number.isInteger(value.timeoutMinutes);
+  Number.isInteger(value.timeoutMinutes) &&
+  (value.files === undefined || typeof value.files === "string");
 
 // Reads the text of the file. Null when it records no approval of the gates.
 export function parseApprovals(text: string): GateApproval | null {

@@ -8,7 +8,7 @@ import { story } from "./commands/story.ts";
 import { uninstall } from "./commands/uninstall.ts";
 import { EXIT, type Io, stdio, UsageError } from "./io.ts";
 
-export type Command = (args: string[], io: Io) => number;
+export type Command = (args: string[], io: Io) => number | Promise<number>;
 
 // One entry per command. Each lives in its own file under ./commands.
 // `hook` is not in the help: agents call it, people do not.
@@ -29,7 +29,9 @@ Commands:
                 --repair    put right an interrupted run, and rebuild a lost manifest
   story       Work with the project's stories
                 new "<title>"   start a story, in Draft, at the next free number
-  gate        The checks every story must pass, set in .doggo-stack/config.json
+  gate        Run the checks every story must pass, set in .doggo-stack/config.json, and record what they did
+                --red       run the started story's tests, which must fail before its code is written
+                baseline    record the checks that fail before any story starts, in a terminal
                 approve     show how the gates differ from the approved ones, and approve them, in a terminal
 
 Options:
@@ -53,7 +55,7 @@ export async function main(argv: string[], io: Io = stdio): Promise<number> {
     return EXIT.usage;
   }
   try {
-    return command(rest, io);
+    return await command(rest, io);
   } catch (error) {
     if (error instanceof UsageError) {
       io.err(error.message);

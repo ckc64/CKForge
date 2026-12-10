@@ -6,7 +6,7 @@ feature: gates
 after: [S-010, S-012]
 priority: 1
 tests: [test/unit/gate-summary.test.ts, test/e2e/gate.test.ts, test/e2e/gate-red.test.ts]
-status: Approved
+status: Done
 ---
 
 ## Story

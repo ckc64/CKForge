@@ -18,7 +18,7 @@ const LINT_AND_TEST = {
 };
 const PROPOSED: Gate[] = [
   { name: "lint", command: "npm run lint", timeoutMinutes: 10 },
-  { name: "test", command: "npm test", timeoutMinutes: 10 },
+  { name: "test", command: "npm test", timeoutMinutes: 10, files: "npm test {files}" },
 ];
 
 // A Node project with a lint and a test script, and no DOGGO Stack.
@@ -37,7 +37,7 @@ test("AC-2: init proposes the lint and test scripts as gates, shows them in the 
   assert.equal(preview.status, 0, preview.stderr);
   assert.match(
     preview.stdout,
-    /^ {2}Gates, the checks every story must pass, in the order they run:\n {4}lint {2}npm run lint {2}time limit 10 minutes\n {4}test {2}npm test {6}time limit 10 minutes\n {2}Confirming this plan approves them\./m,
+    /^ {2}Gates, the checks every story must pass, in the order they run:\n {4}lint {2}npm run lint {2}time limit 10 minutes\n {4}test {2}npm test {6}time limit 10 minutes; a story's tests: npm test \{files\}\n {2}Confirming this plan approves them\./m,
   );
 
   const result = runCli(root, ["init", "--yes"]);

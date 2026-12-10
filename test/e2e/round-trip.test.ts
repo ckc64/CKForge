@@ -196,3 +196,15 @@ test("a file of someone else's in the local folder is kept, and only DOGGO Stack
   assert.equal(read(root, ".doggo-stack/local/mine.txt"), "mine\n");
   assert.equal(existsSync(join(root, ".doggo-stack/local/checkpoints")), false);
 });
+
+// S-013: a gate run leaves evidence and logs, and they go with the rest.
+test("after the gate has run, uninstall still gives the project back as it was", (t) => {
+  const root = makeRepo("node-agent", t);
+  const before = snapshot(root);
+  run(root, "init", "--yes");
+  const gate = runCli(root, ["gate"]);
+  assert.equal(gate.status, 0, gate.stdout + gate.stderr);
+  assert.match(gate.stdout, /^Gate passed for the project\./);
+  run(root, "uninstall", "--yes");
+  assert.equal(firstDifference(before, snapshot(root)), null);
+});
