@@ -6,7 +6,7 @@ feature: installer
 after: [S-003]
 priority: 1
 tests: [test/unit/manifest.test.ts]
-status: Approved
+status: Done
 ---
 
 ## Story
