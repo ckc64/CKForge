@@ -1,12 +1,28 @@
-// What `init`, `uninstall` and `doctor` have in common.
+// What the commands have in common.
 import { desiredOps } from "../../core/bundle.ts";
+import { ConfigError } from "../../core/config.ts";
 import { loadContent } from "../../core/content.ts";
 import { type Detection, MIN_NODE_MAJOR } from "../../core/detect.ts";
-import type { Recovery } from "../../core/fsx.ts";
+import { ChangedOnDiskError, JournalError, LockHeldError, type Recovery, UnsafePathError } from "../../core/fsx.ts";
+import { ManifestError, SchemaTooNewError } from "../../core/manifest.ts";
 import { type Plan, planInstall } from "../../core/plan.ts";
 import { runtimeBytes } from "../../core/runtime.ts";
+import { StoryError } from "../../core/story.ts";
 import { adapters } from "../adapters.ts";
 import type { Io } from "../io.ts";
+
+// Errors that say plainly what is wrong, thrown before anything is changed. Anything else is a bug and keeps its trace.
+const EXPECTED = [
+  LockHeldError,
+  UnsafePathError,
+  JournalError,
+  ChangedOnDiskError,
+  ManifestError,
+  SchemaTooNewError,
+  ConfigError,
+  StoryError,
+];
+export const isExpected = (error: unknown): error is Error => EXPECTED.some((kind) => error instanceof kind);
 
 // Everything this version installs.
 export const shippedOps = () => desiredOps(adapters, loadContent(), runtimeBytes());

@@ -20,6 +20,8 @@ import { test } from "node:test";
 import { fileURLToPath } from "node:url";
 import {
   applyTransaction,
+  ChangedOnDiskError,
+  type FileChange,
   JournalError,
   LockHeldError,
   type Recovery,
@@ -212,6 +214,33 @@ test("paths that could leave the project are refused before anything is written"
     );
   }
   assert.equal(firstDifference(before, snapshot(root)), null);
+});
+
+// S-010 AC-6: a command that read a file, or saw none, writes only if that is still so. Otherwise nothing is written.
+test("a write that expects no file, or the content it read, is refused when the path holds something else", (t) => {
+  const root = seed(t);
+  const before = snapshot(root);
+  const attempt = (writes: FileChange[]) =>
+    withProject(root, "t", () =>
+      applyTransaction(root, "t", { writes: [{ path: "fresh.txt", content: "x" }, ...writes] }),
+    );
+  assert.throws(
+    () => attempt([{ path: "keep.txt", content: "mine", expect: null }]),
+    /keep\.txt already exists\. Nothing was written/,
+  );
+  assert.throws(
+    () => attempt([{ path: "replace.txt", content: "new\n", expect: "seen earlier\n" }]),
+    /replace\.txt changed while CKForge was working on it\. Nothing was written/,
+  );
+  assert.throws(() => attempt([{ path: "absent.txt", content: "x", expect: "seen earlier\n" }]), ChangedOnDiskError);
+  assert.equal(firstDifference(before, snapshot(root)), null);
+  // When the path still holds what was seen, the write goes ahead.
+  attempt([
+    { path: "replace.txt", content: "new\n", expect: "old\n" },
+    { path: "brand-new.txt", content: "hello\n", expect: null },
+  ]);
+  assert.equal(read(root, "replace.txt"), "new\n");
+  assert.equal(read(root, "brand-new.txt"), "hello\n");
 });
 
 test("a transaction needs the lock", (t) => {

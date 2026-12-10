@@ -29,18 +29,33 @@ test("the bundle imports nothing but Node built ins", () => {
   );
 });
 
+// TD-04 allows two bundled libraries. Each one's licence goes with the file, as those licences ask.
+test("the bundle holds only the libraries TD-04 allows, and carries the licence of each", () => {
+  const text = readFileSync(bundle, "utf8");
+  const bundled = new Set([...text.matchAll(/^\/\/ node_modules\/((?:@[^/]+\/)?[^/]+)\//gm)].map((m) => m[1]));
+  assert.deepEqual([...bundled].sort(), ["js-yaml", "jsonc-parser"]);
+  for (const name of bundled) {
+    const meta = JSON.parse(readFileSync(new URL(`../../node_modules/${name}/package.json`, import.meta.url), "utf8"));
+    assert.ok(text.includes(`\n${name} ${meta.version} (MIT)\n`), `the licence of ${name} is not in the bundle`);
+  }
+  assert.equal(text.match(/Permission is hereby granted, free of charge/g)?.length, 2);
+});
+
 test("--version prints the package version", () => {
   const out = execFileSync(process.execPath, [bundle, "--version"], { encoding: "utf8" });
   assert.equal(out.trim(), pkg.version);
 });
 
 test("an unknown command fails with a hint and a non zero exit", () => {
-  assert.throws(
-    () => execFileSync(process.execPath, [bundle, "frobnicate"], { encoding: "utf8", stdio: "pipe" }),
-    (error: { status: number; stderr: string }) => {
-      assert.equal(error.status, 2);
-      assert.match(error.stderr, /unknown command.*frobnicate/i);
-      return true;
-    },
-  );
+  // Names that every JavaScript object answers to are unknown commands too.
+  for (const name of ["frobnicate", "constructor", "__proto__", "toString"]) {
+    assert.throws(
+      () => execFileSync(process.execPath, [bundle, name], { encoding: "utf8", stdio: "pipe" }),
+      (error: { status: number; stderr: string }) => {
+        assert.equal(error.status, 2, name);
+        assert.match(error.stderr, new RegExp(`unknown command "${name}"`, "i"));
+        return true;
+      },
+    );
+  }
 });
