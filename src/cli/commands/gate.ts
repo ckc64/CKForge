@@ -6,7 +6,6 @@ import { APPROVALS_PATH, ApprovalsError, approvalsText, gatesHash, readApprovals
 import { CONFIG_PATH } from "../../core/bundle.ts";
 import { today } from "../../core/clock.ts";
 import { type Gate, readConfig } from "../../core/config.ts";
-import { detect } from "../../core/detect.ts";
 import {
   type Bindings,
   type Evidence,
@@ -29,10 +28,9 @@ import {
 } from "../../core/gates.ts";
 import { LedgerError, type StoryFile, startedStory } from "../../core/ledger.ts";
 import { specHash } from "../../core/story.ts";
-import { adapters } from "../adapters.ts";
 import { EXIT, type Io, parseFlags, saidYes, UsageError } from "../io.ts";
 import { gateLines } from "../show.ts";
-import { cannotRun, isExpected, reportRecovery } from "./shared.ts";
+import { isExpected, needsPerson, projectRoot, reportRecovery } from "./shared.ts";
 
 type Subcommand = (args: string[], io: Io) => number | Promise<number>;
 
@@ -53,33 +51,6 @@ export async function gate(args: string[], io: Io): Promise<number> {
     io.err(`doggo-stack ${label}: ${error.message}`);
     return EXIT.failed;
   }
-}
-
-// The project root, once it is known that DOGGO Stack is set up here and an interrupted run has been put right.
-// Null, with the reason already said, when the command cannot run here.
-function setUp(io: Io, label: string): string | null {
-  const found = detect(io.cwd, adapters, io.nodeVersion);
-  const problem = cannotRun(label, found);
-  if (problem) {
-    io.err(problem);
-    return null;
-  }
-  const install = found.install;
-  if (install.state === "none") {
-    io.err(`doggo-stack ${label}: DOGGO Stack is not set up in this project. Run "doggo-stack init" first.`);
-    return null;
-  }
-  if (install.state === "newer" || install.state === "unreadable") {
-    io.err(`doggo-stack ${label}: ${install.why}`);
-    return null;
-  }
-  const root = found.root as string;
-  if (found.interrupted)
-    reportRecovery(
-      io,
-      withProject(root, label, (recovered) => recovered),
-    );
-  return root;
 }
 
 // The gates as approved, and as they are now, line by line: kept lines, lines taken away (-) and lines added (+).
@@ -121,22 +92,8 @@ export function gateDiff(before: Gate[], after: Gate[]): string[] {
 // Shows how the gates differ from the approved ones, and records their hash when a person confirms at a terminal.
 function gateApprove(args: string[], io: Io): number {
   parseFlags("gate approve", args, []);
-  const found = detect(io.cwd, adapters, io.nodeVersion);
-  const problem = cannotRun("gate approve", found);
-  if (problem) {
-    io.err(problem);
-    return EXIT.failed;
-  }
-  const install = found.install;
-  if (install.state === "none") {
-    io.err('doggo-stack gate approve: DOGGO Stack is not set up in this project. Run "doggo-stack init" first.');
-    return EXIT.failed;
-  }
-  if (install.state === "newer" || install.state === "unreadable") {
-    io.err(`doggo-stack gate approve: ${install.why}`);
-    return EXIT.failed;
-  }
-  const root = found.root as string;
+  const root = projectRoot(io, "gate approve");
+  if (!root) return EXIT.failed;
   if (!readProjectFile(root, CONFIG_PATH)) {
     io.err(
       `doggo-stack gate approve: ${CONFIG_PATH} is missing. Run "doggo-stack init" to put it back, then try again.`,
@@ -182,13 +139,7 @@ function gateApprove(args: string[], io: Io): number {
   for (const line of approved ? gateDiff(approved.gates, gates) : gateDiff([], gates)) io.out(line);
   io.out("");
 
-  if (!io.terminal) {
-    io.err(
-      "doggo-stack gate approve: approving the gates needs a person at a terminal, and this is not one. Nothing was changed. " +
-        'Run "doggo-stack gate approve" yourself, in a terminal.',
-    );
-    return EXIT.failed;
-  }
+  if (needsPerson(io, "gate approve", "approving the gates", "gate approve")) return EXIT.failed;
   if (!saidYes(io.ask("Approve these gates? [y/N] "))) {
     io.out("Nothing was approved.");
     return EXIT.failed;
@@ -323,7 +274,7 @@ const interruptedRun = (io: Io, checks: CheckSummary[]) => {
 
 async function gateRun(args: string[], io: Io): Promise<number> {
   const flags = parseFlags("gate", args, ["--red"]);
-  const root = setUp(io, flags.has("--red") ? "gate --red" : "gate");
+  const root = projectRoot(io, flags.has("--red") ? "gate --red" : "gate");
   if (!root) return EXIT.failed;
   if (flags.has("--red")) return gateRed(root, io);
 
@@ -509,16 +460,11 @@ async function gateRed(root: string, io: Io): Promise<number> {
 
 async function gateBaseline(args: string[], io: Io): Promise<number> {
   parseFlags("gate baseline", args, []);
-  const root = setUp(io, "gate baseline");
+  const root = projectRoot(io, "gate baseline");
   if (!root) return EXIT.failed;
   // Checked before anything runs, so nobody waits for checks that cannot be recorded.
-  if (!io.terminal) {
-    io.err(
-      "doggo-stack gate baseline: recording a baseline needs a person at a terminal, and this is not one. Nothing was run or recorded. " +
-        'Run "doggo-stack gate baseline" yourself, in a terminal.',
-    );
+  if (needsPerson(io, "gate baseline", "recording a baseline", "gate baseline", "Nothing was run or recorded."))
     return EXIT.failed;
-  }
   const started = startedStory(root);
   if (started)
     throw new LedgerError(

@@ -61,7 +61,7 @@ export const ran = (root: string): string[] => {
   }
 };
 
-// A story in the workspace, with its start recorded as `story start` will record it (S-014).
+// A story in the workspace, with its start recorded as `story start` records it (S-014), without approving it.
 export function startStory(
   root: string,
   story: { id?: string; type?: string; tests: string[]; files?: Record<string, string> },
@@ -90,7 +90,8 @@ export function startStory(
   });
   const now = takeFingerprint(root);
   const start = { fingerprint: now.fingerprint, files: now.files, at: new Date().toISOString() };
-  withProject(root, "test", () => applyTransaction(root, "test", { writes: [checkpointChange({ story: id, start })] }));
+  const checkpoint = checkpointChange({ story: id, phase: "start", start, blocked: null });
+  withProject(root, "test", () => applyTransaction(root, "test", { writes: [checkpoint] }));
   return id;
 }
 

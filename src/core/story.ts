@@ -466,6 +466,22 @@ export function specHash(story: Pick<Story, "type" | "criteria">): string {
   return hashContent(JSON.stringify({ type: story.type, criteria }));
 }
 
+// Whether the approval a story file records still holds, given the hash of the gate settings as they are now.
+// `changed` names what moved since: the locked spec, the gate settings, or both (TD-36 item 4).
+export type ApprovalCheck =
+  | { state: "none" }
+  | { state: "current"; approval: Approval }
+  | { state: "stale"; approval: Approval; changed: ("spec" | "gates")[] };
+
+export function checkApproval(story: Story, gates: string): ApprovalCheck {
+  const approval = story.approval;
+  if (!approval) return { state: "none" };
+  const changed: ("spec" | "gates")[] = [];
+  if (approval.spec !== specHash(story)) changed.push("spec");
+  if (approval.gates !== gates) changed.push("gates");
+  return changed.length === 0 ? { state: "current", approval } : { state: "stale", approval, changed };
+}
+
 export function setStatus(text: string, file: string, status: Status): string {
   if (!STATUSES.includes(status)) throw new StoryError(file, null, `"${status}" is not a status.`);
   const { story, layout } = read(text, file);

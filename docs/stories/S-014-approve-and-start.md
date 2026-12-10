@@ -6,7 +6,7 @@ feature: ledger
 after: [S-010, S-011, S-012]
 priority: 1
 tests: [test/e2e/story-approve.test.ts, test/e2e/story-start.test.ts]
-status: Approved
+status: Done
 ---
 
 ## Story

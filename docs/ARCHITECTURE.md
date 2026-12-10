@@ -150,7 +150,7 @@ Rules that keep this from becoming a waterfall:
 | Verify | Agent maps criteria, developer signs manual ones | CLI: criterion table | Every criterion is covered by a named passing test or signed off. |
 | Review | Reviewer subagent | Findings file | No open critical or high finding. |
 | Done | CLI | Status line and record block in the story file | All of the above hold for one fingerprint. |
-| Blocked (overlay) | Agent or CLI | Checkpoint: reason, what you should do | Cleared by `story unblock`. |
+| Blocked (overlay) | Agent or CLI | Checkpoint: reason, what you should do | Cleared by a person with `story unblock`, in a terminal. |
 
 ### The router
 
@@ -211,12 +211,12 @@ No single mechanism does this. Each layer closes a different way of being wrong.
 | T6 | Every criterion maps to a named test or a human sign off. | Green suite, missing behaviour. | Structural |
 | T7 | Gate settings are approved by hash, from a terminal. Evidence under settings that are not approved does not count (TD-37). | Replacing the test command with one that always passes. | Structural |
 | T8 | Baseline of known failures. A story may not add any. | Hiding a new failure among old ones. | Observed |
-| T9 | Approve and sign off need an interactive terminal. | The agent approving its own work. | Structural |
+| T9 | Approve, sign off and unblock need an interactive terminal. | The agent approving its own work, or clearing a block meant for a person. | Structural |
 | T10 | Independent reviewer with a fresh context. | Weak tests, criteria met in letter only. | Judgement, advisory |
 | T11 | CI runs the gates again (v0.2). | Anything forged locally. | Ground truth |
 | T12 | Changes to existing tests, the agent's settings and CI files are listed at Done and need a person's confirmation (TD-37). | Weakening the check instead of fixing the code. | Structural, with a human |
 
-**Unattended mode relaxes none of this.** It removes the prompts between steps. It does not remove a gate. T9 in particular still holds: an unattended run cannot approve a story or sign off a manual criterion, so it stops there.
+**Unattended mode relaxes none of this.** It removes the prompts between steps. It does not remove a gate. T9 in particular still holds: an unattended run cannot approve a story, sign off a manual criterion or unblock a story, so it stops there.
 
 **What Done claims.** A person approved these criteria. Every criterion has evidence of its declared kind: automated (a check the CLI ran), runtime (the running app driven by a tool, v0.2) or human (a sign off in a terminal). The project's checks passed on exactly this content, with approved settings. Nothing protected was changed without a person seeing it. Done does not claim that the software is correct, and DOGGO Stack's output never says so. See TD-38.
 
@@ -235,7 +235,7 @@ No single mechanism does this. Each layer closes a different way of being wrong.
   manifest.json                committed   every file DOGGO Stack wrote: owner class, hash, version
   bin/doggo-stack.mjs          committed   the pinned runtime that hooks and skills call
   local/                       ignored by git
-    checkpoints/S-003.json     phase marks, attempts, blocker, spec hash, fingerprints
+    checkpoints/S-003.json     the start (fingerprint, every file's hash), phase, blocker, attempts
     evidence/S-003/            the latest evidence of each kind, and gate logs
     evidence/project/          evidence about the whole project, such as the baseline
     fingerprint.json           each file's hash and times, so that only what changed is read again
