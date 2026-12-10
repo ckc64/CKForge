@@ -16,10 +16,12 @@ type T = Parameters<typeof makeRepo>[1];
 // A check that says it ran, prints what it is given, and exits with the code it is given:
 //   node checks/step.js <name> [exit code] [lines to print]
 // It notes each run in ran.txt, which git ignores, so that running it changes nothing a fingerprint sees.
+// It sets the exit code and lets Node end on its own: process.exit() would drop output still on its way into a pipe,
+// which on a busy Linux machine, where a pipe may hold only 4 KB, cut 500 lines of output to 259.
 const STEP = `const [name, code = "0", lines = "0"] = process.argv.slice(2);
 require("node:fs").appendFileSync("ran.txt", name + "\\n");
 for (let i = 1; i <= Number(lines); i += 1) console.log("not ok " + i + " - " + name + " fails here");
-process.exit(Number(code));
+process.exitCode = Number(code);
 `;
 
 export const step = (name: string, code = 0, lines = 0) => `node checks/step.js ${name} ${code} ${lines}`;

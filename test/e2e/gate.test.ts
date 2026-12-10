@@ -284,7 +284,10 @@ test("AC-6: a check that passed when the baseline was taken must pass", async (t
   // The same gates, so the baseline still holds, but now the test check fails too.
   writeFileSync(
     join(root, "checks/step.js"),
-    readFileSync(join(root, "checks/step.js"), "utf8").replace("process.exit(Number(code));", "process.exit(1);"),
+    readFileSync(join(root, "checks/step.js"), "utf8").replace(
+      "process.exitCode = Number(code);",
+      "process.exitCode = 1;",
+    ),
   );
   const result = gateCli(root);
   assert.equal(result.status, 1);
