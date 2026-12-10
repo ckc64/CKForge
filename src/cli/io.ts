@@ -8,6 +8,9 @@ export interface Io {
   ask(question: string): string | null;
   cwd: string;
   nodeVersion: string;
+  // True when a person can be at this terminal: both input and output are one. An approval needs it (T9), so an
+  // agent running a command, whose input and output are pipes, can never give one.
+  terminal: boolean;
 }
 
 // Reads one line from standard input, a byte at a time so that nothing meant for a later question is taken.
@@ -45,6 +48,9 @@ export const stdio: Io = {
     return process.cwd();
   },
   nodeVersion: process.versions.node,
+  get terminal() {
+    return process.stdin.isTTY === true && process.stdout.isTTY === true;
+  },
 };
 
 // Only a clear yes counts. No answer, or anything else, is a no.

@@ -1,5 +1,6 @@
 // The uninstall plan: for everything on record, whether it goes, stays, or is put back as it was (TD-39, item 4).
 // Only what still matches the record is removed. Planning only reads.
+import { APPROVALS_PATH } from "./approvals.ts";
 import { type FileChange, readProjectFile, type Transaction, UnsafePathError } from "./fsx.ts";
 import { hashContent } from "./hash.ts";
 import type { Manifest, MergedEntry } from "./manifest.ts";
@@ -18,7 +19,8 @@ export type RemovalAction =
 export interface RemovalItem {
   action: RemovalAction;
   path: string;
-  class: "managed" | "seeded" | "merged";
+  // state: a record only the CLI writes, such as the approved gates. It is not in the manifest, and goes with it.
+  class: "managed" | "seeded" | "merged" | "state";
   note: string;
   // True for a file of the user's that is deleted only because they asked for a purge.
   purged?: true;
@@ -101,6 +103,19 @@ export function planUninstall(root: string, manifest: Manifest, options: { purge
     } else if (entry.class === "seeded") item("keep", "it holds your own settings; --purge removes it");
     else item("keep", "you changed this file; it is kept as yours");
   }
+
+  // CKForge's own records, which the manifest does not list because they change after the install (TD-46).
+  const state = (path: string, note: string) => {
+    try {
+      if (!readProjectFile(root, path)) return;
+      removes.push(path);
+      items.push({ action: "remove", path, class: "state", note });
+    } catch (error) {
+      if (!(error instanceof UnsafePathError)) throw error;
+      items.push({ action: "keep", path, class: "state", note: `${error.why}; not touched` });
+    }
+  };
+  state(APPROVALS_PATH, "CKForge's record of the approved gates");
 
   return { items, tx: { writes, removes, pruneDirs: manifest.dirs } };
 }

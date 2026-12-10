@@ -231,6 +231,7 @@ No single mechanism does this. Each layer closes a different way of being wrong.
 ```
 .ckforge/                      machine owned
   config.json                  committed   gates, paths, policy, loop limits
+  approvals.json               committed   the approved gate settings, written only by the CLI
   manifest.json                committed   every file CKForge wrote: owner class, hash, version
   bin/ckforge.mjs              committed   the pinned runtime that hooks and skills call
   local/                       ignored by git
@@ -246,6 +247,8 @@ docs/                          visible Markdown (folder is configurable)
   memory/LEARNINGS.md
   PRD.md, ARCHITECTURE.md      project owned, adopted if they already exist
 ```
+
+The visible folder is the workspace. It is `docs`, or `docs/ckforge` when `docs/stories` or `docs/memory` already holds files of the project's own, and `init` says which (TD-24, TD-47). The config can name another.
 
 Two choices here are deliberate.
 
@@ -264,7 +267,7 @@ type: feature
 after: [S-001]
 tests: [tests/reset-password.test.ts]
 status: Approved
-approval: { spec: 9f2c41d0, gates: 5ab1e7c3, on: 2026-12-10 }
+approval: { spec: "sha256:9f2c41d0…", gates: "sha256:5ab1e7c3…", date: "2026-12-10" }
 ---
 
 ## Story
@@ -284,7 +287,7 @@ As a registered user I want to reset my password by email so that I can get back
 <!-- ckforge:record:end -->
 ```
 
-The `status` and `approval` fields and the record block are written only by the CLI. Everything else belongs to the author. The format is decided in TD-25, and the approval field in TD-36. `feature` and `points` are optional (TD-43).
+The `status` and `approval` fields and the record block are written only by the CLI. Everything else belongs to the author. The format is decided in TD-25, and the approval field in TD-36 and TD-47. The hashes are shortened here. The `gates` hash must be one a person approved, as recorded in `.ckforge/approvals.json` (TD-46). `feature` and `points` are optional (TD-43).
 
 ### Memory tiers
 
@@ -358,6 +361,8 @@ Every file CKForge touches has exactly one class, recorded in the manifest with 
 | Managed | CKForge owns it. Skills, the reviewer, the constitution, the runtime. | Replaced if the hash on disk matches the manifest. If the user edited it: kept, reported, new version offered beside it. | Deleted if unmodified. If modified: kept and reported. |
 | Seeded | Created once from a template, then the project's. Config, memory files. | Never touched. | Kept. Removed only with `--purge` and a second confirmation. |
 | Merged | The user's file, to which CKForge adds recorded entries. `settings.json`, `.gitignore`. | Only the recorded entries change. | Only the recorded entries are removed. |
+
+CKForge's own records that change after the install, such as `.ckforge/approvals.json`, are not in the manifest. Only the CLI writes them, and uninstall removes them (TD-47).
 
 Stories and other project data are not CKForge files at all. They are never deleted without `--purge`.
 

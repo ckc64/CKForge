@@ -1,7 +1,7 @@
 // Bundles the CLI into one readable file, dist/ckforge.mjs.
 // The same file is what `init` copies into a project as the pinned runtime (TD-06),
 // so it carries its version and its content inside it and needs nothing beside it.
-import { chmodSync, readdirSync, readFileSync, rmSync } from "node:fs";
+import { appendFileSync, chmodSync, readdirSync, readFileSync, rmSync } from "node:fs";
 import { join, relative, sep } from "node:path";
 import { fileURLToPath } from "node:url";
 import { build } from "esbuild";
@@ -28,7 +28,7 @@ function readContent(dir) {
 
 rmSync(join(root, "dist"), { recursive: true, force: true });
 
-await build({
+const result = await build({
   absWorkingDir: root,
   entryPoints: ["src/cli/bin.ts"],
   outfile,
@@ -45,6 +45,29 @@ await build({
     __CKFORGE_CONTENT__: JSON.stringify(readContent(join(root, "content"))),
   },
   logLevel: "warning",
+  metafile: true,
 });
+
+// Every library bundled into the file carries its licence with it, as those licences ask.
+// The list comes from what esbuild actually read, so a library added later cannot be missed.
+const libraries = new Set();
+for (const input of Object.keys(result.metafile.inputs)) {
+  const found = /(?:^|\/)node_modules\/((?:@[^/]+\/)?[^/]+)\//.exec(input);
+  if (found) libraries.add(found[1]);
+}
+const notices = [...libraries].sort().map((name) => {
+  const dir = join(root, "node_modules", name);
+  const meta = JSON.parse(readFileSync(join(dir, "package.json"), "utf8"));
+  const file = readdirSync(dir).find((entry) => /^licen[cs]e(\.md|\.txt)?$/i.test(entry));
+  if (!file) throw new Error(`${name} is bundled, and has no licence file to carry with it.`);
+  const text = readFileSync(join(dir, file), "utf8").replaceAll("*/", "* /").trim();
+  return `${meta.name} ${meta.version} (${meta.license})\n\n${text}`;
+});
+if (notices.length > 0) {
+  appendFileSync(
+    outfile,
+    `\n/*\nLibraries bundled into this file, and their licences.\n\n${notices.join("\n\n---\n\n")}\n*/\n`,
+  );
+}
 
 chmodSync(outfile, 0o755);

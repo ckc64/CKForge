@@ -39,6 +39,9 @@ export interface FileChange {
   content: string | Uint8Array;
   // Permission bits. Defaults to the file's current mode, or 0o644 for a new file.
   mode?: number;
+  // What the command saw at this path when it worked out the change: the content it read, or null for no file.
+  // When the path holds anything else by the time of writing, nothing in the transaction is written.
+  expect?: string | Uint8Array | null;
 }
 
 export interface Transaction {
@@ -92,6 +95,18 @@ export class JournalError extends Error {
   constructor(message: string) {
     super(message);
     this.name = "JournalError";
+  }
+}
+
+// A file is not what the command saw when it worked out its change, so the change could undo someone's work.
+export class ChangedOnDiskError extends Error {
+  constructor(path: string, expectedNone: boolean) {
+    super(
+      expectedNone
+        ? `${path} already exists. Nothing was written.`
+        : `${path} changed while CKForge was working on it. Nothing was written. Run the command again.`,
+    );
+    this.name = "ChangedOnDiskError";
   }
 }
 
@@ -453,6 +468,10 @@ function plan(root: string, tx: Transaction): Step[] {
 
   for (const change of tx.writes ?? []) {
     const before = readState(root, change.path);
+    if (change.expect !== undefined) {
+      const seen = change.expect === null ? null : Buffer.from(change.expect).toString("base64");
+      if ((before?.data ?? null) !== seen) throw new ChangedOnDiskError(change.path, change.expect === null);
+    }
     const data = Buffer.from(change.content).toString("base64");
     const after: FileState = { data, mode: change.mode ?? before?.mode ?? 0o644 };
     if (before && before.data === after.data && before.mode === after.mode) continue; // already as wanted

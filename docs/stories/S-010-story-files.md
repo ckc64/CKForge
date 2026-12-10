@@ -5,8 +5,8 @@ type: feature
 feature: ledger
 after: []
 priority: 1
-tests: [test/unit/story-file.test.ts, test/e2e/story-new.test.ts]
-status: Approved
+tests: [test/unit/story-file.test.ts, test/e2e/story-new.test.ts, test/unit/fsx.test.ts]
+status: Done
 ---
 
 ## Story

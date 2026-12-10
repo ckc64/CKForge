@@ -1,0 +1,81 @@
+// The approved gate settings, in .ckforge/approvals.json (TD-36, TD-37 item 1, TD-46 item 3).
+// Only the CLI writes this file, and only after a person confirms at a terminal. It is committed, so the approval
+// travels with the repo. It keeps the approved gates themselves, not only their hash, so that a later change can be
+// shown as a difference before anyone approves it.
+import type { Gate } from "./config.ts";
+import { readProjectFile } from "./fsx.ts";
+import { hashContent } from "./hash.ts";
+
+export const APPROVALS_PATH = ".ckforge/approvals.json";
+const APPROVALS_SCHEMA = 1;
+
+export interface GateApproval {
+  hash: string;
+  // The day of the approval, as YYYY-MM-DD.
+  date: string;
+  gates: Gate[];
+}
+
+export class ApprovalsError extends Error {
+  constructor(why: string) {
+    super(
+      `${APPROVALS_PATH} cannot be read (${why}). Approve the gates again with "ckforge gate approve" in a terminal.`,
+    );
+    this.name = "ApprovalsError";
+  }
+}
+
+const isObject = (value: unknown): value is Record<string, unknown> =>
+  typeof value === "object" && value !== null && !Array.isArray(value);
+
+// What a gate approval binds (TD-36): the gates in their order, each with its name, command and time limit.
+export function gatesHash(gates: Gate[]): string {
+  return hashContent(
+    JSON.stringify(gates.map(({ name, command, timeoutMinutes }) => ({ name, command, timeoutMinutes }))),
+  );
+}
+
+const isGate = (value: unknown): value is Gate =>
+  isObject(value) &&
+  Object.keys(value).sort().join(",") === "command,name,timeoutMinutes" &&
+  typeof value.name === "string" &&
+  typeof value.command === "string" &&
+  Number.isInteger(value.timeoutMinutes);
+
+// Reads the text of the file. Null when it records no approval of the gates.
+export function parseApprovals(text: string): GateApproval | null {
+  let data: unknown;
+  try {
+    data = JSON.parse(text);
+  } catch {
+    throw new ApprovalsError("it is not valid JSON");
+  }
+  if (!isObject(data) || data.schema !== APPROVALS_SCHEMA)
+    throw new ApprovalsError("it has no schema this CKForge reads");
+  if (Object.keys(data).some((key) => key !== "schema" && key !== "gates"))
+    throw new ApprovalsError("it holds something CKForge did not write");
+  const record = data.gates;
+  if (record === undefined || record === null) return null;
+  if (
+    !isObject(record) ||
+    typeof record.hash !== "string" ||
+    typeof record.date !== "string" ||
+    !Array.isArray(record.gates) ||
+    !record.gates.every(isGate)
+  )
+    throw new ApprovalsError("its record of the gates is not complete");
+  // A record that does not match itself was edited by hand, or damaged. It approves nothing.
+  if (gatesHash(record.gates) !== record.hash) throw new ApprovalsError("its hash does not match the gates it lists");
+  return { hash: record.hash, date: record.date, gates: record.gates };
+}
+
+// The file's text, as read, and the approval it holds. Both null when there is no file.
+export function readApprovals(root: string): { text: string | null; gates: GateApproval | null } {
+  const file = readProjectFile(root, APPROVALS_PATH);
+  if (!file) return { text: null, gates: null };
+  const text = file.content.toString("utf8");
+  return { text, gates: parseApprovals(text) };
+}
+
+export const approvalsText = (approval: GateApproval) =>
+  `${JSON.stringify({ schema: APPROVALS_SCHEMA, gates: approval }, null, 2)}\n`;

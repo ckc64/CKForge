@@ -6,7 +6,7 @@ feature: gates
 after: []
 priority: 1
 tests: [test/unit/config.test.ts, test/e2e/init-gates.test.ts, test/e2e/gate-approve.test.ts]
-status: Approved
+status: Done
 ---
 
 ## Story
