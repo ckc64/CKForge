@@ -1,0 +1,1082 @@
+# CKForge: Technical Decisions
+
+| | |
+|---|---|
+| Status | Decided by the CTO under delegated authority on 2026-12-10. The founder approved the v0.1 scope the same day, so no entry is waiting on scope. The founder can reopen any entry. TD-35 to TD-41 were added the same day, in answer to an independent review. TD-42 checks the plan against the founder's original brief. The founder gave the go ahead for M1 the same day. |
+| Date | 2026-12-10 |
+| Related | [ARCHITECTURE.md](ARCHITECTURE.md), [OPEN_QUESTIONS.md](OPEN_QUESTIONS.md) |
+
+Each entry gives the decision, why, what was rejected, and what it costs. Where a decision once rested on an open question, the entry says how it was resolved.
+
+## How decisions are made
+
+On 2026-12-10 the founder delegated technical and architectural decisions to the CTO role, which is the AI partner working in this repository.
+
+- **The CTO decides** technical questions, records each one here with the alternatives and the reason, and updates [OPEN_QUESTIONS.md](OPEN_QUESTIONS.md). A minor point gets a reasonable default and does not stop the work.
+- **The founder's approval is required** before changing the fundamental product vision, significantly reducing or expanding the agreed scope, anything that creates a legal or financial commitment, publishing or releasing, and any destructive operation.
+- **Decision criteria**, in the founder's order: technical correctness, maintainability, simplicity, reliability, extensibility, developer experience, long term sustainability, cost and implementation complexity.
+
+Status values used below:
+
+- **Decided.** Decided by the CTO under that rule. The founder can reopen any entry.
+- **Decided, scope approved.** The technical choice reduced the first release against the brief. The founder approved that on 2026-12-10.
+
+## Index
+
+| ID | Decision | Status |
+|---|---|---|
+| TD-01 | Three planes and one seam. The five layers become the content taxonomy. | Decided |
+| TD-02 | Enforcement lives in the CLI and on disk. Hooks are fast feedback and fail open. | Decided |
+| TD-03 | One npm package. No monorepo. | Decided |
+| TD-04 | TypeScript, ES modules, Node 22 or later, one bundled file, no runtime dependencies. | Decided |
+| TD-05 | Install by writing files tracked in a manifest. Not a plugin in v0.1. | Decided. Extended by TD-39. |
+| TD-06 | A pinned runtime is vendored into the project. | Decided |
+| TD-07 | Machine state in `.ckforge/`, human Markdown in a visible folder, in flight state local. | Decided |
+| TD-08 | The next step is always derived from disk by a router. | Decided |
+| TD-09 | Completion is gated on evidence the CLI observed. | Decided |
+| TD-10 | The Goal Loop is a protocol with limits, not an engine. | Decided |
+| TD-11 | Two tracks. Practices are not phases. Any phase can be entered from existing artifacts. | Decided, scope approved |
+| TD-12 | One subagent in v0.1. | Decided, scope approved |
+| TD-13 | Three hooks in v0.1. | Decided |
+| TD-14 | Token cost is a budget enforced by tests, not a skill. | Decided |
+| TD-15 | Approvals use native permission rules first, the guard second. | Decided |
+| TD-16 | Integrations are optional descriptors. None ship in v0.1. | Decided, scope approved |
+| TD-17 | Portability comes from open formats and one adapter seam. Second adapter deferred. | Decided. Extended by TD-40. |
+| TD-18 | Three test levels, built test first. | Decided |
+| TD-19 | No telemetry and no network at run time. | Decided |
+| TD-20 | Git is required in v0.1. | Decided |
+| TD-21 | Build CKForge. Do not adopt an existing kit. | Decided. Reviewed by the founder, not vetoed. A hands on check is scheduled (TD-41). |
+| TD-22 | Names and namespaces. | Decided |
+| TD-23 | Platforms: Node 22 or later, hooks written OS neutral from the first line. | Decided |
+| TD-24 | One workspace folder for human Markdown, with a collision rule. | Decided |
+| TD-25 | Story file format, and what is committed. | Decided |
+| TD-26 | Goal Loop scope and limits in v0.1. | Decided. Item 2 is superseded by TD-34. |
+| TD-27 | Verification rules: red, criterion kinds, fingerprint, baseline, flaky tests. | Decided. The fingerprint is redefined by TD-36. |
+| TD-28 | Git workflow: the CLI only reads git. | Decided. Unattended commits are tightened by TD-35. |
+| TD-29 | Output style is one setting. | Decided |
+| TD-30 | Compatibility policy for the agent platform. | Decided |
+| TD-31 | Scenario tests: four, capped, before releases. | Decided |
+| TD-32 | Order of the deferred capabilities. | Decided |
+| TD-33 | Designing around platform behaviour that is not confirmed. | Decided |
+| TD-34 | Two run modes as an attribute of every workflow skill: human in the loop and unattended. | Decided, at the founder's request. Hardened by TD-35 and TD-37. |
+| TD-35 | Limits and preconditions of an unattended run. | Decided, after review |
+| TD-36 | The fingerprint is a content hash. Evidence and approvals are bound to spec and gate settings. | Decided, after review |
+| TD-37 | Tests and verification settings are protected by the CLI. | Decided, after review |
+| TD-38 | Three evidence categories, and a precise statement of what Done claims. | Decided, after review |
+| TD-39 | Recovery: interrupted operations, a lost manifest, safe uninstall. | Decided, after review |
+| TD-40 | The adapter contract, neutral events and a capability map. | Decided, after review |
+| TD-41 | Build order inside v0.1, and a hands on check of the prior art. | Decided, after review |
+| TD-42 | The plan reconciled with the founder's original brief. | Decided. Its one open point was answered by the founder (TD-43). |
+| TD-43 | A goal can be a group of stories: optional `feature` and `points`, progress per feature. | Decided by the founder (OQ-36) |
+
+---
+
+<a id="td-01"></a>
+## TD-01. Three planes and one seam
+
+**Decision.** Organise CKForge as content (what the agent reads), control (the CLI) and state (files that persist), with one adapter seam to the agent. The five layers in the brief describe the content plane.
+
+**Why.** The five layers are one platform's extension points. They have no place for state, the deterministic program, or the installer, which is where the product's value and risk are.
+
+**Rejected.** Building around the five layers as given. It would produce a prompt pack shaped like Claude Code.
+
+**Cost.** The brief's vocabulary changes slightly. The mapping is in ARCHITECTURE.md section 2.
+
+<a id="td-02"></a>
+## TD-02. Enforcement in the CLI, feedback in hooks
+
+**Decision.** Anything that must be true is checked by the CLI against files. Hooks only give early feedback and exit successfully on their own errors.
+
+**Why.** Hooks differ between agents, change between versions, are skipped in some run modes, and a failing hook must never block someone's work. The reference loop already uses this pattern: its guard fails open and a hard check runs before merge.
+
+**Rejected.** Hooks as the enforcement point. It would make correctness depend on one platform's hook behaviour.
+
+**Cost.** Some violations are caught at the next CLI call instead of at the moment they happen.
+
+<a id="td-03"></a>
+## TD-03. One package, no monorepo
+
+**Decision.** A single npm package named `ckforge` with internal folders for `cli`, `core`, `adapters` and `content`.
+
+**Why.** One maintainer, one release train, one thing to version. `npx` starts faster with one small package. Module boundaries inside one package give the same separation without workspace tooling.
+
+**Rejected.** A monorepo with packages per adapter and per integration. It adds a build graph, cross package versioning and release tooling before there is a second thing to release.
+
+**Revisit when.** A second artifact must be published on its own schedule, such as an adapter maintained by someone else, or a documentation site.
+
+<a id="td-04"></a>
+## TD-04. TypeScript, Node 22 or later, one bundled file, no runtime dependencies
+
+**Decision.**
+
+| Item | Choice |
+|---|---|
+| Language | TypeScript, strict mode, ES modules |
+| Minimum Node | 22, the oldest release line still maintained at the time of writing. Expect to raise the floor to 24 when 22 reaches end of life in 2027. |
+| Output | One readable, unminified JavaScript file |
+| `dependencies` in the published package | None |
+| Bundled at build time | At most two small libraries: a YAML parser (story front matter) and a format preserving JSON editor (`settings.json`) |
+| Argument parsing, prompts, file globbing, hashing, test runner | Node built ins |
+| Lint and format | One tool, development only |
+
+**Why.** The reference loop is about 4,000 lines of Node with no dependencies and built in tests. It shows the approach is enough. A tool that people run through `npx` inside their repo should have the smallest possible supply chain. Bundling means the two libraries are fixed at build time and nothing is fetched at install.
+
+**Rejected.**
+- A CLI framework and a prompt library. Built ins cover ten commands and a few confirmations.
+- Writing a YAML subset parser by hand. A classic source of bugs.
+- A richer test runner. Nice to use, but one more moving part. Revisit if the built in runner slows the work.
+
+**Cost.** Slightly more code for argument parsing and prompts. A bundled file is harder to audit than source, which is why it stays unminified.
+
+**Resolved.** Node floor and operating systems in TD-23. Story format in TD-25, which confirms the YAML parser.
+
+<a id="td-05"></a>
+## TD-05. Files tracked in a manifest, not a plugin
+
+**Decision.** `init` writes namespaced files into the repo and records each in a manifest with an ownership class (managed, seeded, merged) and a hash. Update and uninstall work from the manifest.
+
+**Why.**
+
+| | Files plus manifest | Claude Code plugin |
+|---|---|---|
+| Works for other agents | Same mechanism for all | Each agent has its own packaging |
+| Teammates | Arrives with `git pull` | Each person installs once per clone, even when the plugin is enabled in committed settings |
+| Visible in review | Yes, plain files in the diff | No, lives outside the repo |
+| Project can adjust content | Yes | No |
+| Update and uninstall | We build and test it | The platform does it |
+| Hooks | Merged into `settings.json` (the delicate part) | Shipped in the plugin, no merge |
+| Matches `npx ckforge init` | Yes | The command becomes a thin wrapper |
+
+The decisive points are portability and that content arrives with the repo.
+
+**Rejected for v0.1.** Plugin only. Also a hybrid with hooks in a plugin and the rest as files, which has two mechanisms to explain and test.
+
+**Cost.** We own safe install, update and uninstall. That is the whole of M1. The `settings.json` merge must be reversible.
+
+**Revisit when.** M1 shows the merge cannot be made reliable, or users ask for a plugin. A plugin channel is a "could have".
+
+**Resolved.** Decided as written. This was OQ-05.
+
+**Extended by TD-39,** which says how an interrupted operation is recovered, and what `uninstall` does when the manifest is missing or wrong.
+
+<a id="td-06"></a>
+## TD-06. Vendored, pinned runtime
+
+**Decision.** `init` copies one JavaScript file to `.ckforge/bin/ckforge.mjs`. Hooks and skills call `node .ckforge/bin/ckforge.mjs`. `npx ckforge <command>` hands over to that file when it exists, so everyone on a project runs the version the project installed.
+
+**Why.**
+
+| Option | Problem |
+|---|---|
+| `npx ckforge` on every hook | Slow start, needs the network on a cold cache, version can differ per machine |
+| Dev dependency | Only works in Node projects |
+| Global install | Version differs per machine. An extra setup step for each person |
+| **Vendored file** | A build artifact is committed to the user's repo |
+
+Precedent: the Gradle wrapper, the Maven wrapper and Yarn's committed release file all solve the same problem this way.
+
+**Cost.** A file of roughly 100 to 300 KB in the user's repo, changed on each update. It runs automatically through hooks, so changes to it in a pull request deserve review. `doctor` verifies its hash.
+
+**Resolved.** Decided as written. This was OQ-04.
+
+<a id="td-07"></a>
+## TD-07. Where state lives
+
+**Decision.**
+
+| What | Where | In git |
+|---|---|---|
+| Config, manifest, runtime | `.ckforge/` | Yes |
+| Checkpoints, gate logs, armed loop, handoff | `.ckforge/local/` | No |
+| Stories, memory, decisions | A visible folder, `docs/` by default, configurable | Yes |
+| Final verification record of a story | A block inside the story file, written at Done | Yes |
+
+**Why.** Markdown tools do not show dot folders, so human files must be visible to be useful in Obsidian or any editor. In flight state is bulky and changes constantly (the reference loop's state folder has over 300 files), so committing it would bury real diffs. The small final record gives history and sharing without the noise.
+
+**Rejected.** Everything under `.ckforge/` (invisible to Markdown tools). Everything committed (noise, merge conflicts between branches). Everything local (nothing survives a fresh clone).
+
+**Cost.** A fresh clone has the stories and their final records but no local evidence. Status on that machine is "recorded, not re-verified here" until a gate runs or CI confirms.
+
+**Resolved.** The folder rule is in TD-24 and the story format in TD-25.
+
+<a id="td-08"></a>
+## TD-08. A router derives the next step from disk
+
+**Decision.** `ckforge next` is a pure function of the story files, the local checkpoint and git. Skills and hooks ask it. The agent never works out progress from the conversation.
+
+**Why.** This is the core of the reference loop and the reason it survives context clears. It also makes the behaviour testable as a table of cases.
+
+**Rejected.** A progress file the model maintains. A task list held in the conversation.
+
+**Cost.** Every new phase or rule needs a router case and a test.
+
+<a id="td-09"></a>
+## TD-09. Completion is gated on observed evidence
+
+**Decision.** A story reaches Done only through `ckforge story done`, which requires: a locked spec that has not changed, the story's tests seen failing then passing, every project gate passing on the current fingerprint with no new failures against the baseline, every criterion covered by a named test or signed off by a person in a terminal, and no open critical or high review finding.
+
+**Why.** Each condition closes a specific way an agent can be wrong while sounding right. The table is in ARCHITECTURE.md section 7.
+
+**Rejected.**
+- Trusting the agent's summary, with strong wording in the instructions. Instructions are context, not enforcement.
+- A second model judging the transcript. It judges what was said, not what happened.
+- Cryptographic signing of evidence. The agent has the same file access as the CLI, so a local signature proves little. CI is the honest answer.
+
+**Cost.** Friction on small changes. Mitigated by story types that are exempt from the red observation and by manual sign off. The claim must stay honest: this stops carelessness, not forgery.
+
+**Resolved.** The detailed rules are in TD-26 (fix attempts) and TD-27 (red rule, criterion kinds, baseline, flaky tests).
+
+<a id="td-10"></a>
+## TD-10. The Goal Loop is a protocol with limits
+
+**Decision.** Route, act, record, route again, until Done, Blocked, Waiting or Budget. Built from the router, one skill and an optional stop gate. One fix attempt per failed gate by default. A repeated failure with no recorded progress blocks.
+
+**Why.** The brief rules out a custom execution engine, and none is needed. The platform already runs the agent. What it lacks is a deterministic answer to "what next" and "are we done".
+
+**Rejected.** An orchestrator process that drives the agent. A loop with no cap. Relying only on the native `/goal`, whose judge reads the transcript and cannot run tools.
+
+**Cost.** In interactive mode the loop depends on the skill being followed. The stop gate reduces that. The CLI gate removes any effect on correctness.
+
+**Resolved.** Scope and limits are in TD-26. The comparison with the native `/goal` is a scheduled test in M3a. The founder confirmed the meaning of the term on 2026-12-10 and asked for unattended running in v0.1 (TD-34).
+
+<a id="td-11"></a>
+## TD-11. Two tracks
+
+**Decision.** A definition track (discovery to stories, with the user) and a delivery track (one story through the loop). TDD, testing and debugging are practices inside delivery, not steps after it. Each phase checks for artifacts, not for earlier phases.
+
+**Why.** A twelve step line forces a PRD onto a bug fix and treats testing as something that happens after coding, which contradicts TDD as the default.
+
+**Cost.** The lifecycle picture in the brief changes. v0.1 ships the delivery track and one planning skill.
+
+**Scope approved.** The founder approved shipping the definition track in v0.2 on 2026-12-10 (OQ-14).
+
+<a id="td-12"></a>
+## TD-12. One subagent in v0.1
+
+**Decision.** Ship one subagent: a read only reviewer with a fresh context. Product analyst, architect, developer, test engineer and debugger are not subagents.
+
+**Why.** A subagent earns its cost in two cases: the work would flood the main context, or the judgement must be independent of the author. Review is both. The other roles fail on facts about the platform: subagents cannot ask the user questions, so interactive roles cannot live there; they start without the session's context, so debugging there starts blind; and they do not start with the project's skills loaded unless these are named for preloading.
+
+**Rejected.** Six personas. They add always loaded descriptions and fresh contexts without adding capability.
+
+**Revisit when.** Parallel lanes arrive. Then a builder subagent per lane is justified, as in the reference loop.
+
+**Scope approved.** Six roles were named in the brief. The founder approved shipping one on 2026-12-10 (OQ-14).
+
+<a id="td-13"></a>
+## TD-13. Three hooks in v0.1
+
+**Decision.**
+
+| Hook | Event | Does |
+|---|---|---|
+| Digest | Session start | Prints `status --brief`. |
+| Guard | Before tool use | Denies writes to protected paths, asks on the approval list, fails open on its own errors. In unattended mode it denies where it would ask, and the loop blocks (TD-34). |
+| Stop gate | Stop | Silent unless a loop is armed. Then continues the loop if an action remains. |
+
+**Why not the others in the brief.**
+
+| Proposed hook | Why not |
+|---|---|
+| Run tests after edits | Slow, and floods the context. Gates run at defined points through the CLI. |
+| Format after edits | The project's formatter already does this. Opt in later. |
+| Progress updates | A side effect of CLI commands, not a hook. |
+| Session summary | Needs a model. Done by the handoff skill while the context is live. |
+
+**Facts relied on.** Session start output is injected up to 10,000 characters. A Stop hook can block with a reason, does not run on user interrupt, and the platform ends the turn after eight consecutive continuations. Checked against the documentation on 2026-12-10.
+
+<a id="td-14"></a>
+## TD-14. Token cost is a budget enforced by tests
+
+**Decision.** Fixed overhead of about 1,200 tokens per session, with a budget per item and a test in CI that fails when content grows past it. No token optimisation skill.
+
+**Why.** A measurable limit on our own content is the only token claim we can prove. Advice to the model about frugality costs tokens and cannot be verified.
+
+**Cost.** Skill descriptions must be short (about 300 characters each), which takes editing effort.
+
+<a id="td-15"></a>
+## TD-15. Approvals: native rules first
+
+**Decision.** A policy in `config.json` with three classes (never, approval, standing authorisation) is rendered into the agent's own ask and deny rules. The guard hook covers what prefix matching misses. CKForge never merges, never force pushes and never pushes to the default branch.
+
+**Why.** The platform's rules are evaluated by the platform and survive our bugs. Its documentation states that prefix matching is not a security boundary, so the guard is needed as well, and a sandbox is recommended for real isolation.
+
+**Resolved.** Git workflow in TD-28. Bypass mode in TD-33.
+
+<a id="td-16"></a>
+## TD-16. Integrations are optional descriptors
+
+**Decision.** An integration is a small descriptor: what it provides, how to detect it, tested versions, what enabling writes, what it conflicts with. Nothing is enabled by default. None ship in v0.1.
+
+**Why.** Every integration is a standing compatibility cost against someone else's releases. The reference loop works with none of them. Users who do not have a tool should pay nothing for it, in tokens or in risk.
+
+**What is known about the candidates.** This table is filled from research on 2026-12-10 and must be checked again before each integration is built.
+
+| Candidate | What it is | How it attaches to Claude Code | Licence | Note for CKForge |
+|---|---|---|---|---|
+| MCP (generic) | The open protocol for tools | Project MCP config | Open | CKForge needs no MCP server of its own. |
+| GitHub | Pull requests, CI status | The `gh` CLI | | First integration to build (v0.2). No MCP server needed. |
+| RTK (`rtk-ai/rtk`) | A Rust CLI that shortens command output | Its own installer adds a hook before tool use that rewrites shell commands (`git status` becomes `rtk git status`) | Apache-2.0, with a source available engine. An Apache only build exists. | **Shares our hook point.** It depends on a hook rewriting the command. There are user reports of that rewrite being dropped when several hooks match the same call. Our guard also matches shell calls, so this must be tested before we claim compatibility. |
+| Serena (`oraios/serena`) | Symbol level code navigation through language servers | MCP server | GPL-3.0 for the application | We would only detect and configure it, never bundle it. Overlaps with CodeGraph. |
+| CodeGraph | **The name is ambiguous.** The most used project by a wide margin is `colbymchenry/codegraph`: a code graph in a local SQLite index | MCP server, plus a section it adds to `CLAUDE.md` and a permission entry | MIT | Confirm which project is meant (OQ-19). It edits `CLAUDE.md`, which CKForge deliberately does not. |
+| Headroom (`headroomlabs-ai/headroom`) | A Python layer that compresses context | Starts a local proxy and launches the agent through it with a custom API base URL. Also ships an MCP server | Apache-2.0 | **Different trust level.** It sits between the agent and the model provider. Overlaps with RTK. There is an open report of the large context window being lost behind a custom base URL. Lowest priority, and only ever by explicit user choice. |
+| Obsidian | A Markdown vault application | Opens the visible docs folder | | Needs almost nothing. See TD-07. |
+
+**Conflicts to declare in descriptors.** RTK and Headroom both compress tool output, at different layers. Serena and CodeGraph both add code navigation tools that overlap each other and the agent's built ins. Headroom can install Serena itself. Stacking these without thought costs tokens instead of saving them.
+
+**Suggested order when the time comes.** GitHub, then RTK (after the hook test above), then Serena or CodeGraph (one, not both by default), then Headroom.
+
+**Resolved.** The order is in TD-32 and hook coexistence in TD-33. **Scope approved.** The founder approved shipping no integrations in v0.1 on 2026-12-10 (OQ-14).
+
+**Six more candidates** come from the founder's original brief and are not yet researched: Caveman, Ponytail, TokenEconomizer, TOON, MarkItDown and CCUsage. See TD-42.
+
+<a id="td-17"></a>
+## TD-17. Portability through open formats and one seam
+
+**Decision.** Write content to the open formats (`AGENTS.md` for instructions, `SKILL.md` for skills). Keep core free of agent knowledge. Build one adapter. Recommend Codex as the second.
+
+**Why.** Content that follows the standards moves between agents with little change. What differs is hooks and subagents, and TD-02 means correctness does not depend on them. An abstraction designed with one implementation is usually wrong, so the interface stays a sketch until the second adapter exists.
+
+**Why Codex second.** The reference loop already keeps its skills and guard usable from Codex by hand, with a test that checks parity. That is direct evidence of need and a ready comparison.
+
+**Agent snapshot.** Filled from research on 2026-12-10. Check again when each adapter is built.
+
+| Agent | Instructions | Skills folders it reads | Hook before tool use that can block | Turn end hook that can force a continue | Subagents | Hook config |
+|---|---|---|---|---|---|---|
+| Claude Code | `CLAUDE.md`, `.claude/rules/`. Reads `AGENTS.md` only when no `CLAUDE.md` exists. | `.claude/skills/`. No shared folder confirmed. | Yes | Yes (`Stop`, block with a reason) | Yes. Cannot ask the user. | `.claude/settings.json` |
+| Codex | `AGENTS.md` | `.agents/skills/` | Yes | Yes (`Stop`, block with a reason) | Yes (`.codex/agents/*.toml`) | `.codex/hooks.json` |
+| Cursor (its documentation now uses the name Grok Build and keeps the `.cursor/` paths) | `AGENTS.md`, `.cursor/rules/` | `.agents/skills/`, `.cursor/skills/`, and also `.claude/` | Yes | Yes (follow up message, loop limit 5 by default) | Yes (also reads `.claude/agents/`) | `.cursor/hooks.json`. Also loads Claude Code hooks. |
+| OpenCode | `AGENTS.md`, with `CLAUDE.md` as fallback | `.opencode/skills/`, `.claude/skills/`, `.agents/skills/` | Through a JavaScript plugin | None documented | Yes | `.opencode/plugins/` |
+| Gemini CLI | `GEMINI.md`. `AGENTS.md` only through a setting. | `.gemini/skills/`, `.agents/skills/` | Yes | Yes (deny after the agent turn forces a retry) | Yes | `.gemini/settings.json` |
+
+What this snapshot says:
+
+1. **`.agents/skills/` is the shared convention.** All four other agents read it. Claude Code is the exception. A second adapter is mostly "also write the skills there" plus that agent's hook file.
+2. **Cursor and OpenCode already read `.claude/skills/`.** Part of the Claude Code output may work there unchanged. Worth one quick test before any adapter is written.
+3. **Stop hooks exist on three of the four.** The stop gate is more portable than expected. OpenCode is the gap, and TD-02 covers it.
+4. **Two of the brief's targets are moving.** Research reports that Cursor was renamed Grok Build at the end of November 2026, and that Gemini CLI's documentation says it was replaced by Antigravity CLI for unpaid and consumer users in June 2026. Both should be confirmed before either adapter is planned (OQ-20). This is a good reason not to build adapters early.
+
+**Resolved.** Codex is second (TD-32).
+
+**Extended by TD-40,** which fixes the adapter's contract now, so that the first adapter is built to it. The shape of the interface stays a sketch.
+
+<a id="td-18"></a>
+## TD-18. Three test levels, test first
+
+**Decision.** Unit tests for pure core modules. End to end tests that run the real CLI in temporary git repos built from fixtures. A few scenario tests that run the agent headless and assert on the files it leaves. Plus a budget test for token counts. Core and CLI are built test first.
+
+**Why.** The installer and the ledger are deterministic and must be exact, which suits TDD. Content cannot be unit tested, so it gets scenarios and real use.
+
+**Fact relied on.** The agent's headless mode runs project hooks, and its bare mode skips them. Scenarios that test hooks must not use bare mode.
+
+**Cost.** Scenario tests spend real tokens and are slower, so they run before releases, not on every change.
+
+**Resolved.** TD-31. The founder accepted a small fixed cap, set at 3 US dollars per scenario (OQ-23).
+
+<a id="td-19"></a>
+## TD-19. No telemetry, no network at run time
+
+**Decision.** The runtime never opens a network connection. No usage data is collected. Only `init` and `update` reach the registry, through `npx`.
+
+**Why.** The tool runs inside private repos through automatic hooks. Any network behaviour there needs a level of trust a new project has not earned. It also keeps hooks fast and usable offline.
+
+**Cost.** No usage data to guide priorities. Feedback comes from issues and from dogfooding.
+
+**Resolved.** Decided as written. This was OQ-24.
+
+<a id="td-20"></a>
+## TD-20. Git is required in v0.1
+
+**Decision.** `init` refuses to run outside a git repository.
+
+**Why.** Fingerprints, baselines, the "one reviewable commit" install and the final undo all rest on git. Supporting no version control means a second, weaker implementation of each.
+
+**Cost.** Excludes a small number of projects. Stated clearly in the README.
+
+---
+
+Decisions TD-21 to TD-33 were made on 2026-12-10 after the founder delegated technical decisions. Each one closes one or more entries in [OPEN_QUESTIONS.md](OPEN_QUESTIONS.md).
+
+<a id="td-21"></a>
+## TD-21. Build CKForge. Do not adopt an existing kit
+
+**Closes.** OQ-31.
+
+**Decision.** Build CKForge as its own package. Treat GSD Core and `bmad-loop` as prior art to learn from, not as a base.
+
+**Alternatives.**
+
+| Option | Assessment |
+|---|---|
+| Adopt GSD Core as it is | It brings a complete planning method and its own document tree. Its strongest code gate covers the red phase, and phase verification is done by a model. The original repository was archived in mid 2026 and work continued under a new organisation, which is a sustainability question. The founder would trade a working loop for someone else's method. |
+| Adopt BMAD with `bmad-loop` | An external Python orchestrator in early beta, tied to one method. It conflicts with three constraints in the brief: no execution engine, a Node toolchain, and working inside the agent's own session. |
+| Build CKForge on top of one of them | Inherits their method and their release schedule. The parts that make CKForge different (manifest installer, story level gate, spec lock) would still have to be written. |
+| **Build standalone** | The most work, in a crowded field. Fits the founder's proven loop and keeps the dependency surface at zero. |
+
+**Why.** The product is the founder's own loop made installable. Neither alternative can carry that without replacing its method.
+
+**Cost and honesty.** This rests on documentation research. Neither tool was run. Two follow ups reduce that risk: before the gate is designed in M2, read how GSD Core parses test reports and how its guards block, and record what to borrow. If real use during M4 shows one of them is plainly better, that goes to the founder as a vision question.
+
+**Limit of authority.** Building is what the brief directs, so this needs no approval. Deciding not to build would change the vision and would be the founder's call.
+
+**Founder review.** Shown to the founder on 2026-12-10. Not vetoed.
+
+**Hands on check.** The independent review of 2026-12-10 pointed out, as this entry does, that the decision rests on reading and not on use. TD-41 schedules a one day hands on comparison before M2. Its result is recorded here.
+
+<a id="td-22"></a>
+## TD-22. Names and namespaces
+
+**Closes.** OQ-03. Sets the fallback for OQ-01.
+
+**Decision.** The command is `ckforge`. The machine folder is `.ckforge/`. Every skill and subagent carries the prefix `ckf-`. The package name is `ckforge`. If that name is taken at publish time, publish a scoped package whose binary is still `ckforge`. `package.json` stays `"private": true` until a release is approved, so an accidental publish is impossible.
+
+**Alternatives.**
+
+| Option | For | Against |
+|---|---|---|
+| No prefix | Shortest to type | Collides at once. Real projects already have skills called `debug`, `next`, `gate` and `test`. The reference loop does. |
+| `ck-` | Very short | Too likely to collide with other tools. |
+| `ckforge-` | Unmistakable | Long for something typed many times a day. |
+| **`ckf-`** | Short and distinctive | Slightly cryptic on first sight. |
+
+**Cost.** With a scoped package the first command becomes `npx @scope/ckforge init`, which differs from the brief. The name was checked on 2026-12-10 at the founder's request. The public registry returned "not found", so `ckforge` was free on that date. A free name is not a reserved one (OQ-34).
+
+<a id="td-23"></a>
+## TD-23. Platforms
+
+**Closes.** OQ-06.
+
+**Decision.** Node 22 or later (TD-04). macOS and Linux are supported in v0.1. Hooks and the runtime are written OS neutral from the first line: invoked as `node <file>`, no shell syntax inside hook commands, paths through Node's path module, no reliance on symlinks or POSIX permissions. A Windows CI job runs from M1 as informational and becomes required in v0.3.
+
+**Alternatives.**
+
+| Option | For | Against |
+|---|---|---|
+| Windows required in v0.1 | Widest reach on day one | Doubles the fixture and debugging work before there is one user. |
+| Ignore Windows until v0.3 | Cheapest now | Shell and path habits get baked into every hook and must be rewritten. |
+| **Portable habits now, informational CI** | Costs almost nothing when started on day one. Drift is visible early. | One more CI job, and some failures to triage. |
+
+<a id="td-24"></a>
+## TD-24. One workspace folder for human Markdown
+
+**Closes.** OQ-07.
+
+**Decision.** One configurable root, `paths.workspace`, default `docs`. Stories live in `<workspace>/stories/` and memory in `<workspace>/memory/`. If either subfolder already exists with content, `init` proposes `docs/ckforge/` as the workspace and shows that in the plan. An existing PRD or architecture document is adopted by path, wherever it is.
+
+**Alternatives.**
+
+| Option | For | Against |
+|---|---|---|
+| Always `docs/ckforge/` | Never collides | Buries stories a level deeper and makes them look like tool internals. |
+| `.ckforge/` | Everything in one place | Invisible to Markdown tools. Rejected in TD-07. |
+| Ask every time | Full control | One more prompt on every install. |
+| **Default `docs`, move on collision** | Predictable in a new project, safe in an existing one | Two possible layouts to document. |
+
+**Why the trigger is a collision.** "The folder has content" is a judgement. "The target subfolder exists" is a fact the installer can test.
+
+<a id="td-25"></a>
+## TD-25. Story file format, and what is committed
+
+**Closes.** OQ-09.
+
+**Decision.** A story is one Markdown file with YAML front matter and a criteria table. Front matter fields in v0.1: `id`, `title`, `type`, `after`, `priority`, `tests`, `status`. The CLI is the only writer of `status` and of the record block at the end of the file. The file is parsed with a bundled YAML library and checked against a strict schema. Unknown fields are rejected. The final record is committed with the story. Checkpoints and logs stay local. The gate schema in config reserves an optional `when` list of path patterns per gate, implemented in v0.3.
+
+**Alternatives.**
+
+| Option | For | Against |
+|---|---|---|
+| Bold header lines read by pattern, as in the reference loop | No parser | Not a standard. No other tool reads it. |
+| A JSON file beside each story | Exact | Two files that drift apart. Unpleasant to read. |
+| A hand written YAML subset parser | No dependency | A well known source of bugs. |
+| **Front matter with a bundled parser** | The format agents, GitHub and Obsidian already understand. Skill files use the same convention. | One bundled library, within the TD-04 allowance. |
+
+**Cost.** A field the CLI owns sits in a file agents edit. The guard hook and a hash check in the CLI both cover it.
+
+**Added by TD-42.** `priority` is an integer, and 1 is the highest. Until the CLI exists, `status` in CKForge's own stories is kept by hand. Two optional fields, `feature` and `points`, were added by TD-43.
+
+<a id="td-26"></a>
+## TD-26. Goal Loop scope and limits in v0.1
+
+**Closes.** OQ-10, OQ-17, and the technical part of OQ-08.
+
+**Decision.**
+
+1. The goal is one story's approved criteria. After Done, `next` names the next eligible story by priority and dependencies, so a backlog is worked in order without a separate queue file.
+2. ~~v0.1 is interactive only. Unattended ticks arrive in v0.3, after standing authorisations exist.~~ Superseded on 2026-12-10. The founder asked for both modes in v0.1. See TD-34.
+3. One fix attempt per failed gate by default (`loop.maxFixAttempts`), then block. A repeat of the same failure with no recorded progress blocks whatever the setting.
+4. CKForge ships its own stop gate in v0.1, active only while a loop is armed. It is compared with the native `/goal` in M3a and removed if the native feature proves as reliable.
+
+**Alternatives.**
+
+| Option | For | Against |
+|---|---|---|
+| Unattended in v0.1 | The reference loop's most valuable mode | Needs trusted gates and standing authorisations first. Unattended running on an unproven engine risks wasted tokens and wrong commits. |
+| A separate queue file, as in the reference loop | Easy to reorder by hand | A second source of truth that can drift from the story files. |
+| A higher attempt cap | Fewer interruptions | More thrashing, and more temptation to loosen a test. |
+| Native `/goal` only | No code to maintain | Its judge reads the transcript and cannot check the disk. |
+
+**The founder's answer, 2026-12-10.** The definition is confirmed (OQ-08). One change: unattended running is wanted in v0.1, beside human in the loop. TD-34 records how.
+
+<a id="td-27"></a>
+## TD-27. Verification rules
+
+**Closes.** OQ-11, OQ-12, OQ-13.
+
+**Decision.**
+
+| Rule | v0.1 |
+|---|---|
+| Red before green | Required for story types `feature` and `fix`. Exempt: `refactor`, `chore`, `docs`, which rely on the full gate and the review. The type is part of the locked spec, so it cannot be changed quietly to skip the rule. |
+| What counts as red | The story's test files, run through the project's test command, exit with a failure. v0.1 trusts exit codes. |
+| Criterion kinds | `test` and `manual`. A manual criterion may carry a note and paths to evidence the agent gathered. A person still signs off in a terminal. `driven` becomes a kind of its own in v0.2. |
+| Fingerprint | A hash of the content of the working tree. Defined in TD-36, which replaces the first definition (the current commit plus a hash of the diff), because that one changed on every commit. |
+| Baseline | Records checks that fail before a story starts. A story may not add failures. Refreshed only by a person in a terminal. |
+| Flaky tests | No automatic retry. A failure blocks and a person decides. |
+| Slow suites | A time limit per gate, configurable. A timeout is a failure. |
+
+**Alternatives considered.**
+
+| Choice | Rejected option | Why rejected |
+|---|---|---|
+| Red rule | Required for every type | Makes refactors and docs awkward and invites fake tests written only to satisfy the rule. |
+| Red rule | Recorded, never required | The claim "TDD by default" becomes impossible to verify. |
+| Evidence of red | Parse test reports for counts and names | Richer, but one parser per test runner. Exit codes are universal. Revisit after studying GSD Core's approach (TD-21). |
+| Flaky tests | Retry automatically | Hides real intermittent bugs and teaches the loop that a failure is negotiable. |
+| Criterion kinds | `driven` in v0.1 | It matters for mobile and visual work, but needs an evidence store and a way to judge artifacts. The manual kind with evidence paths bridges the gap. |
+
+**Cost.** In v0.1, behaviour that only shows in a running app is signed off by a person.
+
+<a id="td-28"></a>
+## TD-28. Git workflow
+
+**Closes.** OQ-18.
+
+**Decision.** v0.1 creates no branches, commits, pushes or pull requests on its own. The CLI only reads git. In human in the loop mode the agent asks before committing. In unattended mode it commits only under the project's standing authorisation, and not on the default branch unless a second setting allows it (TD-34). One branch per story is recommended and not required. Attribution lines in commits are a project setting. CKForge imposes no default and removes nothing.
+
+**Alternatives.**
+
+| Option | For | Against |
+|---|---|---|
+| The CLI commits at Done | One clean commit per story | Takes over a decision that belongs to the developer. A wrong commit on a shared branch is hard to take back. |
+| Enforce a branch per story | Clean isolation | Breaks trunk based teams and is heavy for a one line fix. |
+| A worktree per story, as in the reference loop | Strong isolation, allows parallel work | Too much machinery for the first release. |
+| **Read only** | Least surprise in an existing repo. Cannot damage history. | The developer does the git steps, or approves them. |
+
+<a id="td-29"></a>
+## TD-29. Output style is one setting
+
+**Closes.** OQ-15.
+
+**Decision.** A `style` key in config names an optional voice. When it is set, one short block is added to the constitution. It is unset by default. Skills never carry style text. CKForge ships a plain language preset that can be switched on. Planned for v0.2.
+
+**Alternatives.**
+
+| Option | For | Against |
+|---|---|---|
+| A style block in every skill, as in the reference loop | Always applied | Costs tokens on every skill load and must be kept in sync by hand. |
+| The agent platform's own output style feature | Native | Different on every agent. |
+| No support | Simplest | The founder's projects use a voice today. |
+
+<a id="td-30"></a>
+## TD-30. Compatibility policy for the agent platform
+
+**Closes.** OQ-26.
+
+**Decision.** Each release states the lowest and highest Claude Code versions it was tested against. `doctor` warns outside that range and never blocks. All knowledge of platform formats sits in the adapter module. A scenario run against the newest platform version is part of every release. When a platform change breaks a hook, the fix is a patch release. Correctness holds in the meantime because of TD-02.
+
+**Alternatives.** Pinning exact versions is safe and unusable, because the platform updates itself. Stating no range is no work, and then users cannot tell breakage from misuse.
+
+<a id="td-31"></a>
+## TD-31. Scenario tests
+
+**Closes.** The design part of OQ-23.
+
+**Decision.** Four scenarios: the done path, the blocked path, resume after a clear, and an unattended run that must stop at a human gate. They run headless before a release and on demand, never on every commit. Each run passes a spend cap to the agent's own budget option. Results go in the release notes.
+
+**Alternatives.**
+
+| Option | For | Against |
+|---|---|---|
+| No scenario tests | Free | Content regressions are found by users. |
+| On every commit | Thorough | Cost grows with every change, and results vary from run to run. |
+| Replay recorded transcripts | Cheap and repeatable | Does not test how the real model behaves, which is the point. |
+
+**Spend cap.** The founder accepted a small fixed cap on 2026-12-10. It is set at 3 US dollars per scenario, so at most 12 per release run, on the founder's usual development account. The founder can change the number at any time.
+
+<a id="td-32"></a>
+## TD-32. Order of the deferred capabilities
+
+**Closes.** OQ-19, OQ-20, OQ-22, OQ-25, OQ-27, OQ-28.
+
+**Decision.**
+
+| Capability | When | Starts when |
+|---|---|---|
+| Opening the docs folder as an Obsidian vault | v0.1, by design | Nothing more until someone asks. |
+| Pull request flow through `gh` | v0.2 | v0.1 has shipped. |
+| Codex adapter | v0.3 | The single story loop is stable in two projects. |
+| Path mapped gates and gate lists per package for monorepos | v0.3 | The first project that needs them. The config schema is reserved now (TD-25). |
+| Parallel lanes in worktrees | Not before v0.3 | Unattended mode is trusted. |
+| RTK descriptor | v0.4 | The hook coexistence test passes (TD-33). |
+| One code navigation descriptor, Serena or CodeGraph | v0.4 | "CodeGraph" is taken to mean `colbymchenry/codegraph` unless the founder says otherwise. |
+| Issue tracker sync | After the pull request flow | |
+| Headroom descriptor | Later | Only by a user's explicit choice, because it places a proxy between the agent and the model provider. |
+| Cursor, OpenCode, Gemini CLI adapters | Later | Each product's status is checked again first. Two of them were reported as renamed or replaced in 2026. |
+
+**Why this order.** Each item either depends on the one before it or waits for evidence that someone needs it.
+
+<a id="td-33"></a>
+## TD-33. Designing around platform behaviour that is not confirmed
+
+**Closes.** OQ-29, OQ-30, OQ-32 as questions. Each becomes a scheduled test.
+
+**Decision.** Where the documentation is silent, the design must not depend on the answer, and a test is put on the roadmap.
+
+| Unknown | Design choice made now | Test |
+|---|---|---|
+| Does a guard hook still run when the session is in bypass permission mode? | Nothing depends on it (TD-02). `doctor` and the README state that CKForge's feedback may be absent in that mode. | M3a |
+| Do several hooks on one tool call interfere with each other? | The guard prints nothing and exits successfully when it has no objection. It never rewrites tool input. It returns a decision only to deny or to ask. | M3a, with a second hook that rewrites input. Again before RTK is listed as compatible. |
+| Does Claude Code read skills from `.agents/skills/`? | v0.1 writes skills to `.claude/skills/` only. The shared folder is the second adapter's concern. | When the Codex adapter is planned |
+
+**Alternative rejected.** Running these tests now. They need the real hooks, which do not exist until M3a, and no v0.1 decision turns on the result.
+
+<a id="td-34"></a>
+## TD-34. Two run modes as an attribute of every workflow skill
+
+**Origin.** Asked for by the founder on 2026-12-10, when approving the v0.1 scope. It supersedes item 2 of TD-26, which had left unattended running to v0.3.
+
+**Decision.**
+
+1. One attribute, `mode`, with two values: `hitl` (human in the loop, the default) and `unattended`.
+2. It is set at invocation, for example `/ckf-build S-003 unattended`. With no argument the project default `loop.mode` in config applies, and that default is `hitl`. The CLI records the mode in the armed loop, so the hooks and the router know it.
+3. Every workflow skill declares the modes it supports in its front matter and carries one short "Modes" table. A content check in CKForge's CI fails if a skill lacks either.
+4. The mode changes one thing only: who decides at a choice point.
+
+| At this point | Human in the loop | Unattended |
+|---|---|---|
+| Between phases | Shows the next step and why, and asks | Proceeds |
+| A choice that has a recommended option | Asks | Takes the recommended option and logs it under "Loop assumptions" in the story notes |
+| A choice with no recommendation that changes what gets built | Asks | Blocks, with the question as the reason |
+| A command on the approval list | The platform asks the person | Denied. The loop blocks with the reason, unless a standing authorisation covers it |
+| Committing the story's work | Asks | Commits only under the project's standing authorisation. Without one, the run stops after the story and says a commit is needed |
+| Context budget reached | Asks: clear and resume, or keep going | Writes the handoff and stops |
+| A story is Done | Asks whether to go on | Goes on to the next eligible story, up to `loop.maxStoriesPerRun` (default 1) |
+
+5. What the mode never changes:
+   - Story approval and manual sign off stay terminal only. An unattended run stops at them and reports Waiting.
+   - Done is still written only by the CLI, on observed evidence.
+   - The fix attempt limit, stall detection and the never list all apply.
+   - Nothing is merged, pushed or force pushed.
+
+6. Behaviour per skill:
+
+| Skill | Human in the loop | Unattended |
+|---|---|---|
+| `ckf-plan` | Interviews the user and drafts stories | Drafts stories from what is written down, answers its own questions with recommended options, lists them as assumptions, and leaves every story in Draft for a person to approve |
+| `ckf-build` | Asks before each phase | Runs the story to Done, Blocked or Waiting |
+| `ckf-debug` | One fix attempt, then block | The same |
+| `ckf-review` | The reviewer asks no questions | The same |
+| `ckf-next` | Read only | The same |
+| `ckf-handoff` | Asks whether to clear | Writes the handoff and stops the run |
+
+7. One standing authorisation exists in v0.1: `commit`. It is off by default. When on, an unattended run may commit on a branch that is not the default branch. Committing on the default branch needs a second, explicit setting.
+8. CKForge does not schedule runs and does not change the platform's permission mode. An unattended run is started in a session, headless, or with the platform's own loop or schedule features. A preflight, `doctor --unattended`, reports what the platform would still stop to ask about. CKForge adds an allow rule for its own runtime command so that gates do not prompt. It never recommends the bypass permission mode. It recommends the sandbox.
+
+**Alternatives.**
+
+| Option | For | Against |
+|---|---|---|
+| A separate unattended skill beside each interactive one | Each file is simpler | Two copies of every procedure that drift apart, and twice the always loaded descriptions. |
+| Mode as a project setting only | One place to look | The reference loop shows both modes are used on the same project on the same day. |
+| An autonomy level per story | Finer control | More to learn and to test. Revisit if two modes prove too coarse. |
+| Keep unattended for v0.3, as TD-26 first said | Less in the first release | Overruled by the founder. It was also a weaker call than it looked: the headless scenario tests already need the loop to run with nobody answering. |
+
+**Why this shape.** The trust model is untouched, because the mode removes prompts between steps and never removes a human gate. One attribute across all skills is one thing to learn and one thing to test.
+
+**Cost.**
+
+- Two to three more focused days across M2 and M3 (now M3a and M3b, see TD-41), and a fourth scenario test: an unattended run must stop at a human gate.
+- The guard must read the mode. A prompt nobody can answer would hang an unattended run, so there "ask" becomes "deny and block".
+- Unattended runs can waste tokens. This is bounded by the one story default, the fix attempt limit, stall detection and the platform's own cap on consecutive continuations.
+
+**Hardened by.** TD-35 adds the preconditions and limits of an unattended run, and what one may commit. TD-37 protects tests and the verification settings in both modes.
+
+<a id="td-35"></a>
+## TD-35. Limits and preconditions of an unattended run
+
+**Origin.** Finding 1 of the independent review of 2026-12-10, and the CTO's own audit the same day. TD-34 says what an unattended run may decide. It did not yet say how far a run may go before something outside the model stops it.
+
+**Decision.**
+
+1. **Preconditions.** The CLI checks these when a loop is armed in unattended mode, and `doctor --unattended` reports the same list. If one fails, the loop is not armed and the reason is printed.
+
+| Precondition | Why |
+|---|---|
+| The story is Approved, and its approval still matches the criteria and the gate settings (TD-36) | An approval given for a different spec or different checks is not an approval of this run. |
+| The working tree is clean | Everything that changes during the run is then the run's own work. This is what makes commit isolation possible. |
+| No other loop is armed in this working tree. A lock file records the owner. | Two runs writing one tree corrupt each other's evidence. |
+| CKForge's hook entries are present and unchanged in the agent's settings (TD-37) | A run with its guard or stop gate removed is not the run that was designed. |
+| The agent version has the capabilities unattended mode needs (TD-40) | Otherwise the limits below cannot be relied on. |
+| With the commit authorisation on: the current branch is not the default branch, unless the second setting allows it | Already in TD-34. Now checked before the run, not at the end. |
+
+2. **Limits.** Each is a number in config, counted by the CLI from its own records, not by the model. The defaults are first guesses and are tuned in M4.
+
+| Limit | Setting | Default | When reached |
+|---|---|---|---|
+| Stories per run | `loop.maxStoriesPerRun` | 1 | The run ends with exit Budget (TD-34). |
+| Fix attempts per failed gate | `loop.maxFixAttempts` | 1 | The story is Blocked (TD-26). |
+| Wall clock time since the loop was armed | `loop.maxMinutes` | 60 | The run ends with exit Budget. |
+| Gate runs per story | `loop.maxGateRuns` | 10 | The story is Blocked. |
+| Files changed since the story started | `loop.maxChangedFiles` | 40 | The story is Blocked for a person to look. This is a tripwire for a run that has wandered, not a quality rule. |
+
+The CLI checks the limits on every call it receives: `next`, `gate`, `story` and each hook. Once a limit is reached, `next` returns stop and the stop gate lets the session end.
+
+3. **The approval class is enforced outside the model.** In unattended mode a command on the approval list must be refused by something that does not rely on the agent choosing to comply, and that holds in the permission mode the session is running in. The first candidate is the platform's native deny rules, with the guard hook as the second layer (TD-15). Which mechanism is used is settled by test in M3b, because it depends on platform behaviour that is not confirmed (TD-33). If the CLI can see that the session is in a mode where nothing would refuse, it does not arm the loop.
+4. **Adding a dependency joins the approval class.** An install that changes a package manifest or a lock file is supply chain exposure, and a choice that changes what gets built. An unattended run blocks on it. Installing from an unchanged lock file is not affected.
+5. **The agent's own settings files join the protected paths.** An edit to them needs approval, so an unattended run is refused.
+6. **Commit isolation.** This tightens TD-28 and item 7 of TD-34. An unattended commit happens only after the story is Done. It holds only what changed since the run started, which the clean tree precondition makes the same thing as everything that changed. The CLI then checks that the committed content is the content the gate verified (TD-36). If it is not, the run stops, reports the mismatch and starts no further story. A file that looks like a secret stops the commit and blocks the story. The patterns are a setting, and the defaults cover `.env` files, private keys and credential files. Nothing is pushed.
+7. **A run leaves a record.** One file per run in `.ckforge/local/`: the mode, the start and end, the exit reason, each limit and how much of it was used, every assumption taken and every command refused. It is kept until the next run starts. The story's Notes keep the assumptions for good.
+
+**What already existed.** One story per run, one fix attempt, stall detection, the never list, no merge or push, terminal only approval and sign off, and "ask becomes deny" (TD-26, TD-34). The review is right that this did not cover time, the number of gate runs, the size of the change, a clean start or the content of a commit.
+
+**Alternatives.**
+
+| Option | For | Against |
+|---|---|---|
+| Leave limits to the platform's own turn caps and timeouts | No code | They differ per agent and per way of starting a run, and the user must remember to set them. Recommended as a second layer. |
+| A token or cost budget | The limit people care about most | The CLI cannot see token use, and CKForge makes no model calls (TD-19). Time and gate runs are what it can measure. |
+| Ask again for story approval when any dependency changed | Catches a plan that has gone stale | Noisy, and most dependency changes do not touch the story. What is checked instead is that the approval still matches the criteria and the gate settings. |
+| The CLI makes the commit | Full control of what goes in | Reverses TD-28. A check after the commit gives the same assurance without the CLI writing history. |
+| A sandbox of our own | A real boundary | A different product. The platform's sandbox is the boundary, and CKForge recommends it. |
+
+**Honest limits.** The CLI does not own the agent's process. A limit takes effect at the next CLI call or hook, not in the middle of a long command, so headless runs should also set the platform's own turn or time cap. Command patterns cannot promise that nothing destructive runs. The sandbox is the boundary.
+
+**Cost.** About two focused days, most of them in M3b, and a handful of settings to document.
+
+<a id="td-36"></a>
+## TD-36. The fingerprint, and what evidence and approvals are bound to
+
+**Origin.** The CTO's audit of 2026-12-10, and question 4 of the independent review.
+
+**Problem.** TD-27 defined the fingerprint as the current commit plus a hash of the diff against it. Committing verified work changes both parts while the code stays the same. Every commit would make good evidence look stale, and an unattended run that commits could never keep a valid record.
+
+**Decision.**
+
+1. **The fingerprint is a hash of the content of the working tree:** every tracked file and every untracked file that is not ignored, by path and content. It is the same before and after a commit of the same content. It changes when any such file changes, is added or is removed. CKForge's own records are left out: the local state folder, and the stories and memory folders, which the CLI and the agent write while the result is recorded.
+2. **How it is computed is an implementation detail with three rules:** it uses git to list files, it writes nothing into the repository's object store, and its cost follows what changed, not the size of the repo.
+3. **Each evidence record carries three bindings:** the fingerprint, a hash of the gate settings that were run (the commands, their order and their time limits), and the hash of the story's locked spec. Evidence counts toward Done only while all three match the present state.
+4. **Approval is recorded in the story file.** `story approve` writes the spec hash and the gate settings hash, with the date, into a field the CLI owns. The approval then travels with the repo, and anyone can see what was approved. A later change to the criteria, their kinds, the story type or the gate settings shows up as a mismatch, and the story needs a new approval in a terminal.
+5. **Checked after an unattended commit:** the working tree is clean and its fingerprint is the verified one. That is the test that the commit holds what the gate saw (TD-35).
+
+**What this answers.** A change to source, to tests or to any file that is not ignored makes the evidence stale. A change to the checks themselves makes it stale. A change to the criteria makes the approval stale.
+
+**What stays outside.** Ignored files (a local `.env`, build output, a local database), the installed toolchain and anything on the network are not in the fingerprint. Two machines can hold the same fingerprint and get different results. Local evidence says "these checks passed here, on this content". CI is where "here" stops mattering (T11, v0.2).
+
+**Alternatives.**
+
+| Option | Against |
+|---|---|
+| Keep the commit plus a diff hash | Breaks on every commit, as above. |
+| A temporary git index and `write-tree` | Correct, but it writes objects into the user's repository as a side effect of running a check. |
+| Hash only the files the story names | Misses a change elsewhere that breaks the story. The gate runs the whole project, so the fingerprint covers the whole project. |
+| Include ignored files | Slow, and build output changes on every run. |
+
+**Cost.** Small. It replaces a definition before any code depends on it.
+
+<a id="td-37"></a>
+## TD-37. Protecting tests and the verification settings
+
+**Origin.** Question 5 of the independent review, and the CTO's audit. The cheapest way for an agent to reach green is to weaken what is checked. The constitution forbids it and the reviewer looks for it, but both of those are words. This entry adds what the CLI can check itself.
+
+**Decision.**
+
+1. **Gate settings are approved by hash.** The person confirms the gate commands at `init`, and the CLI records a hash of them. Any later change needs `ckforge gate approve` from a terminal, which shows the difference first. Evidence recorded under gate settings that are not approved does not count toward Done. T7 no longer depends on the guard hook seeing the edit.
+2. **Tests that existed before the story are protected.** If the story's changes delete or modify a test file that existed when the story started, the CLI lists it at Done. Which files are tests comes from the test paths in config.
+3. **Sensitive paths are surfaced.** The CLI also lists every change the story made to CKForge's config, the agent's settings files, CI workflow files and test runner settings. The list of paths is a setting, with defaults for the detected stack.
+4. **A person confirms both lists in a terminal,** in the same step as manual sign off, in both run modes. An unattended run that touches one of these stops and reports Waiting. A story that touches none of them is not slowed down.
+5. **The story's own tests must exist.** Every test file the story names must be present at Done, and must have run in the observed red step where the story type requires one (T5).
+6. **The loop's own hooks are checked.** The manifest records a hash of each entry CKForge merged into the agent's settings. Arming a loop and closing a story both check that the entries are still there (TD-35).
+7. **What stays a warning.** Reading a diff for added skip markers or loosened assertions is different in every language and test framework. It remains a "should have", and the reviewer covers it meanwhile.
+
+**What already existed.** The spec lock (T4), observed red (T5), criterion mapping (T6), the baseline (T8), the guard on CKForge's own files, the rule in the constitution, and the reviewer (T10).
+
+**Alternatives.**
+
+| Option | Against |
+|---|---|
+| Rely on the guard hook to stop the edits | Hooks fail open by design (TD-02) and may not run in every permission mode (TD-33). |
+| Forbid any change to an existing test | Stories legitimately change behaviour and its tests. A person should see the change, not be unable to make it. |
+| Parse test reports and require a count of tests run | One parser per test runner. Observed red already shows that the story's tests execute and can fail. Revisit with the study of GSD Core (TD-21). |
+| Sign evidence with a local key | The agent runs as the same user and can read the key. It adds weight and no assurance. |
+
+**Honest limit.** These checks stop the common failure, which is an agent quietly taking the easy way. An agent with a shell that sets out to defeat local checks still can. CI and a person reading the diff remain the ground truth.
+
+**Cost.** About one and a half focused days in M2. One new subcommand, `gate approve`.
+
+<a id="td-38"></a>
+## TD-38. Evidence categories, and what Done claims
+
+**Origin.** Finding 2 of the independent review: passing checks do not prove that an application works, least of all an app with a user interface, real devices or other systems behind it.
+
+**Position.** The finding is true, and the plan never claimed otherwise. It is known limit 2 in [ARCHITECTURE.md](ARCHITECTURE.md), and criterion kinds exist for this reason. What was missing is a precise statement of what Done means, and a rule that keeps a criterion about look and feel from being marked as covered by a unit test.
+
+**Decision.**
+
+1. **Three categories of evidence,** named as the review suggests and mapped to the criterion kinds of TD-27.
+
+| Category | Criterion kind | Who observes | In |
+|---|---|---|---|
+| Automated | `test` | The CLI runs a command and records the result | v0.1 |
+| Runtime | `driven` | A tool drives the running app and the CLI stores what it captured | v0.2 |
+| Human | `manual` | A person signs off in a terminal, with any evidence the agent gathered attached | v0.1 |
+
+2. **What Done claims, and nothing more.** A person approved these criteria. Every criterion has evidence of its declared kind. The project's checks passed on exactly this content, with approved settings. Nothing protected was changed without a person seeing it. CKForge's output uses the word "verified" for this, and never "correct" or "works".
+3. **Kinds are shown at approval.** `story approve` prints the count of criteria by kind, and marks a story where every criterion is `test`. The person approving sees how much of the story rests on automated checks alone.
+4. **Planning rule.** `ckf-plan` gives the kind `manual` to any criterion about appearance, layout, feel, real devices, performance as a person experiences it, or the behaviour of another system. It may not mark such a criterion `test`.
+5. **Review rule.** The reviewer checks kind honesty: does the named test really show the criterion, or only something near it.
+6. **Until `driven` exists,** a manual criterion can carry evidence the agent gathered (TD-27), such as a screenshot or a simulator log. The person still decides.
+
+**Alternatives.**
+
+| Option | Against |
+|---|---|
+| Bring `driven` forward into v0.1 | It needs an evidence store and a driver per platform. It is the largest single addition available and would move the release. It stays first in v0.2. |
+| Require at least one human criterion in every story | Turns sign off into a reflex for stories that are fully testable, and makes unattended runs pointless for them. |
+| Detect user interface criteria automatically | Guesswork. The planner, the approver and the reviewer each see the kind. |
+
+**Cost.** Half a day. Mostly wording in two skills and a few lines of output.
+
+<a id="td-39"></a>
+## TD-39. Recovery: interrupted operations, a lost manifest and safe uninstall
+
+**Origin.** Finding 3 of the independent review, and the CTO's audit. TD-05 makes the manifest the single record of what CKForge installed. The plan said how it is written. It did not say what happens when an operation is cut short, or when the manifest is missing or wrong.
+
+**Decision.**
+
+1. **Recover first.** `init`, `update` and `uninstall` write a journal before the first change. Every command starts by looking for an unfinished journal. If it finds one it completes the operation or rolls it back, and says which, before it does anything else.
+2. **Tested at every step.** The test suite interrupts `init`, `update` and `uninstall` after each single write, and asserts that the next command returns the repo to the old state or the new state. One simulated crash in the middle is not enough.
+3. **Merged entries identify themselves.** Each entry CKForge adds to a user's file can be recognised without the manifest: hook entries by the runtime path in their command, the `.gitignore` lines by a marker comment. The manifest also records the exact text added and its hash.
+4. **Uninstall removes only what still matches.** A merged entry the user has changed is left in place and reported. A managed file the user has changed is kept and reported, as TD-05 already says.
+5. **A lost or damaged manifest can be rebuilt.** The runtime carries an index of the files its version ships, with hashes. `doctor --repair` rebuilds the manifest from that index and from the self identifying entries. A file that matches is recorded as managed. A file at one of our paths that does not match is treated as the user's: never deleted, always reported. `uninstall` with no manifest follows the same rule.
+6. **Schema guard.** The manifest states its schema version and the runtime version that wrote it. A runtime that meets a newer schema stops with a message and changes nothing.
+7. **One writer at a time.** A lock covers `init`, `update` and `uninstall`. They also refuse to run while a loop is armed.
+8. **Hashes ignore line ending style,** so a checkout that converts line endings does not make every managed file look edited.
+
+**What already existed.** Atomic writes, a journal, the manifest written last, a hash per file, no overwrite of user files, and one simulated crash test (TD-05, and M1 in [ROADMAP.md](ROADMAP.md)).
+
+**Rejected.**
+
+| Proposal | Why not |
+|---|---|
+| Keep each file's creation and modification history in the manifest, as the review suggests | That is git's job. The manifest is committed, so a history inside it would change on every operation and cause merge conflicts. The manifest holds the present expected state and nothing else. |
+| A hidden backup copy of every file touched | Doubles what is written into the repo. The journal covers the operation in flight, and git covers the rest. |
+| Treat any file at a CKForge path as ours when the manifest is gone | That is how an uninstaller deletes someone's work. A file is ours only if its content matches what we shipped. |
+
+**Cost.** About one more focused day in M1. All of it is test first work on deterministic code.
+
+<a id="td-40"></a>
+## TD-40. The adapter contract, neutral events and the capability map
+
+**Origin.** Findings 6 and 8 of the independent review. TD-17 keeps the adapter a sketch until a second one exists. The review is right that a sketch does not stop agent details leaking into core while the first adapter is written.
+
+**Decision.** The shape of the interface stays free to change (TD-17). Its contract is fixed now.
+
+1. **An adapter does four things.** It detects its agent and the agent's version. It reports what the agent can do. It renders the content bundle (instructions, skills, the subagent, hook registrations, permission rules) into a plan of file operations. It translates the agent's hook calls into neutral events, and the core's answers back.
+2. **An adapter never writes, records or removes anything.** It returns a plan. Core applies the plan, records it in the manifest and reverses it. Install and uninstall therefore behave the same for every agent, and TD-39 is implemented once. This is where the plan departs from the review, which listed removing configuration among an adapter's duties.
+3. **Core imports no adapter.** A test fails the build if a core module imports from an adapter, or names an agent's paths or event names.
+4. **Neutral event names.** Core knows `session.start`, `tool.before` and `turn.stop`. The adapter maps them to the agent's own names.
+5. **The manifest records the adapter id for every entry.** A second adapter can then be installed beside the first, and removed without touching it.
+6. **A capability map, not a detection system.** The adapter holds a small table: each capability CKForge uses, and the lowest agent version known to have it. `doctor` prints the table against the detected version. Unattended mode is refused when a capability it needs is missing. Human in the loop mode degrades with a warning, because hooks are only fast feedback (TD-02).
+
+**What already existed.** The rule that core knows nothing about any agent (FR-801), the fallback table in [ARCHITECTURE.md](ARCHITECTURE.md) section 13, the compatibility policy (TD-30), and hooks that fail open (TD-02).
+
+**Rejected.**
+
+| Proposal | Why not |
+|---|---|
+| A plugin system for third party adapters now | An abstraction with one implementation is usually wrong (TD-17). The contract above costs a page and a test. |
+| Probing the agent at run time for each feature | Slow, fragile, and impossible for most features without starting a session. A version table and a clear warning are enough. |
+| Blocking outside the tested version range | TD-30 stands. `doctor` warns and does not block, with one exception: unattended mode with a missing capability. |
+
+**Cost.** Half a day in M1 for the manifest field and the import test. The capability table is filled in M3a.
+
+<a id="td-41"></a>
+## TD-41. Build order inside v0.1, and a hands on check of the prior art
+
+**Origin.** Findings 4, 5 and 7 of the independent review.
+
+**Decision.**
+
+1. **No scope is cut.** The review judged the release slightly too large and named unattended mode. The founder asked for that mode, and removing it is not the CTO's call. The risk is handled by build order instead.
+2. **M3 is split.** M3a delivers the whole loop with a human in the loop. M3b makes unattended mode safe to offer, on top of a loop that already works. The mode parameter exists from M3a, because a headless scenario test has nobody to answer it. The mode is not offered to users until M3b's exit criteria pass. If M3b runs long, that is reported to the founder with options. It is not dropped quietly.
+3. **One workflow, one policy.** There is a single procedure per skill. The mode is a parameter read at decision points by the router and the guard. A content test fails if a skill carries a separate procedure for a mode. This was the design in TD-34. It is now a rule with a test.
+4. **More install fixtures in M1,** as the review lists: a mobile app project with generated folders and nested platform projects, a repo with its own `.gitignore`, a repo that already has CKForge installed (the same version, and an older one), and a repo where the user has edited managed files and merged entries. One more round trip is tested: `init`, then changes to the project, then `doctor`, then `uninstall`, with every user change intact.
+5. **A hands on check of the prior art.** One working day at most, before M2. Install GSD Core and `bmad-loop` in a disposable copy of a fixture project, run one small story through each, and record in TD-21 what happened against three questions. Does the tool itself observe the checks and notice stale results? Does it uninstall cleanly? Does its loop stop at a human gate? If either does all three well, TD-21 goes back to the founder as a vision question. Running other people's installers on the founder's machine needs the founder's agreement (OQ-35).
+6. **Estimates are revised** for the hardening in TD-35 to TD-40.
+
+| Milestone | Before, in days | Now, in days |
+|---|---|---|
+| M1 Safe install round trip | 3 to 5 | 4 to 6 |
+| M2 Ledger, gates and router | 5 to 7 | 6 to 9 |
+| M3a Loop with a human in the loop | 6 to 10 for all of M3 | 5 to 8 |
+| M3b Unattended mode | | 3 to 5 |
+| M4 Dogfood and harden | 5 to 10 | 5 to 10 |
+| M5 Release | 1 to 2 | 1 to 2 |
+| Total | about 4 to 7 weeks | about 5 to 8 weeks |
+
+**Alternatives.**
+
+| Option | Against |
+|---|---|
+| Cut unattended mode to v0.2 | It is the founder's decision, and the headless scenario tests need most of it anyway. |
+| Do the hands on check before M1 | It would hold the start for a one day question. M1 is also the part least like either tool, so it is the least likely to be wasted. |
+| Skip the hands on check | TD-21 would keep resting on reading alone, which the review and TD-21 itself both call a weakness. |
+
+**Cost.** About one week on the estimate, and one day for the check.
+
+<a id="td-42"></a>
+## TD-42. Reconciling the plan with the founder's original brief
+
+**Origin.** On 2026-12-10 the founder shared the original brief for CKForge, written before the Phase 1 brief that these documents answered. It is kept unchanged in [reference/ORIGINAL_BRIEF.md](reference/ORIGINAL_BRIEF.md). The Phase 1 brief was a shorter version of it, and some items did not survive the shortening. This entry checks the plan against the original, item by item.
+
+**Standing of the original.** It is a reference, in the founder's words. The approved scope (OQ-14) and the decisions in this file stand. Where the original holds something the plan never considered, this entry decides it, or sends it to the founder when it is a question of what the product means.
+
+**What already matches.** No model calls and no execution engine. Completion only on observed evidence. Red before green. A debugging procedure with a retry limit. Memory in local files under version control, with Obsidian optional. Installation that can be previewed, repeated and reversed, and that never overwrites. Approval before anything destructive, and no push, merge or deploy without it. Agent capabilities checked against documentation before they are relied on. One internal form of the content, rendered per agent by an adapter.
+
+**What the plan had not considered.**
+
+| # | In the original brief | In the plan before today | Decision |
+|---|---|---|---|
+| 1 | A goal is a group of stories, such as "complete the authentication module". The loop works through them. Goals have their own commands and their own progress. | One story is the goal (OQ-08). Several stories can run in a row under a cap, but nothing says which belong together. | Put to the founder as OQ-36 and accepted on 2026-12-10. See TD-43. |
+| 2 | Story fields: feature, business value, story points. | `id`, `title`, `type`, `after`, `priority`, `tests`, `status`. | `feature` and `points` are added (TD-43). Business value stays in the story sentence ("so that"), not in a field. |
+| 3 | Progress for the story, the goal and the project, weighted by points. | A board of stories by phase. | Added (TD-43). |
+| 4 | Six more tools to evaluate: Caveman, Ponytail, TokenEconomizer, TOON, MarkItDown, CCUsage. | Not mentioned. Six of the twelve were researched (TD-16). | Not in v0.1. Researched before v0.4 is planned. Detail 1 below. |
+| 5 | Skills with no place: stack advisor, security auditor, release manager. Subagents with no place: Codebase Explorer, Security Reviewer. | Not placed. | Placed. Detail 2 below. |
+| 6 | Initial user stories for the MVP, written before implementation. | Milestones with exit criteria. No stories. | Each milestone's stories are written before its code. M1's are drafted. Detail 3 below. |
+| 7 | Suggested tools: Commander or CAC, Zod, Vitest, ESLint, Prettier, a YAML config. | TD-04 chose built ins without naming these. | Confirmed, each with a reason. Detail 4 below. |
+| 8 | One hidden folder holding planning, stories, goals, progress and reports. | `.ckforge/` for machine state and `docs/` for human Markdown (TD-07, TD-24). | Confirmed. Detail 5 below. |
+| 9 | CLI commands `analyze`, `plan`, `prd`, `stories`, `goal`, `report`. | Skills for the first four. `story`, `loop` and `status` for the rest. | Confirmed. Detail 6 below. |
+| 10 | Selective skill installation. | Not mentioned. | Not in v0.1. Decided again in v0.2. Detail 7 below. |
+
+**Detail 1. The six tools not yet researched.** The original gives one line for each. None has been checked against its own documentation, so the table says where each would touch CKForge and makes no claim about what the tool does.
+
+| Tool | The founder's description | Where it would touch CKForge |
+|---|---|---|
+| Caveman | Concise AI communication | The output style setting (TD-29) |
+| Ponytail | Encourage simple implementations | The minimum code rule in `ckf-build` |
+| TokenEconomizer | Token optimisation | The token budgets (TD-14) |
+| TOON | Compact structured data | The format of the session digest and of gate summaries |
+| MarkItDown | Document extraction | Reading an existing PRD or spec that is not Markdown, in `ckf-plan` |
+| CCUsage | Token usage analytics | The run record of an unattended run, which today cannot show token use (TD-35) |
+
+None ships in v0.1, and TD-16 stands: an integration is an optional descriptor. Each is researched from its official source before v0.4 is planned, and gets a row in TD-16's table. CCUsage is looked at earlier, in v0.2 beside `doctor --budget`, because it may supply the one figure the run record lacks.
+
+**Detail 2. Skills and subagents that had no place.**
+
+| Item | Placement | Why |
+|---|---|---|
+| Stack advisor (skill) | A section of the architecture skill, v0.2 | Choosing a stack is part of the architecture conversation. A separate skill would cost an always loaded description for something used once per project. |
+| Codebase analyzer (skill), Codebase Explorer (subagent) | The agent's built in exploration agent, used by `ckf-plan` and for the first draft of `PROJECT.md`, v0.1 | Every target agent ships one. Ours would duplicate it. |
+| Security auditor (skill), Security Reviewer (subagent) | A security lens for the reviewer, v0.3. Until then the project's own security tools run as gates. | A second independent pass costs a whole fresh context. It should prove its value before it becomes the default. |
+| Release manager (skill) | One release skill in v0.2, beside the pull request flow: changelog, release notes, checklist | It rests on the same `gh` integration. Nothing is pushed, merged or published without approval. |
+| Dependency checks, secret detection, performance analysis | The project's own tools, configured as gates like tests and lint | The original says the same: use project specific tools. |
+
+**Detail 3. Stories before code.** The original asks for initial user stories before implementation, and for CKForge to be built with the discipline it enforces. So each milestone's work is written as stories in the format of TD-25 before its code is started. M1 is nine stories, S-001 to S-009, in [stories/](stories/). Together they cover all sixteen exit criteria of M1. Until the CLI that owns `status` exists (M2), `status` in CKForge's own stories is kept by hand: Approved on the founder's word, Done when the story's tests pass. `priority` is an integer, and 1 is the highest.
+
+**Detail 4. The suggested tools.**
+
+| Suggested | Decision | Reason |
+|---|---|---|
+| Commander or CAC | Node's built in argument parser | About ten commands. A framework would be one more thing in the bundle for little gain (TD-04). |
+| Zod | Hand written validators | Two small schemas: the config and story front matter. Zod would be a third bundled library and the largest. Revisit if the schemas grow. |
+| Vitest | Node's built in test runner | No dependency. Revisit if it slows the work (TD-04). |
+| ESLint and Prettier | One lint and format tool, chosen in S-001 | It is a development tool and never reaches users. One tool is less to configure than two. |
+| A YAML config | JSON for `.ckforge/config.json`. YAML only for story front matter. | The config holds shell commands, where YAML's quoting and implicit typing are a known source of silent mistakes. Hooks also read it on every call, and JSON needs no parser of ours. The cost is that the file cannot carry comments. |
+| A monorepo, if justified | One package | Not justified yet (TD-03). |
+
+**Detail 5. The folder layout.** One hidden folder would hide stories and memory from an editor's file tree, from Obsidian and from repository browsing, and those are the files people read. So human Markdown is visible in `docs/` and only machine state is in `.ckforge/`. Progress files and reports are not stored at all. They are computed from the stories and the evidence whenever asked, because a stored copy is a second writer that can disagree with the first (TD-07, TD-08).
+
+**Detail 6. The commands.**
+
+| Original | Now | Why |
+|---|---|---|
+| `ckforge analyze`, `plan`, `prd`, `stories` | Skills run inside the agent: `ckf-plan` in v0.1, the definition skills in v0.2 | They need a model. The CLI calls none, which the original also asks for. |
+| `ckforge goal start`, `pause`, `resume` | `story start --loop` and `loop pause` | The same controls. The loop also takes a feature as its goal (TD-43). |
+| `ckforge goal status`, `ckforge status` | `status` | One board. |
+| `ckforge report` | Later, as a progress report built from the story records | Nobody has needed it yet. |
+| `init`, `doctor`, `update`, `uninstall` | The same | |
+
+**Detail 7. Selective installation.** Six skills cost about 450 tokens of always loaded descriptions. Choosing among them would multiply the install states to test, for a small saving. In v0.2 the definition skills arrive and the choice becomes real: the delivery loop alone, or delivery and definition. It is decided then.
+
+**The cut, measured against the original.** The original lists sixteen skills, eight subagents and twelve integrations. v0.1 ships six skills, one subagent and no integrations. The founder approved that cut against the shorter brief (OQ-14). Against the original it is the same cut, and every item now has a place: v0.1, a named later release, or a stated reason. The tagline, "From idea to production, systematically", is the founder's and stands. v0.1 delivers the middle of that line and the roadmap the rest.
+
+**Cost.** About one day in M2, for TD-43, which the founder accepted.
+
+<a id="td-43"></a>
+## TD-43. A goal can be a group of stories
+
+**Origin.** The founder's original brief defines a goal as a group of related stories, such as "complete the authentication module" (TD-42). On 2026-12-10 the founder accepted the recommendation to restore that in a light form (OQ-36). This widens the definition confirmed under OQ-08, where one story was the only goal.
+
+**Decision.**
+
+1. A story may carry two optional front matter fields: `feature`, a short name such as `auth`, and `points`, a positive whole number. Neither is part of the spec lock, because neither changes what the story must prove.
+2. The loop's goal is one story, which stays the default, or one feature: `/ckf-build feature:auth`.
+3. With a feature as the goal, the router picks the next eligible story of that feature: Approved, with every story in its `after` list Done, lowest `priority` number first, then lowest id. When stories remain and none is eligible, the run reports Waiting and says what a person must do.
+4. Each story is still verified and closed on its own evidence. A feature is finished when all of its stories are Done. That is computed whenever asked and stored nowhere (TD-08).
+5. The limits do not change. `loop.maxStoriesPerRun` still applies, with its default of 1, so a person raises it to let a run work through a feature. In human in the loop mode the agent asks before it starts the next story. The preconditions of TD-35 are checked again before each story.
+6. `status` shows progress for each feature and for the project: Done stories over all stories. When every story in scope has `points` the figure is weighted by points. Otherwise it is a plain count, and `status` says which of the two it is showing.
+7. There are no goal files, no `goals/` folder and no new command.
+
+**Alternatives.**
+
+| Option | For | Against |
+|---|---|---|
+| Goal files in a `goals/` folder, as the original sketches | A place for a goal's own description | A second record to keep in step with the stories. A field on the story has one writer. |
+| Keep one story as the only goal | Nothing to build | Loses the original's central idea: point the loop at a module and let it work through it. |
+| Several free form labels per story | Flexible | Progress per label no longer adds up to the project. One feature per story keeps the arithmetic honest. |
+| Always weight by points | One formula | Points are optional. A mix of stories with and without points has no honest weighting. |
+
+**Cost.** About one day in M2: two fields in the schema, one filter in the router and one sum in `status`.
+
+---
+
+## Independent review on record
+
+On 2026-12-10 the founder asked ChatGPT for an independent review of the Phase 1 plan. The reviewer advised and did not decide. Its verdict was to go ahead, and to make unattended running, verification and the installer more reliable first. The CTO answered each finding as follows.
+
+| # | Finding | Answer | Needed | Record |
+|---|---|---|---|---|
+| 1 | Unattended runs need stronger safety boundaries | Accepted, apart from one part: asking again for approval whenever a dependency changes. | Before v0.1, in M3b | TD-35 |
+| 2 | Passing checks do not prove that the application works | True, and already a stated limit. Small changes accepted. | Before v0.1 | TD-38 |
+| 3 | Manifest recovery is not specified | Accepted, and moved earlier than the review asked. A change history inside the manifest was declined. | Before M1 | TD-39 |
+| 4 | v0.1 is slightly too large | Accepted as a risk. Nothing is cut. Handled by build order. | Roadmap, now | TD-41 |
+| 5 | Competing kits were judged from documentation only | Accepted. A one day hands on check is scheduled. | Before M2 | TD-41, TD-21 |
+| 6 | The adapter boundary needs a contract | Accepted, except that adapters do not remove files. Core does. | Before M1 | TD-40 |
+| 7 | Installer first is right, with more fixtures | Accepted in full. | Before M1 | TD-41 |
+| 8 | Platform changes will be a standing cost | Accepted in a small form. A general detection system was declined. | Before v0.1 | TD-40 |
+
+The CTO's own audit the same day found two further weaknesses, which the reviewer's closing questions also pointed at: the fingerprint definition (TD-36) and the protection of tests and gate settings (TD-37).
+
+---
+
+## Founder decisions on record
+
+Product owner decisions are the founder's. They are listed here so that the technical decisions resting on them can cite them. On 2026-12-10 the founder accepted the CTO's recommendation on each of the seven questions then open, and added one requirement.
+
+| Date | Decision | Closes |
+|---|---|---|
+| 2026-12-10 | Technical and architectural decisions are delegated to the CTO, within the limits at the top of this file. | |
+| 2026-12-10 | The v0.1 scope in [MVP_SCOPE.md](MVP_SCOPE.md) is approved. | OQ-14 |
+| 2026-12-10 | Added to v0.1: skills can run unattended or with a human in the loop. | TD-34 |
+| 2026-12-10 | The Goal Loop as defined in [ARCHITECTURE.md](ARCHITECTURE.md) section 6 is what the brief meant. | OQ-08 |
+| 2026-12-10 | The reference loop's skills may be adapted in generalised form. The project stays unnamed. If that project is client work, checking that its tooling may be reused remains with the founder. | OQ-16 |
+| 2026-12-10 | Audience: open source, solo builder first, no commercial plan in v0.1. | OQ-21 |
+| 2026-12-10 | Licence: MIT. Public from v0.1.0. | OQ-02 |
+| 2026-12-10 | A small fixed spend cap per scenario test. The CTO set it at 3 US dollars per scenario. | OQ-23 |
+| 2026-12-10 | Check the npm name now. Result: the public registry returned "not found" for `ckforge`, so the name was free on that date. It is not reserved. | OQ-01 |
+| 2026-12-10 | A goal can be a group of stories again, in the light form the CTO recommended. | OQ-36, TD-43 |
+| 2026-12-10 | The nine M1 stories, S-001 to S-009, are approved. This is the go ahead to start implementation with M1. Nothing is published. | The go ahead |
+| 2026-12-10 | The planning documents and the stories may be committed as the first commit. | |
+| 2026-12-10 | GSD Core and `bmad-loop` may be installed in a disposable folder outside the founder's projects for a one day comparison. The folder is deleted afterwards. | OQ-35 |
+
+Still the founder's, every time: each publish or release, any change of vision or large change of scope, and any destructive operation.

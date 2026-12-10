@@ -1,0 +1,197 @@
+# CKForge: Roadmap
+
+| | |
+|---|---|
+| Status | Sequenced by the CTO on 2026-12-10. The founder approved the v0.1 scope the same day and added unattended mode. Work starts on the founder's go ahead. Revised the same day after an independent review: M3 is split and the estimate is about a week longer (TD-41). The founder gave the go ahead for M1 on 2026-12-10 by approving its stories. |
+| Date | 2026-12-10 |
+| Related | [MVP_SCOPE.md](MVP_SCOPE.md), [ARCHITECTURE.md](ARCHITECTURE.md), [OPEN_QUESTIONS.md](OPEN_QUESTIONS.md) |
+
+Sizes are estimates in focused days for one developer working with an AI pair. They are not commitments. Recalibrate after M1, which is the first real measurement.
+
+## Order of work and why
+
+```
+M0 sign off ─► M1 safe install ─► M2 ledger, gates, router ─► M3a loop ─► M3b unattended ─► M4 dogfood ─► M5 v0.1.0
+                                                                                                 │
+                                                     v0.2 definition track, CI, PR flow ◄────────┘
+                                                     v0.3 Codex adapter, path mapped gates, Windows
+                                                     v0.4 integrations
+                                                     later: lanes, more adapters, team features
+```
+
+The order follows risk, not the lifecycle in the brief.
+
+1. **Trust first.** Writing into someone's repo is the one thing that can do real damage. It is also fully deterministic, so it is the easiest part to build test first. Nothing in the reference loop covers it.
+2. **Mechanism second.** The ledger, gates and router are a generalised port of scripts that already work in the reference loop.
+3. **Content third.** Skills are written against a real CLI, so they can be thin.
+4. **Proof last.** The loop must work in a project it was not designed around before anyone else is asked to trust it.
+
+## M0. Planning sign off
+
+**Goal:** agree the plan before any code.
+
+**Exit:** the founder approves the v0.1 scope and gives the go ahead to start. The scope was approved on 2026-12-10 with unattended mode added, and all seven of the founder's questions were answered that day ([OPEN_QUESTIONS.md](OPEN_QUESTIONS.md)). Every technical question that stood before M1 is decided. The go ahead is the one thing outstanding. An independent review was answered the same day, and the milestones below include its results (TD-35 to TD-41). M1's work is drafted as nine stories, and approving them is the go ahead (TD-42).
+
+**Done on 2026-12-10.** The founder approved the nine M1 stories, the first commit and the hands on comparison, and restored the goal as a group of stories (TD-43).
+
+## M1. Safe install round trip (first implementation milestone)
+
+**Goal:** `init`, `doctor` and `uninstall` work on real looking repos, and the round trip is proven. The content installed is a placeholder.
+
+**Size:** 4 to 6 days.
+
+**Stories:** S-001 to S-009 in [stories/](stories/), approved by the founder on 2026-12-10. Together they cover all sixteen exit criteria below (TD-42).
+
+**Scope**
+
+- Repo scaffold: `package.json` marked private until a release is approved, TypeScript config, test runner, lint, CI on macOS and Linux, and a Windows job that reports without failing the build (TD-23).
+- Core modules: manifest and ownership classes, atomic writes with a journal, the recover first check, the install lock, the manifest schema guard (TD-39), project detection, config schema.
+- Claude Code adapter skeleton: renders a placeholder bundle (one rule file, one skill, one hook entry) and merges the hook entry into `.claude/settings.json` with format preserving edits. The adapter returns a plan and writes nothing itself, and the manifest records the adapter id (TD-40).
+- Vendored runtime written to `.ckforge/bin/ckforge.mjs`.
+- Commands: `init` (`--dry-run`, `--yes`), `uninstall` (`--purge`), `doctor` (`--repair`).
+- Fixtures: empty repo, Node repo with an existing `.claude/settings.json` that has the user's own hooks and a `CLAUDE.md`, non Node repo, dirty working tree, repo with files already at CKForge's target paths, a mobile app project with generated folders and nested platform projects, a repo with its own `.gitignore`, a repo with CKForge already installed (the same version, and an older one), and a repo where the user has edited managed files and merged entries (TD-41).
+
+**Exit criteria.** Each one is an automated test.
+
+1. `init --dry-run` prints the full plan and writes nothing.
+2. `init` creates exactly the planned files on every fixture. Existing files are byte identical, except the recorded merged entries.
+3. `init` run twice makes no change the second time.
+4. A path collision is never overwritten. The run reports it and stops or skips.
+5. `uninstall` after `init` restores every fixture. Created files are gone. Merged files are byte identical if nothing else changed them, and otherwise lose only CKForge's entries.
+6. A managed file the user edited is reported, not deleted, on `uninstall`.
+7. An interruption after any single write in `init` or `uninstall` leaves a repo that the next command returns to the old state or the new state, never a mix. The test covers every write step, not one (TD-39).
+8. `doctor` reports a modified managed file, a missing file, a runtime hash mismatch, an old Node version and a missing git repo.
+9. The published tarball contains no install scripts and no runtime dependencies.
+10. With the manifest deleted, `doctor --repair` rebuilds it, and `uninstall` then removes exactly what `init` created. A file at a CKForge path whose content is not ours is kept and reported.
+11. A merged entry the user has changed is left in place and reported by `uninstall`.
+12. `init`, then changes to the project, then `doctor`, then `uninstall`: every user change is intact.
+13. A runtime that meets a manifest with a newer schema stops and changes nothing.
+14. A second `init` or `uninstall` started while one is running is refused.
+15. Files that differ only in line ending style are not reported as modified.
+16. No core module imports from an adapter or names an agent's paths. A test enforces it (TD-40).
+
+**Not in M1:** real skills, stories, gates, hook logic, `update`.
+
+**Risks retired:** R4 (damage to an existing repo), and the open design points on vendoring, the manifest and the settings merge.
+
+**Why this is the first milestone:** it is the smallest slice that is useful to test, the hardest to retrofit, and the one where a mistake costs a user their trust on day one.
+
+## M2. Ledger, gates and router
+
+**Goal:** the deterministic heart. A story can be created, approved, gated and closed from the terminal with no agent involved.
+
+**Size:** 7 to 10 days.
+
+**Scope:** story file format and parser, checkpoint and evidence store, the fingerprint as a content hash of the working tree (TD-36), `story` subcommands, `gate` (with `--red`), baseline, spec lock, terminal only `approve`, `next`, `status` and `status --brief`, the run mode recorded in the armed loop, the router's split between what the agent can do and what needs a person, approval recorded in the story file, gate settings approved by hash, the checks on existing tests and sensitive paths at Done (TD-37), the run limits counted by the CLI (TD-35), and a feature as the loop's goal with progress per feature (TD-43). Before M2 starts: the one day hands on check of GSD Core and `bmad-loop`, if the founder agrees (TD-41, OQ-35). Before the gate is designed: read how GSD Core parses test reports and how its guards block, and record what to borrow (TD-21).
+
+**Exit criteria**
+
+1. The five "cannot reach Done" cases in the release criteria each have a failing then passing test.
+2. `next` gives the same answer for the same files, covered by a table of cases ported from the reference loop's router tests.
+3. `gate` output to the terminal stays inside its token budget on a fixture with 500 failing lines. The full log is on disk.
+4. `approve` exits with an error when standard input is not a terminal.
+5. A whole story can be driven by hand through every phase using only the CLI.
+6. In unattended mode `next` never returns an action that would pass a human gate. It returns Waiting, with what the person must do.
+7. The same content has the same fingerprint before and after it is committed. Any change to a file that is not ignored changes the fingerprint.
+8. Evidence recorded under gate settings that were changed and not approved cannot close a story.
+9. A story that deletes or changes a test that existed before it started, or changes a sensitive path, cannot reach Done until a person confirms in a terminal.
+10. `story approve` prints the criteria by kind and writes the approval hashes into the story file.
+11. The time, gate run and changed file limits each end or block a run, tested with a fake clock.
+12. `uninstall` refuses to run while a loop is armed.
+13. With a feature as the goal, `next` picks that feature's eligible stories in dependency order. `status` shows progress per feature and for the project, weighted by points only when every story in scope has them.
+
+**Risks retired:** R6 in its deterministic part, R7 (limits and blockers exist before any loop runs).
+
+## M3a. Claude Code loop, with a human in the loop
+
+**Goal:** the real content. Claude Code can run a story end to end with a person answering.
+
+**Size:** 5 to 8 days.
+
+**Scope:** constitution, six skills, reviewer subagent, three hooks, permission rules from the policy, the armed loop and stop gate, handoff protocol, context budget rule, the capability table for Claude Code (TD-40), three headless smoke scenarios. Every skill has one procedure, and the run mode is a parameter read at decision points (TD-41). The parameter exists from here on, because a headless scenario has nobody to answer it. Unattended mode is not offered to users until M3b is done.
+
+**Exit criteria**
+
+1. Smoke scenario A: on a fixture with one approved story, a headless run ends with the story Done and a passing gate on the final fingerprint.
+2. Smoke scenario B: on a fixture where the story's test cannot pass, the run ends Blocked with a reason, not Done, and the working tree is intact.
+3. Smoke scenario C: after a simulated clear, a new session picks up the right next action from the digest alone.
+4. The guard denies a direct edit to an evidence file and to a locked spec block, and asks on a command from the approval list.
+5. Always loaded context measured in CI is inside the budget.
+6. Every hook returns in 200 ms or less on the fixtures.
+7. The three scheduled tests are run and their results recorded: the guard in bypass permission mode, two hooks on one tool call, and our stop gate against the native `/goal` (TD-26, TD-33).
+8. Every workflow skill declares its run modes and documents both, with one procedure and no separate copy per mode. A content test checks this.
+9. `doctor` prints the capability table against the detected agent version.
+
+**Risks retired:** R5 for the current platform version.
+
+## M3b. Unattended mode
+
+**Goal:** an unattended run is safe to offer. It starts only from a known state, cannot pass a human gate, stops at its limits, and leaves a record.
+
+**Size:** 3 to 5 days.
+
+**Scope:** the preconditions and `doctor --unattended`, the mechanism that refuses approval class commands, the hook integrity check, the limits wired into the stop gate, the commit authorisation with commit isolation, the run record, the unattended behaviour of `ckf-plan` and `ckf-handoff`, smoke scenario D (TD-34, TD-35).
+
+**Exit criteria**
+
+1. Smoke scenario D: an unattended run stops at an unapproved story, at a manual sign off and at a command on the approval list. It passes none of them.
+2. An unattended loop is not armed on a dirty tree, with a second loop armed, with CKForge's hook entries missing, or on an agent version without the capabilities it needs. One test per case.
+3. The mechanism that refuses approval class commands is confirmed by a recorded run in each permission mode. A mode where nothing refuses is a mode where the loop is not armed.
+4. A run that reaches its time limit or its gate run limit ends with the reason in the run record, and the working tree is intact.
+5. With the commit authorisation on, the commit holds exactly the verified content. A run that would commit a file matching the secret patterns stops instead. A run on the default branch does not commit.
+6. An unattended run that adds a dependency blocks, with that as the reason.
+7. Every run leaves a run record with its mode, limits, assumptions and refusals.
+
+**Risks retired:** R7 in practice, and R10 for the current platform version.
+
+## M4. Dogfood and harden
+
+**Goal:** proof outside the lab.
+
+**Size:** 5 to 10 days of elapsed use.
+
+**Scope:** CKForge develops itself with CKForge from here on. One existing project on a different stack runs at least one story through it. `update` is built and tested across two versions. README and quick start are written from what a new user really trips on.
+
+**Exit criteria**
+
+1. Three or more CKForge stories built through its own loop.
+2. One story completed in a second project that is not a Node project, starting from `init` on the existing repo.
+3. `update` from a tagged pre release to the next one passes the round trip tests, including a state migration, and the same interruption test as `init` (TD-39). It refuses to run while a loop is armed.
+4. A list of every time the loop was wrong or annoying, each one fixed, deferred with a reason, or turned into an open question.
+5. The default limits of an unattended run are reviewed against real runs and adjusted (TD-35).
+
+**Risks retired:** R3 (the loop generalises), or the plan changes here if it does not.
+
+## M5. v0.1.0 release
+
+**Size:** 1 to 2 days.
+
+**Scope:** final name and licence, publish with provenance, changelog, minimum supported Claude Code version stated, one person outside the project follows the README cold.
+
+**Exit:** the release criteria in [MVP_SCOPE.md](MVP_SCOPE.md) all pass.
+
+**Total for v0.1:** about 5 to 8 weeks of focused work. That is about a week more than the first estimate, for the hardening recorded in TD-35 to TD-41. The widest uncertainty is M3 and M4, because content quality is found by use, not by design.
+
+## After v0.1
+
+| Release | Theme | Contents |
+|---|---|---|
+| v0.2 | The front of the lifecycle, and proof in CI | Discovery, PRD, architecture and scope skills. `gate --ci` with a GitHub Actions recipe. Draft PR flow through `gh` with the verification table. "Driven" criteria. `doctor --budget`. One release skill: changelog, release notes, checklist. Stack advice inside the architecture skill. A look at CCUsage for token figures in run records. The choice of which skill sets to install (TD-42). |
+| v0.3 | Second agent and scale | Codex adapter. Path mapped gates. More kinds of standing authorisation. Windows. A security lens for the reviewer (TD-42). |
+| v0.4 | Optional power | Integration descriptors and `doctor` detection: RTK, Serena first. Plugin channel if there is demand. The six tools from the original brief that are not yet researched are evaluated first (TD-42). |
+| Later | Breadth | Parallel lanes in worktrees. Cursor, OpenCode, Gemini CLI adapters. CodeGraph, Headroom. Team conventions. Progress report. Metrics. |
+
+Each later release starts with the same question: did anyone need this while using the previous one. If not, it waits.
+
+## Decision points that would change the plan
+
+| When | Signal | Change |
+|---|---|---|
+| Before M5 | The npm name is taken | Publish a scoped package that keeps the command name (TD-22). |
+| End of M1 | The settings merge cannot be made reliably reversible | Move hooks to a plugin and keep files for the rest. |
+| Before M2 | The hands on check finds an existing kit that already observes its own checks, uninstalls cleanly and stops at human gates | TD-21 goes back to the founder as a vision question (TD-41). |
+| End of M3a | The native `/goal` feature covers the stop gate well enough | Drop our stop hook and document the pairing instead. |
+| During M3b | The work runs past its upper estimate | Report to the founder with options. Unattended mode is not dropped quietly. |
+| End of M3b | In some permission mode nothing reliably refuses an approval class command | Unattended loops are not armed in that mode, and the README says so (TD-35). |
+| End of M4 | The loop needs project specific logic to work in the second project | Add an extension point for project rules before release, or narrow the claim. |
+| Any time | The platform ships evidence gated completion itself | Refocus on the installer, portability across agents, and the memory model. |
