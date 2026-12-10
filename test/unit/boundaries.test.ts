@@ -63,3 +63,14 @@ test("no adapter writes to disk: it returns a plan and core applies it", () => {
   assert.ok(adapters.length >= 1, "the adapters folder was found");
   for (const file of adapters) assert.ok(!WRITERS.test(file.text), `${file.path} calls something that writes`);
 });
+
+// An invisible character, such as a byte order mark inside a pattern, reads the same as nothing in an editor and
+// still changes what the code does. Source is plain ASCII, and anything else is written as an escape.
+test("every source file is plain ASCII", () => {
+  const files = sources("");
+  assert.ok(files.length >= 10, "the source folder was found");
+  for (const file of files) {
+    const line = file.text.split("\n").findIndex((text) => [...text].some((char) => char.charCodeAt(0) > 0x7f));
+    assert.equal(line, -1, `${file.path}:${line + 1} holds a character outside ASCII; write it as an escape`);
+  }
+});

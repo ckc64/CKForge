@@ -1,16 +1,23 @@
-// `ckforge init`: detect, plan, show, confirm, apply (S-005, S-006).
+// `ckforge init`: detect, plan, show, confirm, apply (S-005, S-006). It also proposes the gates and the workspace,
+// and confirming the plan in a terminal approves the gates it showed (S-011, TD-46 item 2).
+import { APPROVALS_PATH, approvalsText, gatesHash } from "../../core/approvals.ts";
+import { today } from "../../core/clock.ts";
+import { propose } from "../../core/config.ts";
 import { detect } from "../../core/detect.ts";
-import { withProject } from "../../core/fsx.ts";
+import { type FileChange, withProject } from "../../core/fsx.ts";
 import { commit, readManifest, serializeManifest } from "../../core/manifest.ts";
 import { type Plan, planInstall } from "../../core/plan.ts";
 import { version } from "../../core/version.ts";
 import { adapters } from "../adapters.ts";
 import { EXIT, type Io, parseFlags, saidYes } from "../io.ts";
-import { showPlan } from "../show.ts";
+import { type GateView, gateView, showGates, showPlan } from "../show.ts";
 import { cannotRun, reportRecovery, shippedOps } from "./shared.ts";
 
 // Two plans are the same when they would do the same and record the same.
 const signature = (plan: Plan) => JSON.stringify(plan.items) + serializeManifest(plan.manifest);
+
+// The gates can be approved here when there are some, they can be read, and nothing approves them yet.
+const approvable = (view: GateView) => view.gates !== null && view.gates.length > 0 && view.approval.state === "none";
 
 export function init(args: string[], io: Io): number {
   const flags = parseFlags("init", args, ["--dry-run", "--yes"]);
@@ -49,8 +56,9 @@ export function init(args: string[], io: Io): number {
     return EXIT.failed;
   }
 
-  const ops = shippedOps();
-  const plan = planInstall(root, ops, readManifest(root));
+  const proposal = propose(root);
+  const plan = planInstall(root, shippedOps(root, proposal), readManifest(root));
+  const gates = gateView(root, proposal);
   const agents = found.agents.filter((agent) => agent.found);
   io.out(`CKForge ${version()}, in ${root}`);
   io.out(
@@ -61,9 +69,14 @@ export function init(args: string[], io: Io): number {
 
   if (!plan.changes) {
     io.out(`CKForge ${version()} is already set up here. Nothing to do.`);
+    if (approvable(gates) || gates.approval.state === "differs")
+      io.out('The gates are not approved as they stand. Run "ckforge gate approve" in a terminal to review them.');
     return EXIT.ok;
   }
   showPlan(io, plan);
+  // How the gates would be approved: by confirming here, or not at all, and why.
+  const how = dryRun || (io.terminal && !flags.has("--yes")) ? "confirm" : flags.has("--yes") ? "yes" : "no-terminal";
+  showGates(io, gates, how);
 
   if (plan.collisions.length > 0) {
     for (const item of plan.collisions) io.err(`ckforge init: ${item.path} is in the way (${item.note}).`);
@@ -87,12 +100,21 @@ export function init(args: string[], io: Io): number {
     io.out("Nothing was written.");
     return EXIT.failed;
   }
+  // Only a person who confirmed at a terminal approves anything (T9).
+  const approve = approvable(gates) && how === "confirm";
 
   // Under the lock the plan is made again from what is on disk now. If that is not what was shown, nothing is written.
   const written = withProject(root, "init", () => {
-    const fresh = planInstall(root, ops, readManifest(root));
+    const fresh = planInstall(root, shippedOps(root), readManifest(root));
     if (signature(fresh) !== signature(plan)) return null;
-    return commit(root, "init", fresh.tx, fresh.manifest);
+    const writes: FileChange[] = [...(fresh.tx.writes ?? [])];
+    if (approve && gates.gates) {
+      const now = gateView(root, propose(root));
+      if (!now.gates || gatesHash(now.gates) !== gatesHash(gates.gates)) return null;
+      const approval = { hash: gatesHash(gates.gates), date: today(), gates: gates.gates };
+      writes.push({ path: APPROVALS_PATH, content: approvalsText(approval), expect: null });
+    }
+    return commit(root, "init", { ...fresh.tx, writes }, fresh.manifest);
   });
   if (written === null) {
     io.err(
@@ -105,6 +127,9 @@ export function init(args: string[], io: Io): number {
   for (const item of plan.items.filter((entry) => entry.action === "skip")) {
     io.out(`Skipped ${item.path}: ${item.note}.`);
   }
+  if (approve) io.out("The gates are approved, so stories can be approved against them.");
+  else if (approvable(gates))
+    io.out('The gates are not approved yet. Run "ckforge gate approve" in a terminal before you approve a story.');
   io.out(
     'Commit these files so that everyone on the project gets the same setup. To take CKForge out again: "ckforge uninstall".',
   );

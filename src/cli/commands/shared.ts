@@ -1,6 +1,7 @@
 // What the commands have in common.
+import { ApprovalsError } from "../../core/approvals.ts";
 import { desiredOps } from "../../core/bundle.ts";
-import { ConfigError } from "../../core/config.ts";
+import { ConfigError, configSeed, type Proposal, propose } from "../../core/config.ts";
 import { loadContent } from "../../core/content.ts";
 import { type Detection, MIN_NODE_MAJOR } from "../../core/detect.ts";
 import { ChangedOnDiskError, JournalError, LockHeldError, type Recovery, UnsafePathError } from "../../core/fsx.ts";
@@ -20,12 +21,14 @@ const EXPECTED = [
   ManifestError,
   SchemaTooNewError,
   ConfigError,
+  ApprovalsError,
   StoryError,
 ];
 export const isExpected = (error: unknown): error is Error => EXPECTED.some((kind) => error instanceof kind);
 
-// Everything this version installs.
-export const shippedOps = () => desiredOps(adapters, loadContent(), runtimeBytes());
+// Everything this version installs in this project. The config it would write is made for the project (S-011).
+export const shippedOps = (root: string, proposal: Proposal = propose(root)) =>
+  desiredOps(adapters, loadContent(), runtimeBytes(), configSeed(proposal.gates, proposal.workspace));
 
 // Why a command cannot run here at all, or null when it can.
 export function cannotRun(command: string, found: Detection): string | null {
@@ -58,7 +61,7 @@ export function reportRecovery(io: Io, recovered: Recovery | null): void {
 // The record of an install whose manifest is lost, worked out from what this version ships (TD-39, item 5).
 // Null when nothing of CKForge's is found.
 export function rebuildRecord(root: string): Plan | null {
-  const plan = planInstall(root, shippedOps(), null, "rebuild");
+  const plan = planInstall(root, shippedOps(root), null, "rebuild");
   return plan.manifest.entries.length > 0 ? plan : null;
 }
 

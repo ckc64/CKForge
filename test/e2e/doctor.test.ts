@@ -88,6 +88,7 @@ test("an old Node version is reported", (t) => {
     ask: () => null,
     cwd: root,
     nodeVersion: "20.11.1",
+    terminal: false,
   };
   const before = snapshot(root);
   return main(["doctor"], io).then((status) => {

@@ -325,8 +325,8 @@ test("AC-4: nothing is written into a file that does not read as a story, or tha
 test("AC-5: Windows line endings, and a byte order mark, read the same as Unix line endings", () => {
   const crlf = SAMPLE.replaceAll("\n", "\r\n");
   assert.deepEqual(parseStory(crlf, FILE), EXPECTED);
-  assert.deepEqual(parseStory(`﻿${SAMPLE}`, FILE), EXPECTED);
-  assert.deepEqual(parseStory(`﻿${crlf}`, FILE), EXPECTED);
+  assert.deepEqual(parseStory(`\uFEFF${SAMPLE}`, FILE), EXPECTED);
+  assert.deepEqual(parseStory(`\uFEFF${crlf}`, FILE), EXPECTED);
 });
 
 test("AC-5: every write keeps the file's own line endings", () => {
@@ -340,7 +340,7 @@ test("AC-5: every write keeps the file's own line endings", () => {
   const bare = story(BASE).replaceAll("\n", "\r\n");
   assert.ok(!lone.test(setRecord(bare, FILE, "x")));
   // A byte order mark stays where it is.
-  assert.ok(setStatus(`﻿${crlf}`, FILE, "Done").startsWith("﻿---\r\n"));
+  assert.ok(setStatus(`\uFEFF${crlf}`, FILE, "Done").startsWith("\uFEFF---\r\n"));
 });
 
 test("a new story's text reads back as a Draft with the title as given", () => {

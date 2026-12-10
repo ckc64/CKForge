@@ -1,15 +1,15 @@
 // The ledger: a project's story files, in one folder, `stories` inside the workspace. It only reads.
 import { type Dirent, readdirSync, readFileSync } from "node:fs";
 import { join } from "node:path";
-import { readWorkspace } from "./config.ts";
+import { readConfig } from "./config.ts";
 
-export const storiesFolder = (root: string) => `${readWorkspace(root)}/stories`;
+export const storiesFolder = (root: string) => `${readConfig(root).paths.workspace}/stories`;
 
 const DELIMITER = /^---[ \t]*$/;
 
 // The number in a file's `id` line, read loosely, so that a story that does not yet read as one keeps its number.
 function frontMatterNumber(text: string): number | null {
-  const lines = text.replace(/^﻿/, "").split(/\r?\n/);
+  const lines = text.replace(/^\uFEFF/, "").split(/\r?\n/);
   if (!DELIMITER.test(lines[0] ?? "")) return null;
   for (const line of lines.slice(1)) {
     if (DELIMITER.test(line)) break;

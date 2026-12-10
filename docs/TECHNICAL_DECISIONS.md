@@ -71,7 +71,7 @@ Status values used below:
 | TD-44 | Details settled while building M1: the merge, the manifest's shape, collisions, the hook command, doctor. | Decided. Its weak point is closed by TD-45. |
 | TD-45 | The M1 code review answered: a strict rebuild, a lock without races, a journal checked in full, permissions kept, `.git` never written. | Decided, after review |
 | TD-46 | M2 as ten stories. Gates proposed and approved at `init`, their approval kept in its own file, the baseline per check, a review recorded through the CLI. | Decided |
-| TD-47 | Details settled while building M2: the YAML library and the rule for bundled libraries, their licences in the bundle, the story file's rules, and writes that say what they expect to find. | Decided |
+| TD-47 | Details settled while building M2: the YAML library and the rule for bundled libraries, their licences in the bundle, the story file's rules, writes that say what they expect to find, the project config, the gates `init` proposes and how they are approved, and the workspace. | Decided |
 
 ---
 
@@ -1204,6 +1204,20 @@ None ships in v0.1, and TD-16 stands: an integration is an optional descriptor. 
 9. **A write can say what it expects to find.** A change in a transaction may carry the content the command read, or "no file". If the path holds anything else when the transaction runs, nothing in it is written. `story new` uses this to never overwrite a file. The later story commands use it so that an edit saved in an editor while the CLI works is not lost. A gap of a few milliseconds remains between that check and the write, the same boundary TD-45 accepts for paths (item 10).
 10. **`story new` gives a story a number above every number already used in the folder,** in a file name or in an `id` line, whether or not the file is a story. So its file cannot land on an existing name, even before the check in item 9.
 11. **Command names that every JavaScript object answers to,** such as `constructor`, crashed the CLI with a trace. Commands are now looked up only among the CLI's own names. This was found while adding `story`.
+12. **The config is read strictly, and its defaults live in the code** (S-011). `.ckforge/config.json` holds four settings: `schema`, `gates`, `paths` and `loop`. A setting the CLI does not know, or a value of the wrong kind, is refused with its name and what is wrong, so a typo cannot quietly leave a check switched off. A setting that is left out has its default, which lives in the code, so a later version can improve a default without editing anyone's file. `init` writes only what it decided for the project: the gates and the workspace.
+13. **The loop's defaults** are one story per run, one fix attempt, 60 minutes, 10 gate runs and 40 changed files, in `hitl` mode (TD-34, TD-35 item 2). `maxFixAttempts` may be 0, which blocks at the first failure. The other limits must be 1 or more. A gate's time limit is a whole number of minutes from 1 to 1440, and 10 when it is left out.
+14. **`when` on a gate is refused until it does something.** TD-25 reserves it for v0.3. Until then every gate runs every time, and a config that has `when` is refused with that reason. Read and ignored, it would say something the CLI does not do.
+15. **The gates `init` proposes are `lint`, then `test`,** run with the project's package manager. The cheaper check runs first, since the first failure stops the rest. The package manager is the one named in the `packageManager` field of `package.json`, or else the one whose lock file is there, or else npm. With Bun the script runs as `bun run test`, because `bun test` starts Bun's own test runner and not the script. The `test` script that `npm init` writes always fails, so it is left out, and the plan says so.
+16. **Only the project's own files move the workspace to `docs/ckforge`.** Files that CKForge made do not count: a story with a CKForge file name and an `id` line, or one of its three memory files. So a project that ran `story new`, then uninstalled and installed again, keeps `docs`. Hidden files, such as the ones file managers add, do not count either. Anything else in `docs/stories` or `docs/memory` does, a folder or a link included.
+17. **`approvals.json` keeps the approved gates themselves, not only their hash,** so that `gate approve` can show what changed since, line by line. A record whose hash does not match its own list was edited by hand or damaged, and approves nothing. A record that cannot be read is reported, and `gate approve` replaces it.
+18. **The gates hash covers each gate's name, command and time limit, in their order.** The name is in it because the output, and the people who read it, call a gate by its name. The order is in it because the first failure stops the rest.
+19. **`init` approves the gates only where nothing is approved yet.** An approval that is already there, matching or not, is left as it is, and a change goes through `gate approve`, which shows the difference first. Under the lock, `init` checks that the gates are still the ones it showed. The approval is written in the same transaction as the install, expecting no file at its path (item 9). If either check fails, nothing is written.
+20. **A terminal is one where both input and output are terminals.** An agent that runs a command has pipes for both, so its yes is never taken for a person's (T9). `--yes` approves nothing either, since it means that no one looked at the plan. A dry run shows what confirming at a terminal would do.
+21. **`uninstall` removes `approvals.json`** with the rest of CKForge's state. It is not in the manifest, because it changes after the install. A link at that path is not followed, and is left where it is.
+22. **Path patterns have a small, fixed syntax, close to `.gitignore`.** `*` and `?` match within a name, and `**` as a whole part of a path matches any number of folders. A pattern with no slash matches a file name at any depth. Brackets, braces and `!` are refused, so that a pattern never means less than it seems to. A trailing slash is refused with the fix: `folder/**`.
+23. **The default test and sensitive paths are wide on purpose.** A test file left off the list could be weakened unseen, and so could a gate, through the files that decide what its command runs. So the sensitive paths include CI files, `package.json`, `Makefile`, `pyproject.toml` and the config files of the common test runners. CKForge's own files and the agent's settings files will be protected whatever the list says (S-015).
+24. **A lost manifest now errs toward keeping the config.** With the manifest lost, what is CKForge's is worked out from what this version would write (TD-39 item 5). The config is written for the project, from its scripts at the time of the install. If the scripts have changed since, the config no longer matches, and `uninstall` keeps it as the project's.
+25. **Every source file is plain ASCII.** Some characters meant to be written as escapes had been saved as the characters themselves, and some of those show as nothing at all in an editor. A test now fails on any character outside ASCII in the source.
 
 **Alternatives.**
 
@@ -1215,8 +1229,15 @@ None ships in v0.1, and TD-16 stands: an integration is an optional descriptor. 
 | Approval key | `on` | Read as true by older YAML readers. |
 | A line directly under the table | Treat it as text | GitHub shows it as a row, so a criterion could be seen by people and missed by the CLI. |
 | Never overwrite | Each command checks for the file just before it writes | The same gap as item 9, repeated in every command. One check in the transaction serves them all. |
+| Settings the CLI does not know | Ignore them, as many tools do | A typo such as `maxFixAtempts` would quietly leave the default in force. |
+| Defaults | Write every default into the config at `init` | A later version could not improve a default, and the file would be long. |
+| `when` before v0.3 | Read it and ignore it | The config would say something the CLI does not do. |
+| What `approvals.json` keeps | The hash alone | A change could not be shown before it is approved. |
+| An approval already there | Let `init` replace it with the gates it shows | A teammate's approval would be replaced without the difference being shown. |
+| Path patterns | A glob library | A third bundled library, which TD-04 does not allow, and syntax such as `!` that can make a pattern mean less than it seems to. |
+| The workspace fallback | Count every file in `docs/stories` | A project that tried CKForge, uninstalled and came back would get a second workspace beside its own stories. |
 
-**Cost.** The runtime grew from about 100 KB to about 215 KB: 95 KB for `js-yaml` and 19 KB for S-010's own code. That is inside the 100 to 300 KB that TD-06 expects.
+**Cost.** With S-010 the runtime grew from about 100 KB to about 215 KB: 95 KB for `js-yaml` and 19 KB for S-010's own code. S-011 added about 24 KB, to about 239 KB. That is inside the 100 to 300 KB that TD-06 expects.
 
 ---
 

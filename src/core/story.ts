@@ -139,7 +139,7 @@ function read(text: string, file: string): { story: Story; layout: Layout } {
     throw new StoryError(file, line, problem);
   };
   const lines = splitLines(text);
-  const texts = lines.map((line, index) => (index === 0 ? line.text.replace(/^﻿/, "") : line.text));
+  const texts = lines.map((line, index) => (index === 0 ? line.text.replace(/^\uFEFF/, "") : line.text));
   if (!DELIMITER.test(texts[0] ?? ""))
     fail(1, 'the file does not start with front matter. The first line must be "---", then the fields, then "---".');
   const close = texts.findIndex((line, index) => index > 0 && DELIMITER.test(line));
@@ -519,7 +519,11 @@ export function nextStoryId(taken: Iterable<number>): string {
 
 // A short file name from a title: lower case words joined by hyphens, at most 48 characters.
 export function slugify(title: string): string {
-  const plain = title.normalize("NFKD").replace(/[̀-ͯ]/g, "").replace(/['’]/g, "").toLowerCase();
+  const plain = title
+    .normalize("NFKD")
+    .replace(/[\u0300-\u036f]/g, "")
+    .replace(/['\u2019]/g, "")
+    .toLowerCase();
   const words = plain.match(/[a-z0-9]+/g) ?? [];
   let slug = "";
   for (const word of words) {

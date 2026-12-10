@@ -1,5 +1,6 @@
 import { version } from "../core/version.ts";
 import { doctor } from "./commands/doctor.ts";
+import { gate } from "./commands/gate.ts";
 import { hook } from "./commands/hook.ts";
 import { init } from "./commands/init.ts";
 import { isExpected } from "./commands/shared.ts";
@@ -11,7 +12,7 @@ export type Command = (args: string[], io: Io) => number;
 
 // One entry per command. Each lives in its own file under ./commands.
 // `hook` is not in the help: agents call it, people do not.
-const commands: Record<string, Command> = { init, uninstall, doctor, story, hook };
+const commands: Record<string, Command> = { init, uninstall, doctor, story, gate, hook };
 
 const USAGE = `ckforge ${version()}
 
@@ -28,6 +29,8 @@ Commands:
                 --repair    put right an interrupted run, and rebuild a lost manifest
   story       Work with the project's stories
                 new "<title>"   start a story, in Draft, at the next free number
+  gate        The checks every story must pass, set in .ckforge/config.json
+                approve     show how the gates differ from the approved ones, and approve them, in a terminal
 
 Options:
   --version   Print the version

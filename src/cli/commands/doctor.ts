@@ -35,7 +35,7 @@ function unrecorded(root: string, manifest: Manifest): { findings: Finding[]; no
   const recorded = new Set(manifest.entries.map((entry) => `${entry.adapter}\n${entry.path}`));
   const findings: Finding[] = [];
   const notes: string[] = [];
-  for (const item of planInstall(root, shippedOps(), manifest).items) {
+  for (const item of planInstall(root, shippedOps(root), manifest).items) {
     if (recorded.has(`${item.adapter}\n${item.path}`)) continue;
     if (item.class === "seeded" && item.action === "skip") {
       notes.push(`${item.path}: not CKForge's content, so it is treated as yours. Uninstall leaves it.`);
@@ -60,7 +60,7 @@ function unrecorded(root: string, manifest: Manifest): { findings: Finding[]; no
 // Files at paths CKForge would write, in a project where it is not installed. Each is the project's own, or one an
 // interrupted run wrote and someone changed since, which recovery leaves alone (TD-45). Either way init stops on it.
 function inTheWay(root: string): string[] {
-  return planInstall(root, shippedOps(), null).collisions.map(
+  return planInstall(root, shippedOps(root), null).collisions.map(
     (item) =>
       `${item.path} is at a path CKForge uses, and init will stop on it. ` +
       "Move it if it is yours, or delete it if an interrupted run left it and you do not want it.",
