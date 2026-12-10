@@ -6,7 +6,7 @@ feature: installer
 after: [S-005]
 priority: 1
 tests: [test/e2e/init.test.ts, test/e2e/init-interrupt.test.ts]
-status: Approved
+status: Done
 ---
 
 ## Story
