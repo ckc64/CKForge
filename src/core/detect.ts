@@ -1,0 +1,86 @@
+// Detection: what is this project, and what is already in it. It only reads (S-005).
+import { execFileSync } from "node:child_process";
+import type { Adapter } from "./adapter.ts";
+import { pendingRecovery } from "./fsx.ts";
+import { ManifestError, readManifest, SchemaTooNewError } from "./manifest.ts";
+import { compareVersions, version } from "./version.ts";
+
+export const MIN_NODE_MAJOR = 22;
+
+export type InstallState =
+  | { state: "none" }
+  | { state: "current" | "older"; version: string }
+  // Set up by a newer CKForge. This one must not touch it.
+  | { state: "newer"; version: string; why: string }
+  // There is a manifest and it cannot be understood.
+  | { state: "unreadable"; why: string };
+
+export interface Detection {
+  // The top folder of the git repo, or null when there is none.
+  root: string | null;
+  git: "ok" | "not-a-repo" | "not-installed";
+  node: { version: string; ok: boolean };
+  // True when the repo has uncommitted changes.
+  dirty: boolean;
+  agents: { id: string; name: string; found: boolean; paths: string[] }[];
+  install: InstallState;
+  // An earlier run that was cut short and not yet put right.
+  interrupted: { command: string; startedAt: string } | null;
+}
+
+// Runs a git command that only reads. Returns null when git says no, and throws when git is not there at all.
+function git(cwd: string, args: string[]): string | null {
+  try {
+    return execFileSync("git", args, {
+      cwd,
+      encoding: "utf8",
+      stdio: ["ignore", "pipe", "ignore"],
+      // Without this, even `git status` may rewrite its index file.
+      env: { ...process.env, GIT_OPTIONAL_LOCKS: "0" },
+    }).replace(/\r?\n$/, "");
+  } catch (error) {
+    if ((error as NodeJS.ErrnoException).code === "ENOENT") throw error;
+    return null;
+  }
+}
+
+export function installState(root: string): InstallState {
+  try {
+    const manifest = readManifest(root);
+    if (!manifest) return { state: "none" };
+    const order = compareVersions(manifest.runtime, version());
+    if (order > 0) {
+      const why = `This project was set up by CKForge ${manifest.runtime}, which is newer than this one (${version()}). Nothing was changed. Use the newer version here.`;
+      return { state: "newer", version: manifest.runtime, why };
+    }
+    return { state: order < 0 ? "older" : "current", version: manifest.runtime };
+  } catch (error) {
+    if (error instanceof SchemaTooNewError) return { state: "newer", version: error.writtenBy, why: error.message };
+    if (error instanceof ManifestError) return { state: "unreadable", why: error.message };
+    throw error;
+  }
+}
+
+export function detect(cwd: string, adapters: Adapter[], nodeVersion: string = process.versions.node): Detection {
+  let root: string | null = null;
+  let gitState: Detection["git"] = "ok";
+  let dirty = false;
+  try {
+    root = git(cwd, ["rev-parse", "--show-toplevel"]);
+    if (root === null) gitState = "not-a-repo";
+    else dirty = (git(root, ["status", "--porcelain"]) ?? "") !== "";
+  } catch {
+    gitState = "not-installed";
+  }
+  // Without a repo, the folder itself is looked at, so `doctor` can still say what it sees.
+  const base = root ?? cwd;
+  return {
+    root,
+    git: gitState,
+    node: { version: nodeVersion, ok: Number(nodeVersion.split(".")[0]) >= MIN_NODE_MAJOR },
+    dirty,
+    agents: adapters.map((adapter) => ({ id: adapter.id, name: adapter.name, ...adapter.detect(base) })),
+    install: installState(base),
+    interrupted: pendingRecovery(base),
+  };
+}

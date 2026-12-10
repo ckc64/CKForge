@@ -1,0 +1,48 @@
+// What `init`, `uninstall` and `doctor` have in common.
+import { desiredOps } from "../../core/bundle.ts";
+import { loadContent } from "../../core/content.ts";
+import { type Detection, MIN_NODE_MAJOR } from "../../core/detect.ts";
+import type { Recovery } from "../../core/fsx.ts";
+import { type Plan, planInstall } from "../../core/plan.ts";
+import { runtimeBytes } from "../../core/runtime.ts";
+import { adapters } from "../adapters.ts";
+import type { Io } from "../io.ts";
+
+// Everything this version installs.
+export const shippedOps = () => desiredOps(adapters, loadContent(), runtimeBytes());
+
+// Why a command cannot run here at all, or null when it can.
+export function cannotRun(command: string, found: Detection): string | null {
+  if (found.git === "not-installed")
+    return `ckforge ${command}: git was not found on this machine. CKForge needs git. Install it, then try again.`;
+  if (!found.root)
+    return (
+      `ckforge ${command}: this folder is not inside a git repository.\n` +
+      `CKForge relies on git to show you what it changed and to undo it. Run "git init" first, then "ckforge ${command}" again.`
+    );
+  if (!found.node.ok)
+    return `ckforge ${command}: CKForge needs Node ${MIN_NODE_MAJOR} or later, and this is Node ${found.node.version}. Nothing was changed.`;
+  return null;
+}
+
+// Tells the person that an interrupted run was found and undone (TD-39, item 1).
+export function reportRecovery(io: Io, recovered: Recovery | null): void {
+  if (!recovered) return;
+  io.out(
+    `Note: an earlier "${recovered.command}" was interrupted here. The project was put back as it was before that run.`,
+  );
+  if (recovered.conflicts.length > 0) {
+    io.out(`These files were changed after it, so they were left as they are: ${recovered.conflicts.join(", ")}`);
+  }
+}
+
+// The record of an install whose manifest is lost, worked out from what this version ships (TD-39, item 5).
+// Null when nothing of CKForge's is found.
+export function rebuildRecord(root: string): Plan | null {
+  const plan = planInstall(root, shippedOps(), null, "rebuild");
+  return plan.manifest.entries.length > 0 ? plan : null;
+}
+
+// Files at CKForge's paths that a rebuild did not take for CKForge's.
+export const notOurs = (plan: Plan) =>
+  plan.items.filter((item) => item.action === "collision" || item.action === "skip");

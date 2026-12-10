@@ -1,0 +1,50 @@
+// The seam between CKForge and one coding agent (TD-17, TD-40).
+//
+// An adapter does four things: it detects its agent, reports what the agent can do, renders the content bundle
+// into a plan of file operations, and translates the agent's hook names into neutral events.
+// It never writes, records or removes anything. Core applies the plan, records it and reverses it,
+// so install and uninstall behave the same for every agent.
+import type { FileClass } from "./manifest.ts";
+import type { MergeOp } from "./merge.ts";
+
+// The events core knows about. Each adapter maps them to its agent's own names.
+export type NeutralEvent = "session.start" | "tool.before" | "turn.stop";
+
+// What CKForge wants installed, in terms no agent owns.
+export interface Bundle {
+  // Where the pinned runtime lives inside the project. Hook commands call it.
+  runtime: string;
+  rules: { name: string; content: string }[];
+  skills: { name: string; files: { path: string; content: string }[] }[];
+  // The events CKForge wants to be called for.
+  hooks: NeutralEvent[];
+}
+
+// One step of a plan. `note` names the thing in a few words ("one hook entry"), and is shown before anything is written.
+export type FileOp =
+  | { kind: "file"; path: string; class: FileClass; content: string | Uint8Array; mode?: number; note: string }
+  | { kind: "merge"; path: string; id: string; op: MergeOp; note: string };
+
+// A step with the id of whoever asked for it: an adapter, or core itself.
+export type TaggedOp = FileOp & { adapter: string };
+
+export interface AgentSetup {
+  // True when the project already holds files of this agent.
+  found: boolean;
+  paths: string[];
+}
+
+// Something CKForge relies on, and the lowest agent version known to have it.
+export interface Capability {
+  name: string;
+  since: string;
+}
+
+export interface Adapter {
+  id: string;
+  name: string;
+  detect(root: string): AgentSetup;
+  capabilities(): Capability[];
+  render(bundle: Bundle): FileOp[];
+  translate(agentEvent: string): NeutralEvent | null;
+}
