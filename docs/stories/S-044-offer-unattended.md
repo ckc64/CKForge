@@ -6,7 +6,7 @@ feature: unattended
 after: [S-034, S-035, S-036, S-037, S-038, S-039, S-040, S-041, S-042, S-043]
 priority: 3
 tests: [test/unit/content.test.ts]
-status: Draft
+status: Approved
 ---
 
 ## Story

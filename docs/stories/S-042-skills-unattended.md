@@ -6,7 +6,7 @@ feature: skills
 after: [S-037]
 priority: 2
 tests: [test/e2e/handoff.test.ts, test/unit/content.test.ts, test/scenario/scenarios.test.ts]
-status: Draft
+status: Approved
 ---
 
 ## Story

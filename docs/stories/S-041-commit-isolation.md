@@ -6,7 +6,7 @@ feature: unattended
 after: [S-040]
 priority: 2
 tests: [test/unit/guard.test.ts, test/unit/config.test.ts, test/e2e/loop.test.ts]
-status: Draft
+status: Approved
 ---
 
 ## Story

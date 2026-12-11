@@ -6,7 +6,7 @@ feature: unattended
 after: [S-034]
 priority: 1
 tests: [test/e2e/loop.test.ts, test/e2e/story-done.test.ts, test/e2e/next.test.ts]
-status: Draft
+status: Approved
 ---
 
 ## Story

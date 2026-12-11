@@ -6,7 +6,7 @@ feature: unattended
 after: [S-036, S-038]
 priority: 2
 tests: [test/unit/router.test.ts, test/unit/guard.test.ts, test/unit/config.test.ts, test/e2e/loop.test.ts]
-status: Draft
+status: Approved
 ---
 
 ## Story
