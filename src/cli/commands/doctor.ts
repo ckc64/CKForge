@@ -1,5 +1,7 @@
 // `doggo-stack doctor`: is this install healthy, and what to do about each finding (S-009).
 // It changes nothing, unless `--repair` is given: then it puts right an interrupted run and rebuilds a lost manifest.
+
+import { RUNTIME_PATH } from "../../core/bundle.ts";
 import { standing } from "../../core/capabilities.ts";
 import { type Detection, detect, installState, MIN_NODE_MAJOR } from "../../core/detect.ts";
 import { withProject } from "../../core/fsx.ts";
@@ -7,9 +9,11 @@ import { checkInstall, type Finding } from "../../core/health.ts";
 import { LEGACY_FOUND, LEGACY_NEXT } from "../../core/legacy.ts";
 import { commit, type Manifest, readManifest } from "../../core/manifest.ts";
 import { planInstall } from "../../core/plan.ts";
+import { POLICY_DEFAULTS, permissionsOf } from "../../core/policy.ts";
 import { version } from "../../core/version.ts";
 import { adapters } from "../adapters.ts";
 import { EXIT, type Io, parseFlags } from "../io.ts";
+import { agentVersion, preconditions } from "../unattended.ts";
 import { rebuildRecord, reportRecovery, shippedOps } from "./shared.ts";
 
 const REPAIR = 'Run "doggo-stack doctor --repair".';
@@ -86,7 +90,7 @@ function inTheWay(root: string): string[] {
 // by the CLI (TD-02, TD-30). Refusing an unattended run without one comes in M3b.
 function agentTable(io: Io): void {
   for (const adapter of adapters) {
-    const installed = adapter.version();
+    const installed = agentVersion(adapter);
     io.out(
       installed === null
         ? `${adapter.name} was not found, or did not say its version, so it is not checked. DOGGO Stack uses:`
@@ -115,8 +119,49 @@ function print(io: Io, findings: Finding[]): void {
   for (const finding of findings) io.out(`  problem  ${finding.text}. Next: ${finding.next}`);
 }
 
+const line = (io: Io, label: string, text: string) => io.out(`  ${label.padEnd(7)}  ${text}`);
+
+// `doctor --unattended` (S-036): each precondition of an unattended run as it stands now, what the agent would still
+// stop to ask about, what cannot be seen from here, and what is recommended. True when a run can start.
+function unattendedReport(io: Io, root: string | null): boolean {
+  io.out("");
+  if (!root) {
+    io.out("An unattended run starts only inside a git repository, and this folder is not in one.");
+    return false;
+  }
+  io.out("An unattended run, as arming one would check it now:");
+  let ready = true;
+  for (const condition of preconditions(root)) {
+    if (condition.refusals.length === 0) line(io, "ok", condition.holds);
+    for (const refusal of condition.refusals) line(io, "problem", `${refusal.reason}. Next: ${refusal.todo}`);
+    if (condition.refusals.length > 0) ready = false;
+  }
+  for (const adapter of adapters) {
+    const view = adapter.unattendedView(root, permissionsOf(POLICY_DEFAULTS, RUNTIME_PATH));
+    io.out(`What ${adapter.name} would still stop to ask about, from the project's settings:`);
+    for (const ask of view.asks) line(io, ask.state, `${ask.text}.`);
+    io.out("What cannot be seen from here:");
+    for (const text of view.unseen) line(io, "unseen", `${text}.`);
+    io.out("Recommended:");
+    for (const text of view.advice) line(io, "advice", `${text}.`);
+  }
+  io.out(
+    ready
+      ? "An unattended run can start here, as far as the project shows."
+      : "An unattended run cannot start here until each problem above is put right.",
+  );
+  return ready;
+}
+
 export function doctor(args: string[], io: Io): number {
-  const repair = parseFlags("doctor", args, ["--repair"]).has("--repair");
+  const flags = parseFlags("doctor", args, ["--repair", "--unattended"]);
+  const { status, root } = install(flags.has("--repair"), io);
+  if (!flags.has("--unattended")) return status;
+  return unattendedReport(io, root) ? status : EXIT.failed;
+}
+
+// What `doctor` was before `--unattended`: the agent, the environment and the install.
+function install(repair: boolean, io: Io): { status: number; root: string | null } {
   let found = detect(io.cwd, adapters, io.nodeVersion);
   const root = found.root;
   io.out(`DOGGO Stack ${version()} doctor${root ? `, in ${root}` : ""}`);
@@ -164,7 +209,7 @@ export function doctor(args: string[], io: Io): number {
     else if (findings.length === 0) {
       io.out('DOGGO Stack is not installed in this project. Run "doggo-stack init" to set it up.');
       if (root) for (const note of inTheWay(root)) io.out(`  note     ${note}`);
-      return EXIT.ok;
+      return { status: EXIT.ok, root };
     }
   } else {
     const manifest = readManifest(base);
@@ -182,8 +227,8 @@ export function doctor(args: string[], io: Io): number {
 
   if (findings.length === 0) {
     io.out("The install is healthy.");
-    return EXIT.ok;
+    return { status: EXIT.ok, root };
   }
   print(io, findings);
-  return EXIT.failed;
+  return { status: EXIT.failed, root };
 }

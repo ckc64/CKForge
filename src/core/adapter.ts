@@ -10,6 +10,17 @@ import type { FileClass } from "./manifest.ts";
 import type { MergeOp } from "./merge.ts";
 import type { Permissions } from "./policy.ts";
 
+// What an unattended run would meet in the agent, as far as the project's own settings show it (S-036).
+export interface UnattendedView {
+  // What the agent would still stop to ask about. A warning does not stop a run from starting: the run is refused
+  // where the agent would have asked, since nobody answers.
+  asks: { state: "ok" | "warning" | "note"; text: string }[];
+  // What cannot be seen from the project.
+  unseen: string[];
+  // What DOGGO Stack recommends for a run with this agent.
+  advice: string[];
+}
+
 // The events core knows about. Each adapter maps them to its agent's own names.
 export type NeutralEvent = "session.start" | "tool.before" | "turn.stop";
 
@@ -69,6 +80,9 @@ export interface Adapter {
   // What in the agent's own settings files in the project turns every hook off, which an unattended run refuses
   // (S-035). It only reads. Settings outside the project are not its to read.
   hooksOff(root: string): Finding[];
+  // What an unattended run would meet in the agent, from its settings files in the project and the permission rules
+  // DOGGO Stack renders. It only reads.
+  unattendedView(root: string, permissions: Permissions): UnattendedView;
   translate(agentEvent: string): NeutralEvent | null;
   // The tool call in what the agent passes its hook before tool use. Null for a call the guard does not judge.
   toolCall(input: Record<string, unknown>): ToolCall | null;

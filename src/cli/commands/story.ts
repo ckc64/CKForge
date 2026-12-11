@@ -21,15 +21,12 @@ import {
 } from "../../core/ledger.ts";
 import {
   armLoop,
-  describeLoop,
   goalText,
   inLoopGoal,
-  LOOP_PATH,
   type Loop,
   type LoopGoal,
   loopChange,
   PAUSE_COMMAND,
-  readLoop,
   startIn,
 } from "../../core/loop.ts";
 import {
@@ -46,7 +43,7 @@ import {
   staleWhy,
 } from "../../core/story.ts";
 import { EXIT, type Io, saidYes, UsageError } from "../io.ts";
-import { hookProblems, hookWarning, refusalText, unattendedRefusals } from "../unattended.ts";
+import { hookProblems, hookWarning, loopFree, refusalText, unattendedRefusals } from "../unattended.ts";
 import { runGoesOn } from "./loop.ts";
 import { isExpected, needsPerson, projectRoot, reportRecovery } from "./shared.ts";
 import { storyDone, storyReview, storySignoff, storyVerify } from "./story-close.ts";
@@ -347,17 +344,8 @@ function storyStart(args: string[], io: Io): number {
 
 // Refuses a second loop in the same working tree, naming the first (TD-35 item 1).
 function noLoopYet(root: string): null {
-  const read = readLoop(root);
-  if (read.state === "armed")
-    throw new LedgerError(
-      `a loop is armed already in this working tree, ${describeLoop(read.loop)}. One loop runs at a time. ` +
-        `Disarm it with "${PAUSE_COMMAND}" first.`,
-    );
-  if (read.state === "unreadable")
-    throw new LedgerError(
-      `the loop's record, ${LOOP_PATH}, is here and cannot be read (${read.why}). ` +
-        `Remove it with "${PAUSE_COMMAND}" first.`,
-    );
+  const busy = loopFree(root);
+  if (busy) throw new LedgerError(`${busy.reason}. ${busy.todo}`);
   return null;
 }
 

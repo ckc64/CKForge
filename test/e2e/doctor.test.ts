@@ -8,11 +8,13 @@ import { CAPABILITIES } from "../../src/adapters/claude-code/capabilities.ts";
 import type { Io } from "../../src/cli/io.ts";
 import { main } from "../../src/cli/main.ts";
 import { compareVersions } from "../../src/core/version.ts";
-import { fakeClaude } from "../helpers/agent.ts";
+import { CURRENT_CLAUDE, currentClaude, fakeClaude } from "../helpers/agent.ts";
 import { CRASHED, runCli } from "../helpers/cli.ts";
 import { applyChanges, type Change, makeRepo, writeFiles } from "../helpers/fixtures.ts";
 import { CONFIG, IGNORE, installedRepo, MANIFEST, RULE, RUNTIME, read, SETTINGS, SKILL } from "../helpers/install.ts";
+import { arm, commitAll, loopProject, ok, pause } from "../helpers/loop.ts";
 import { firstDifference, snapshot } from "../helpers/snapshot.ts";
+import { storyPath } from "../helpers/stories.ts";
 
 const literal = (text: string) => text.replace(/[.*+?^${}()|[\]\\/]/g, "\\$&");
 
@@ -257,4 +259,201 @@ test("S-031 AC-4, S-033 AC-1: doctor says what was seen of the guard in the bypa
       doctorWith(root, env).stdout,
       /^ {2}note +In Claude Code's bypass permission mode, version 2\.1\.340 still ran DOGGO Stack's guard/m,
     );
+});
+
+// ---------------------------------------------------------------- S-036: doctor --unattended
+
+const LOCAL_SETTINGS = ".claude/settings.local.json";
+const PRECONDITIONS = "An unattended run, as arming one would check it now:";
+const ASKS = "What Claude Code would still stop to ask about, from the project's settings:";
+const UNSEEN = "What cannot be seen from here:";
+const ADVICE = "Recommended:";
+const RUNTIME_RULE = `Bash(node ${RUNTIME} *)`;
+
+const unattendedDoctor = (root: string, env: Record<string, string> = currentClaude()) =>
+  doctorWith(root, env, "--unattended");
+
+// The lines of one part of the report, from its heading to the next.
+function part(stdout: string, heading: string): string[] {
+  const lines = stdout.split("\n");
+  const start = lines.indexOf(heading);
+  assert.ok(start >= 0, `no part "${heading}" in:\n${stdout}`);
+  const rest = lines.slice(start + 1);
+  const end = rest.findIndex((text) => !text.startsWith("  "));
+  return end < 0 ? rest : rest.slice(0, end);
+}
+
+// One of the project's Claude Code settings files, as far as these tests change it.
+interface Settings {
+  hooks: Record<string, unknown>;
+  permissions: { allow: string[]; [key: string]: unknown };
+  [key: string]: unknown;
+}
+
+// Changes one of the project's Claude Code settings files as JSON.
+function editSettings(root: string, path: string, change: (settings: Settings) => void): void {
+  let settings = {} as Settings;
+  try {
+    settings = JSON.parse(read(root, path));
+  } catch {}
+  change(settings);
+  writeFiles(root, { [path]: `${JSON.stringify(settings, null, 2)}\n` });
+}
+
+test("S-036 AC-1: doctor --unattended reports each precondition as it holds, and exits with success when all do", async (t) => {
+  const root = await loopProject(t);
+  commitAll(root);
+  const result = unattendedDoctor(root);
+  assert.equal(result.status, 0, result.stdout);
+  assert.deepEqual(part(result.stdout, PRECONDITIONS), [
+    "  ok       the working tree is clean",
+    "  ok       no loop is armed in this working tree",
+    "  ok       the gates are approved, and so is every story that says Approved, as they read now",
+    `  ok       Claude Code ${CURRENT_CLAUDE} has every capability unattended mode needs`,
+    "  ok       DOGGO Stack's hook entries, permission rules and runtime are in place, and no settings file in the project turns every hook off",
+  ]);
+  assert.match(result.stdout, /\nAn unattended run can start here, as far as the project shows\.\n$/);
+});
+
+test("S-036 AC-1: each precondition that fails is named with what to do, in the words arming uses, and doctor exits with failure", async (t) => {
+  const root = await loopProject(t, { stories: [{ id: "S-001" }, { id: "S-002" }] });
+  const story = read(root, storyPath("S-002"));
+  writeFiles(root, { [storyPath("S-002")]: story.replace("| It works |", "| It works, and fast |") });
+  editSettings(root, SETTINGS, (settings) => {
+    delete settings.hooks.Stop;
+  });
+  ok(arm(root));
+  commitAll(root);
+  writeFiles(root, { "notes/draft.md": "draft\n" });
+  const old = fakeClaude(t, "2.0.30 (Claude Code)");
+  const result = unattendedDoctor(root, old);
+  assert.equal(result.status, 1);
+  const lines = part(result.stdout, PRECONDITIONS);
+  assert.equal(lines.length, 5, result.stdout);
+  const [tree, loop, approval, agent, hooks] = lines as [string, string, string, string, string];
+  assert.match(
+    tree,
+    /^ {2}problem {2}the working tree has changes that are not committed: .*notes\/draft\.md.*\. Next: Commit them or stash them, /,
+  );
+  assert.match(
+    loop,
+    /^ {2}problem {2}a loop is armed already in this working tree, armed at \S+ in hitl mode, .*\. Next: One loop runs at a time\. Disarm it with "doggo-stack loop pause" first\.$/,
+  );
+  assert.match(
+    approval,
+    /^ {2}problem {2}S-002's approval is out of date: .*\. Next: Approve it in a terminal with "doggo-stack story approve S-002"\.$/,
+  );
+  assert.match(
+    agent,
+    /^ {2}problem {2}Claude Code 2\.0\.30 lacks what unattended mode needs: .*\. Next: Update Claude Code to \S+ or later\.$/,
+  );
+  assert.equal(
+    hooks,
+    '  problem  DOGGO Stack\'s entry is missing from .claude/settings.json: the one in hooks.Stop. Next: Run "doggo-stack init" to add it again.',
+  );
+  assert.match(result.stdout, /\nAn unattended run cannot start here until each problem above is put right\.\n$/);
+
+  // Arming refuses with the same words.
+  ok(pause(root));
+  const refused = runCli(root, ["story", "start", "S-001", "--loop", "--mode", "unattended"], { env: old });
+  assert.equal(refused.status, 1);
+  for (const text of [tree, agent, hooks]) {
+    const [reason = "", todo = ""] = text.replace(/^ {2}problem {2}/, "").split(". Next: ");
+    assert.ok(refused.stderr.includes(`${reason.slice(1)}. ${todo}`), `${text}\n${refused.stderr}`);
+  }
+});
+
+test("S-036 AC-2: it reports from the project's settings whether the sandbox is on and whether DOGGO Stack's runtime is allowed", async (t) => {
+  const root = await loopProject(t);
+  const asks = () => part(unattendedDoctor(root).stdout, ASKS);
+  const off = asks();
+  assert.equal(
+    off[0],
+    '  warning  the sandbox is off: Claude Code asks before a shell command that no allow rule covers, and nobody answers in an unattended run. Turn it on with "sandbox": { "enabled": true } in .claude/settings.json.',
+  );
+  assert.equal(off[1], `  ok       DOGGO Stack's runtime is allowed by ${RUNTIME_RULE}, so its commands do not ask.`);
+  assert.match(
+    off[2] ?? "",
+    /^ {2}note {5}\d+ ask rules in the project's settings: .* so an unattended run is refused there\./,
+  );
+
+  editSettings(root, LOCAL_SETTINGS, (settings) => Object.assign(settings, { sandbox: { enabled: true } }));
+  assert.equal(
+    asks()[0],
+    "  ok       the sandbox is on in .claude/settings.local.json, so a shell command runs inside it without asking, unless a rule says otherwise.",
+  );
+  editSettings(root, SETTINGS, (settings) => Object.assign(settings, { sandbox: { autoAllowBashIfSandboxed: false } }));
+  assert.match(
+    asks()[0] ?? "",
+    /^ {2}warning {2}the sandbox is on in \.claude\/settings\.local\.json, and \.claude\/settings\.json sets "autoAllowBashIfSandboxed" to false, so Claude Code still asks/,
+  );
+  // The local file is read last, so its value wins, as in Claude Code.
+  editSettings(root, SETTINGS, (settings) => Object.assign(settings, { sandbox: { enabled: true } }));
+  editSettings(root, LOCAL_SETTINGS, (settings) => Object.assign(settings, { sandbox: { enabled: false } }));
+  assert.match(asks()[0] ?? "", /^ {2}warning {2}the sandbox is off in \.claude\/settings\.local\.json: /);
+
+  editSettings(root, LOCAL_SETTINGS, (settings) => Object.assign(settings, { permissions: { ask: [RUNTIME_RULE] } }));
+  assert.equal(
+    asks()[1],
+    `  warning  DOGGO Stack's runtime is not allowed: ${RUNTIME_RULE} is a deny or ask rule in the project's settings too. Take it out of that list.`,
+  );
+  rmSync(join(root, LOCAL_SETTINGS));
+  editSettings(root, SETTINGS, (settings) => {
+    settings.permissions.allow = settings.permissions.allow.filter((rule) => rule !== RUNTIME_RULE);
+  });
+  const result = unattendedDoctor(root);
+  assert.equal(
+    part(result.stdout, ASKS)[1],
+    `  warning  DOGGO Stack's runtime is not allowed: no allow rule ${RUNTIME_RULE} is in the project's settings, so its commands ask. Run "doggo-stack init" to add it.`,
+  );
+  assert.ok(result.stdout.includes(`missing from .claude/settings.json: "${RUNTIME_RULE}" in permissions.allow`));
+});
+
+test("S-036 AC-3: it says what it cannot see, recommends the sandbox and a cap of Claude Code's own, and never the bypass mode", async (t) => {
+  const root = await loopProject(t);
+  const result = unattendedDoctor(root);
+  const unseen = part(result.stdout, UNSEEN);
+  assert.equal(unseen.length, 2);
+  assert.match(
+    unseen[0] ?? "",
+    /^ {2}unseen {3}Claude Code's user and managed settings, which are outside the project: /,
+  );
+  assert.match(
+    unseen[1] ?? "",
+    /^ {2}unseen {3}the permission mode a session will use, which is chosen when it starts: /,
+  );
+  const advice = part(result.stdout, ADVICE);
+  assert.equal(advice.length, 3);
+  assert.match(advice[0] ?? "", /^ {2}advice {3}Run with the sandbox on/);
+  assert.match(
+    advice[1] ?? "",
+    /^ {2}advice {3}For a headless run, give Claude Code a cap of its own as well, such as --max-budget-usd/,
+  );
+  assert.match(
+    advice[2] ?? "",
+    /^ {2}advice {3}Never use the bypass permission mode, bypassPermissions or --dangerously-skip-permissions/,
+  );
+  // The bypass mode is named only to say it is not to be used.
+  const named = result.stdout.split("\n").filter((text) => /bypassPermissions|dangerously-skip/.test(text));
+  assert.deepEqual(named, [advice[2]]);
+
+  editSettings(root, SETTINGS, (settings) => Object.assign(settings.permissions, { defaultMode: "acceptEdits" }));
+  assert.match(
+    part(unattendedDoctor(root).stdout, UNSEEN)[1] ?? "",
+    /\. The project's settings start a session in acceptEdits \(\.claude\/settings\.json\), unless it is started in another\.$/,
+  );
+});
+
+test("S-036 AC-4: it changes nothing, and without --unattended doctor is as it was", async (t) => {
+  const root = await loopProject(t);
+  writeFiles(root, { "notes/draft.md": "draft\n" });
+  // doctorWith checks that nothing changed, in a ready project and in one that is not.
+  const plain = doctorWith(root, currentClaude());
+  assert.equal(plain.status, 0, plain.stdout);
+  assert.doesNotMatch(plain.stdout, /unattended run|Recommended:|unseen|advice/);
+  const full = unattendedDoctor(root);
+  assert.equal(full.status, 1);
+  assert.ok(full.stdout.startsWith(plain.stdout), "the plain report comes first, as it was");
+  commitAll(root);
+  assert.equal(unattendedDoctor(root).status, 0);
 });

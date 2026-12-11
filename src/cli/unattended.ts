@@ -3,13 +3,19 @@
 // mode does not ask them: a person is there.
 //
 // The hooks an unattended run relies on are checked again at `next` and at `story done` while it is armed (S-035).
-import { RUNTIME_PATH } from "../core/bundle.ts";
+import type { Adapter } from "../core/adapter.ts";
+import { gatesHash, readApprovals } from "../core/approvals.ts";
+import { CONFIG_PATH, RUNTIME_PATH } from "../core/bundle.ts";
 import { standing } from "../core/capabilities.ts";
+import { ConfigError, readConfig } from "../core/config.ts";
 import { installState, uncommitted } from "../core/detect.ts";
 import { checkInstall } from "../core/health.ts";
+import { readLedger } from "../core/ledger.ts";
+import { describeLoop, LOOP_PATH, PAUSE_COMMAND, readLoop } from "../core/loop.ts";
 import { MANIFEST_PATH, readManifest } from "../core/manifest.ts";
 import { type RouterState, readRouterState } from "../core/router.ts";
 import { adapters, agentSettings } from "./adapters.ts";
+import { approvalProblem } from "./commands/story-shared.ts";
 
 // Why an unattended run cannot start, and what a person does about it.
 export interface Refusal {
@@ -37,12 +43,20 @@ export function cleanTree(root: string): Refusal | null {
   };
 }
 
+const versions = new Map<string, string | null>();
+
+// The agent's installed version, asked once in a run of the CLI, since asking starts the agent.
+export function agentVersion(adapter: Adapter): string | null {
+  if (!versions.has(adapter.id)) versions.set(adapter.id, adapter.version());
+  return versions.get(adapter.id) ?? null;
+}
+
 // The agent has every capability in its table, which unattended mode needs (TD-51 item 3). Its version is asked
 // here and in doctor only, so other commands pay nothing for it.
 export function agentReady(): Refusal[] {
   const refusals: Refusal[] = [];
   for (const adapter of adapters) {
-    const installed = adapter.version();
+    const installed = agentVersion(adapter);
     if (installed === null) {
       refusals.push({
         reason: `${adapter.name} was not found, or did not say its version, so what it can do cannot be checked`,
@@ -101,6 +115,80 @@ export function hookProblems(root: string): Refusal[] {
     ...adapters.flatMap((adapter) => adapter.hooksOff(root)),
   ];
   return findings.map((finding) => ({ reason: finding.text, todo: finding.next }));
+}
+
+// No loop is armed in this working tree, since one runs at a time (TD-35 item 1). Arming checks it for every loop,
+// in the same words.
+export function loopFree(root: string): Refusal | null {
+  const read = readLoop(root);
+  if (read.state === "armed")
+    return {
+      reason: `a loop is armed already in this working tree, ${describeLoop(read.loop)}`,
+      todo: `One loop runs at a time. Disarm it with "${PAUSE_COMMAND}" first.`,
+    };
+  if (read.state === "unreadable")
+    return {
+      reason: `the loop's record, ${LOOP_PATH}, is here and cannot be read (${read.why})`,
+      todo: `Remove it with "${PAUSE_COMMAND}" first.`,
+    };
+  return null;
+}
+
+// The gates are approved, and so is every story that says Approved, as they read now. A run stops at the first story
+// whose approval is out of date, so each is named before it starts.
+export function approvalsCurrent(root: string): Refusal[] {
+  let gates: ReturnType<typeof readConfig>["gates"];
+  try {
+    gates = readConfig(root).gates;
+  } catch (error) {
+    if (!(error instanceof ConfigError)) throw error;
+    return [{ reason: error.message.replace(/\.$/, ""), todo: `Fix ${CONFIG_PATH}.` }];
+  }
+  const hash = gatesHash(gates);
+  const refusals: Refusal[] = [];
+  if (gates.length === 0)
+    refusals.push({
+      reason: `there are no gates in ${CONFIG_PATH}, so nothing can check a story's code`,
+      todo: 'Add the project\'s checks to "gates" in it, and approve them in a terminal with "doggo-stack gate approve".',
+    });
+  else if (readApprovals(root).gates?.hash !== hash)
+    refusals.push({
+      reason: `the gates in ${CONFIG_PATH} are not the ones a person approved`,
+      todo: 'Approve them in a terminal with "doggo-stack gate approve".',
+    });
+  for (const file of readLedger(root).stories) {
+    if (file.story.status !== "Approved") continue;
+    const problem = approvalProblem(file.story, hash);
+    if (problem) refusals.push(problem);
+  }
+  return refusals;
+}
+
+// One precondition as it stands now, for `doctor --unattended` (S-036): what holds when it does, or what fails.
+export interface Precondition {
+  holds: string;
+  refusals: Refusal[];
+}
+
+// Every precondition of S-034 and S-035, the ones every loop checks included, in the order a person would see to them.
+export function preconditions(root: string): Precondition[] {
+  const tree = cleanTree(root);
+  const loop = loopFree(root);
+  const agents = adapters.map((adapter) => `${adapter.name} ${agentVersion(adapter) ?? ""}`.trim()).join(", ");
+  return [
+    { holds: "the working tree is clean", refusals: tree ? [tree] : [] },
+    { holds: "no loop is armed in this working tree", refusals: loop ? [loop] : [] },
+    {
+      holds: "the gates are approved, and so is every story that says Approved, as they read now",
+      refusals: approvalsCurrent(root),
+    },
+    { holds: `${agents} has every capability unattended mode needs`, refusals: agentReady() },
+    {
+      holds:
+        "DOGGO Stack's hook entries, permission rules and runtime are in place, and no settings file in the project turns every hook off",
+      refusals: hookProblems(root),
+    },
+  ];
 }
 
 // Every precondition this module checks that fails, in the order a person would see to them.

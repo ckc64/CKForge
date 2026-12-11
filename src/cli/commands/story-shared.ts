@@ -33,9 +33,18 @@ export function requireApproval(story: Story, gates: string, doing = "start"): v
   if (status === "Done") throw new LedgerError(`${id} is Done.`);
   const again = `Approve it in a terminal with "doggo-stack story approve ${id}".`;
   if (status === "Draft") throw new LedgerError(`${id} is in Draft, and only an approved story can ${doing}. ${again}`);
+  const problem = approvalProblem(story, gates);
+  if (problem) throw new LedgerError(`${problem.reason}. ${problem.todo}`);
+}
+
+// What is wrong with the approval of a story that says Approved, and what puts it right. Null when it is current.
+export function approvalProblem(story: Story, gates: string): { reason: string; todo: string } | null {
+  const { id } = story;
+  const todo = `Approve it in a terminal with "doggo-stack story approve ${id}".`;
   const check = checkApproval(story, gates);
-  if (check.state === "none") throw new LedgerError(`${id} says Approved, and no approval is recorded in it. ${again}`);
-  if (check.state === "stale") throw new LedgerError(`${id}'s approval is out of date: ${staleWhy(check)}. ${again}`);
+  if (check.state === "none") return { reason: `${id} says Approved, and no approval is recorded in it`, todo };
+  if (check.state === "stale") return { reason: `${id}'s approval is out of date: ${staleWhy(check)}`, todo };
+  return null;
 }
 
 export const blockedWhy = (id: string, checkpoint: Checkpoint) => {
