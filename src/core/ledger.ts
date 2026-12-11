@@ -81,6 +81,48 @@ export function startedStory(root: string): StoryFile | null {
 
 export const storiesFolder = (root: string) => `${readConfig(root).paths.workspace}/stories`;
 
+// A story's file: its id, a dash, any name, and .md, as `story new` writes it. Other files in the folder are not
+// stories and are left alone.
+const STORY_FILE = /^(S-\d{3,})-.*\.md$/;
+
+export interface Ledger {
+  // Every story that reads, by file name.
+  stories: StoryFile[];
+  // The first file, by name, that does not read as a story, and why. Null when every one reads.
+  broken: { path: string; why: string } | null;
+}
+
+// Every story in the folder (S-016). A file that does not read is reported, never skipped in silence, since the
+// story it holds may be the one being worked on.
+export function readLedger(root: string): Ledger {
+  const folder = storiesFolder(root);
+  let names: string[];
+  try {
+    names = readdirSync(join(root, folder)).filter((name) => STORY_FILE.test(name));
+  } catch (error) {
+    const code = (error as NodeJS.ErrnoException).code;
+    if (code !== "ENOENT" && code !== "ENOTDIR") throw error;
+    names = [];
+  }
+  const stories: StoryFile[] = [];
+  let broken: Ledger["broken"] = null;
+  const seen = new Set<string>();
+  for (const name of names.sort()) {
+    const path = `${folder}/${name}`;
+    const id = (STORY_FILE.exec(name) as RegExpExecArray)[1] as string;
+    // Two files with one id are one problem, which findStory reports for the first.
+    if (seen.has(id)) continue;
+    seen.add(id);
+    try {
+      stories.push(findStory(root, id));
+    } catch (error) {
+      if (!(error instanceof StoryError || error instanceof LedgerError)) throw error;
+      broken ??= { path, why: error.message };
+    }
+  }
+  return { stories, broken };
+}
+
 const DELIMITER = /^---[ \t]*$/;
 
 // The number in a file's `id` line, read loosely, so that a story that does not yet read as one keeps its number.

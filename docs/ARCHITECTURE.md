@@ -154,7 +154,16 @@ Rules that keep this from becoming a waterfall:
 
 ### The router
 
-`doggo-stack next` reads the story files, the local checkpoint and git, and returns one action with a reason, as text or JSON. It is a pure function of the files. The agent never works out "where are we" from the conversation. Skills call it at the start of every tick and after any compaction. This is a direct generalisation of the reference loop's router.
+`doggo-stack next` reads the story files, the local checkpoint and git, and returns one action with a reason, as text or JSON. It is a pure function of the files. The agent never works out "where are we" from the conversation. Skills call it at the start of every tick and after any compaction. The idea comes from the reference loop's router. Its rules and its cases are DOGGO Stack's own (TD-47 items 69 to 78).
+
+Each action says who takes it. In unattended mode a person's action comes back as `wait`, naming what the person must do.
+
+| Who | Actions |
+|---|---|
+| The agent | `recover`, `fix-story`, `plan`, `add-gates`, `start`, `red`, `build`, `gate`, `fix`, `verify`, `review`, `done`, `finished` |
+| A person | `repair`, `approve-gates`, `approve`, `unblock`, `signoff`, `wait` |
+
+For a started story, the action is the first thing that stands between it and Done, as `story done` judges it, in the order red, gate, verify, review, sign off. So `next` says `done` exactly when `story done` would close the story.
 
 ## 6. The Goal Loop
 

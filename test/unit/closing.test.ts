@@ -11,8 +11,7 @@ import {
   sameChanges,
 } from "../../src/core/closing.ts";
 import { DEFAULT_SENSITIVE_PATHS, DEFAULT_TEST_PATHS } from "../../src/core/config.ts";
-import type { Binding, EvidenceRead, Outcome } from "../../src/core/evidence.ts";
-import type { Story } from "../../src/core/story.ts";
+import { BINDINGS, current, files, readyInput, stale, TEST } from "../helpers/verdict.ts";
 
 const PATHS: ProtectedPaths = {
   tests: DEFAULT_TEST_PATHS,
@@ -20,7 +19,6 @@ const PATHS: ProtectedPaths = {
   own: [".doggo-stack/**", ".claude/settings.json"],
   ownFiles: new Set([".claude/rules/doggo-stack.md", ".gitignore"]),
 };
-const files = (entries: Record<string, string>) => new Map(Object.entries(entries));
 
 test("AC-5: a test there at the start is listed when changed or deleted, and a test added is not", () => {
   const start = files({ "test/a.test.js": "1", "src/b.spec.ts": "1", "src/app.js": "1" });
@@ -72,53 +70,22 @@ test("AC-5: a confirmation holds only for the same changes, in any order", () =>
 
 // ---------------------------------------------------------------- what Done needs, one piece of evidence at a time
 
-const BINDINGS = { fingerprint: "sha256:content", gates: "sha256:gates", spec: "sha256:spec" };
-const TEST = "test/sign-in.test.js";
-const current = (kind: string, detail: Record<string, unknown>, outcome: Outcome = "pass"): EvidenceRead => ({
-  state: "current",
-  evidence: { kind, story: "S-001", bindings: BINDINGS, outcome, at: "2026-12-11T09:00:00.000Z", detail },
-});
-const stale = (read: EvidenceRead, ...changed: Binding[]): EvidenceRead =>
-  read.state === "current" ? { state: "stale", evidence: read.evidence, changed } : read;
 const CHANGE = { path: "test/greet.test.js", change: "deleted", why: "test" } as const;
-
-// Everything Done needs for a feature with one test criterion and one manual one, with each piece current.
-function ready(change: (input: DoneInput) => void = () => {}): DoneInput {
-  const story: Story = {
-    id: "S-001",
-    title: "Sign in",
-    type: "feature",
-    after: [],
-    priority: null,
-    tests: [TEST],
-    status: "Approved",
-    approval: null,
-    feature: null,
-    points: null,
-    criteria: [
-      { id: "AC-1", text: "Signing in works", kind: "test", line: 1 },
-      { id: "AC-2", text: "The page reads well", kind: "manual", line: 2 },
-    ],
-    record: null,
-  };
-  const input: DoneInput = {
-    story,
-    files: files({ [TEST]: "1", "test/other.test.js": "1" }),
-    approvedGates: BINDINGS.gates,
-    gate: current("gate", { checks: [{ name: "test", result: "pass", exit: 0, ms: 1200 }], storyTests: [TEST] }),
-    red: current("red", { files: [TEST] }),
-    verify: current("verify", { map: { "AC-1": TEST } }),
-    signoff: current("signoff", { criteria: { "AC-2": { note: "Read it on a phone", evidence: [] } }, protected: [] }),
-    review: current("review", { findings: [] }),
-    changes: [],
-  };
-  change(input);
-  return input;
-}
-const problems = (change: (input: DoneInput) => void) => judgeDone(ready(change)).problems;
+const ready = readyInput;
+const problems = (change: (input: DoneInput) => void) =>
+  judgeDone(ready(change)).problems.map((problem) => problem.text);
 
 test("AC-1: with every piece current, nothing stands between the story and Done", () => {
   assert.deepEqual(judgeDone(ready()).problems, []);
+  assert.deepEqual(
+    judgeDone(
+      ready((input) => {
+        input.gate = { state: "missing" };
+        input.review = { state: "missing" };
+      }),
+    ).problems.map((problem) => problem.step),
+    ["gate-missing", "review"],
+  );
 });
 
 test("AC-1: a gate that ran no checks, or did not run a test file the story lists now, is refused", () => {

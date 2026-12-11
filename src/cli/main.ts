@@ -3,6 +3,7 @@ import { doctor } from "./commands/doctor.ts";
 import { gate } from "./commands/gate.ts";
 import { hook } from "./commands/hook.ts";
 import { init } from "./commands/init.ts";
+import { next } from "./commands/next.ts";
 import { isExpected } from "./commands/shared.ts";
 import { story } from "./commands/story.ts";
 import { uninstall } from "./commands/uninstall.ts";
@@ -12,7 +13,7 @@ export type Command = (args: string[], io: Io) => number | Promise<number>;
 
 // One entry per command. Each lives in its own file under ./commands.
 // `hook` is not in the help: agents call it, people do not.
-const commands: Record<string, Command> = { init, uninstall, doctor, story, gate, hook };
+const commands: Record<string, Command> = { init, uninstall, doctor, story, gate, next, hook };
 
 const USAGE = `doggo-stack ${version()}
 
@@ -45,6 +46,10 @@ Commands:
                 --red       run the started story's tests, which must fail before its code is written
                 baseline    record the checks that fail before any story starts, in a terminal
                 approve     show how the gates differ from the approved ones, and approve them, in a terminal
+  next        Say the one next action, who takes it and why, worked out from the files alone
+                --json      as JSON, with a schema number
+                --mode unattended   never name an action a person must take: say what the run waits for
+                --feature <name> | --story <id>   work towards one feature, or one story
 
 Options:
   --version   Print the version

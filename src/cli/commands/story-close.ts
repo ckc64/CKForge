@@ -3,13 +3,12 @@
 // `story done` writes Done, with the record, only when the evidence on the current content says so (TD-09).
 import { lstatSync } from "node:fs";
 import { join } from "node:path";
-import { gatesHash, readApprovals } from "../../core/approvals.ts";
+import { gatesHash } from "../../core/approvals.ts";
 import { today } from "../../core/clock.ts";
 import {
   type Finding,
   judgeDone,
   type ProtectedChange,
-  type ProtectedPaths,
   protectedChanges,
   recordText,
   SEVERITIES,
@@ -18,6 +17,7 @@ import {
   WHY_SAYS,
 } from "../../core/closing.ts";
 import { readConfig } from "../../core/config.ts";
+import { readDoneInput, readProtectedPaths } from "../../core/done-input.ts";
 import {
   type Bindings,
   blockerTextProblem,
@@ -29,9 +29,8 @@ import {
 import { type Fingerprint, takeFingerprint } from "../../core/fingerprint.ts";
 import { applyTransaction, pathProblem, withProject } from "../../core/fsx.ts";
 import { checkpointOf, findStory, LedgerError, type StoryFile } from "../../core/ledger.ts";
-import { readManifest } from "../../core/manifest.ts";
 import { setRecord, setStatus, specHash } from "../../core/story.ts";
-import { adapters } from "../adapters.ts";
+import { agentSettings } from "../adapters.ts";
 import { EXIT, type Io, saidYes, UsageError } from "../io.ts";
 import { needsPerson, projectRoot, reportRecovery } from "./shared.ts";
 import { blockedWhy, requireApproval, storyArgs } from "./story-shared.ts";
@@ -70,19 +69,6 @@ function record(
 ) {
   const evidence: Evidence = { kind, story: id, bindings, outcome: "pass", at: new Date().toISOString(), detail };
   applyTransaction(root, command, { writes: [evidenceChange(evidence), now.cache] });
-}
-
-// DOGGO Stack's own files and the agent's settings are protected whatever the config says (TD-35 item 5,
-// TD-47 item 23). Its own files are those under .doggo-stack/ and every file the install wrote or added to.
-function protectedPaths(root: string): ProtectedPaths {
-  const { paths } = readConfig(root);
-  const manifest = readManifest(root);
-  return {
-    tests: paths.tests,
-    sensitive: paths.sensitive,
-    own: [".doggo-stack/**", ...adapters.flatMap((adapter) => adapter.settings)],
-    ownFiles: new Set(manifest?.entries.map((entry) => entry.path) ?? []),
-  };
 }
 
 // Pairs such as AC-1=test/sign-in.test.ts, by criterion.
@@ -264,7 +250,7 @@ export function storySignoff(args: string[], io: Io): number {
     for (const path of paths)
       if (!isFile(root, path)) throw new LedgerError(`${path}, the evidence for ${criterion}, does not exist.`);
   const shown = takeFingerprint(root);
-  const changes = protectedChanges(checkpoint.start.files, shown.files, protectedPaths(root));
+  const changes = protectedChanges(checkpoint.start.files, shown.files, readProtectedPaths(root, agentSettings));
   if (manual.length === 0 && changes.length === 0) {
     io.out(`${id} has no manual criterion and changed nothing protected, so there is nothing to sign off.`);
     return EXIT.ok;
@@ -348,28 +334,16 @@ export function storyDone(args: string[], io: Io): number {
     }
     const { file, checkpoint, gates } = inProgress(root, id, "be Done");
     if (checkpoint.blocked) throw new LedgerError(blockedWhy(id, checkpoint));
-    const story = file.story;
-    const now = takeFingerprint(root, { useCache: false });
-    const bindings = { fingerprint: now.fingerprint, gates, spec: specHash(story) };
-    const read = (kind: string) => readEvidence(root, id, kind, bindings);
-    const changes = protectedChanges(checkpoint.start.files, now.files, protectedPaths(root));
-    const verdict = judgeDone({
-      story,
-      files: now.files,
-      approvedGates: readApprovals(root).gates?.hash ?? null,
-      gate: read("gate"),
-      red: read("red"),
-      verify: read("verify"),
-      signoff: read("signoff"),
-      review: read("review"),
-      changes,
+    const { input, now } = readDoneInput(root, file.story, checkpoint.start, gates, agentSettings, {
+      useCache: false,
     });
+    const verdict = judgeDone(input);
     if (verdict.problems.length > 0) {
       io.err(`doggo-stack story done: ${id} cannot be Done yet.`);
-      for (const problem of verdict.problems) io.err(`  - ${problem}`);
+      for (const problem of verdict.problems) io.err(`  - ${problem.text}`);
       return EXIT.failed;
     }
-    const text = recordText({ verdict, fingerprint: now.fingerprint, date: today(), changes });
+    const text = recordText({ verdict, fingerprint: now.fingerprint, date: today(), changes: input.changes });
     const content = setRecord(setStatus(file.text, file.path, "Done"), file.path, text);
     applyTransaction(root, "story done", { writes: [{ path: file.path, content, expect: file.text }, now.cache] });
     io.out(`${id} is Done: verified on the current content, as its record says.`);

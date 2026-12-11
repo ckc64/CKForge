@@ -2,7 +2,7 @@
 
 | | |
 |---|---|
-| Status | Updated 2026-12-10. M1 is merged into `main`, and the founder approved M2's stories. The same day the founder renamed the product DOGGO Stack (TD-48). Waiting for the founder: one check left from OQ-16, and three questions. None of them holds up M2. |
+| Status | Updated 2026-12-11. M1 is merged into `main`, and the founder approved M2's stories. On 2026-12-10 the founder renamed the product DOGGO Stack (TD-48). On 2026-12-11 the founder answered the check left from OQ-16: the reference loop's router cases are not ported. Waiting for the founder: three questions. None of them holds up M2. |
 | Related | [TECHNICAL_DECISIONS.md](TECHNICAL_DECISIONS.md), [ROADMAP.md](ROADMAP.md) |
 
 The rule for who decides what is at the top of [TECHNICAL_DECISIONS.md](TECHNICAL_DECISIONS.md). In short: the CTO decides technical questions and records them. The founder decides vision, scope, legal and financial matters, releases and destructive operations.
@@ -12,7 +12,7 @@ Where the 37 questions stand:
 | | Count | Where |
 |---|---|---|
 | Waiting for the founder | 3 | Section 1 |
-| Decided by the founder | 9, the go ahead for M1 and M2, and the name | Section 2 |
+| Decided by the founder | 9, the go ahead for M1 and M2, and the name. OQ-16's last check was answered on 2026-12-11 | Section 2 |
 | Decided by the CTO | 22 | Section 3 |
 | Turned into scheduled tests | 3 | Section 4 |
 
@@ -24,16 +24,9 @@ Question ids are stable and are never reused.
 
 | Item | Why it is yours | Needed by | Blocks |
 |---|---|---|---|
-| OQ-16, the check left with you | Legal | Before S-016 | The router cases ported from the reference loop |
 | OQ-33. The name on the licence's copyright line | Legal | Before release, or before OQ-34's alpha | M5 |
 | OQ-34. Whether to secure the npm name before v0.1.0 | Publishing | Now | Nothing |
 | OQ-37. A trademark check on the name | Legal | Before the first publish | The first publish |
-
-### OQ-16, the check left with you
-
-You agreed that the reference loop's content may be reused in general form, with one check left with you: if that project is client work, that its tooling is yours to reuse. S-016 ports cases from its router tests, so the check is needed before S-016.
-
-**Recommendation.** Confirm it. If you cannot, the router cases are written from DOGGO Stack's own design instead, which changes exit criterion 2 of M2 and costs about half a day.
 
 ### OQ-33. The name on the licence's copyright line
 
@@ -71,7 +64,7 @@ On 2026-12-10 the founder accepted the CTO's recommendation on each of these and
 |---|---|---|
 | OQ-14 | Approve the v0.1 scope | Approved, with one addition: skills can run unattended or with a human in the loop. The design is in TD-34. |
 | OQ-08 | The meaning of "Goal Loop" | Confirmed as defined in ARCHITECTURE.md section 6: one story is the goal, and the loop routes from disk, acts, records and routes again. Unattended running is wanted in v0.1. |
-| OQ-16 | Reuse of the reference loop's content | Yes, in generalised form. The project stays unnamed. If that project is client work, checking that its tooling may be reused remains with the founder. |
+| OQ-16 | Reuse of the reference loop's content | Yes, in generalised form. The project stays unnamed. If that project is client work, checking that its tooling may be reused remains with the founder. On 2026-12-11 the founder answered that check: its router tests are not ported. S-016's cases are written from DOGGO Stack's own design, and S-016 AC-2 and M2 exit criterion 2 say so. Whether the answer covers adapting its skills in M3a is asked before M3a's skills are written. |
 | OQ-21 | Audience and business intent | Open source, solo builder first, no commercial plan in v0.1. |
 | OQ-02 | Licence and visibility | MIT. Public from v0.1.0. |
 | OQ-23 | Spend cap for scenario tests | A small fixed cap per run. The CTO set it at 3 US dollars per scenario, so at most 12 per release run. The founder can change the number at any time. |
@@ -152,6 +145,7 @@ Other checks on the roadmap that are not open questions:
 - Done on 2026-12-10: the hands on check of GSD Core and `bmad-loop`. It also covered how GSD Core reads test reports and how its guards block. The result, and what is borrowed, is in TD-21.
 - In M3b: confirm by recorded runs which mechanism refuses approval class commands in each permission mode, and do not arm the loop where none does (TD-35).
 - In M4: review the default limits of an unattended run against real runs (TD-35).
+- Before M3a's skills are written: ask the founder whether the answer to OQ-16 on 2026-12-11, not to port the reference loop's router tests, also covers adapting its skills. Until then nothing more is taken from that project.
 - In M3a: the guard hook blocks the agent's edits to both of its settings files. Claude Code has git ignore `.claude/settings.local.json`, which leaves it outside the fingerprint, so `story done` cannot list a change to it (TD-47 item 64).
 - In M3a: a hook that writes state takes the same lock as any command, and waits at most half a second for it. Check that this is short enough when Claude Code runs several hooks at once, alongside OQ-30 (TD-45).
 - In v0.3, when the Windows job becomes required: start from the four causes its first run found. One is in DOGGO Stack itself: recovery must compare only the permission bits the file system keeps (TD-23).

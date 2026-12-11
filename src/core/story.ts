@@ -482,6 +482,14 @@ export function checkApproval(story: Story, gates: string): ApprovalCheck {
   return changed.length === 0 ? { state: "current", approval } : { state: "stale", approval, changed };
 }
 
+// Why an approval no longer holds, in words.
+export function staleWhy(check: ApprovalCheck & { state: "stale" }): string {
+  const parts = check.changed.map((part) =>
+    part === "spec" ? "its criteria, their kinds or its type changed" : "the gate settings changed",
+  );
+  return `${parts.join(", and ")} after it was approved on ${check.approval.date}`;
+}
+
 export function setStatus(text: string, file: string, status: Status): string {
   if (!STATUSES.includes(status)) throw new StoryError(file, null, `"${status}" is not a status.`);
   const { story, layout } = read(text, file);
