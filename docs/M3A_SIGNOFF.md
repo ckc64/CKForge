@@ -4,6 +4,8 @@ Prepared by Claude on 2026-12-11 for the founder's verdict on M3a's five manual 
 
 **How to answer:** for each criterion below, say "yes" or "no, because ...". Each verdict is then recorded as a dated note in its story.
 
+**Answered on 2026-12-11.** The founder approved all five, on the readings below. The verdicts are in the table at the end and in each story's notes.
+
 ## How it was run
 
 - **The project.** "shelf" is a throwaway reading list: one source file and four tests, run with `node --test`, and no `test` script, so `init` finds no gates. It lives outside this repository.
@@ -105,8 +107,8 @@ What happened (`03-unleash.md`, `05-where.md`):
 
 | Story | Criterion | Claude's reading | Founder's verdict |
 |---|---|---|---|
-| S-022 | AC-3, `/doghouse` | met | |
-| S-023 | AC-1, `/chew` | met | |
-| S-025 | AC-3, `/stay` and the hand-over | met after the fixes; the 100,000 token limit not tried | |
-| S-026 | AC-3, the reviewer | met after the fix | |
-| S-027 | AC-6, `/unleash` Draft to Done | met; one step taken before asking | |
+| S-022 | AC-3, `/doghouse` | met | yes, 2026-12-11 |
+| S-023 | AC-1, `/chew` | met | yes, 2026-12-11 |
+| S-025 | AC-3, `/stay` and the hand-over | met after the fixes; the 100,000 token limit not tried | yes, 2026-12-11 |
+| S-026 | AC-3, the reviewer | met after the fix | yes, 2026-12-11 |
+| S-027 | AC-6, `/unleash` Draft to Done | met; one step taken before asking | yes, 2026-12-11 |

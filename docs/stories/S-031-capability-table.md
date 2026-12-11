@@ -6,7 +6,7 @@ feature: platform
 after: [S-028, S-029, S-030]
 priority: 3
 tests: [test/unit/adapter.test.ts, test/e2e/doctor.test.ts]
-status: Approved
+status: Done
 ---
 
 ## Story

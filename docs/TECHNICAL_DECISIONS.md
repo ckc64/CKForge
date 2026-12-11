@@ -1625,5 +1625,6 @@ Product owner decisions are the founder's. They are listed here so that the tech
 | 2026-12-11 | Every skill is written with its slash, and `/watchdog` is added as a sixth skill, for a review on request. | TD-49 |
 | 2026-12-11 | The thirteen M3a stories, S-021 to S-033, are approved. This is the go ahead for M3a. Nothing is published. | TD-49 |
 | 2026-12-11 | The scenario runs cost nothing. They run only on a Claude subscription, never on an API key or a cloud provider, and the cap limits how much of the plan one scenario uses. | OQ-23, TD-31 |
+| 2026-12-11 | M3a's five manual criteria are signed off, on the evidence in [M3A_SIGNOFF.md](M3A_SIGNOFF.md). M3a is done. | TD-50 |
 
 Still the founder's, every time: each publish or release, any change of vision or large change of scope, and any destructive operation.

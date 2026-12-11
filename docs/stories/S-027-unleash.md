@@ -6,7 +6,7 @@ feature: skills
 after: [S-022, S-023, S-024, S-025, S-026]
 priority: 1
 tests: [test/unit/content.test.ts]
-status: Approved
+status: Done
 ---
 
 ## Story
@@ -27,6 +27,7 @@ As a developer I want one command in Claude Code that takes a story or a feature
 - TD-48 item 3, TD-34, TD-41 item 2, FR-501, FR-502, FR-512 and ARCHITECTURE section 6.
 - AC-6 was moved here from S-019 AC-5 on 2026-12-11, at the founder's request: the founder will use DOGGO Stack through its skills, not by typing CLI commands.
 - Built on 2026-12-11. What was settled while building it is in TD-50 items 27 to 30. For AC-5 the CLI's help now shows `--mode <mode>` without its values. AC-6 is signed off with the other manual criteria at the end of M3a (TD-49 item 8).
+- AC-6 signed off by the founder on 2026-12-11, on two stories taken from Draft to Done on a fresh project by following `/unleash`, and on "where do things stand?" changing nothing. In one new session it wrote the failing tests before asking ([M3A_SIGNOFF.md](../M3A_SIGNOFF.md)).
 
 <!-- doggo-stack:record:start -->
 <!-- written by the CLI at Done. Do not edit. -->
