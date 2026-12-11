@@ -1,0 +1,152 @@
+// S-021: the constitution and the context budget. The content DOGGO Stack installs is checked here: what is always
+// loaded stays within its budget, each skill keeps to one procedure with its run modes declared, every command named
+// exists, and no rule of the constitution is said again in a skill. Each check is also run on made up content, so it
+// is seen to catch what it is for.
+import assert from "node:assert/strict";
+import { test } from "node:test";
+import { claudeCode } from "../../src/adapters/claude-code/index.ts";
+import { USAGE } from "../../src/cli/main.ts";
+import { buildBundle } from "../../src/core/bundle.ts";
+import { loadContent } from "../../src/core/content.ts";
+import {
+  alwaysLoaded,
+  BUDGET,
+  cliSurface,
+  commandProblems,
+  namedCommands,
+  repeated,
+  skillProblems,
+} from "../helpers/content-checks.ts";
+
+const content = loadContent();
+const CONSTITUTION = content["rules/doggo-stack.md"] ?? "";
+const surface = cliSurface(USAGE);
+// Every Markdown file a skill or the reviewer is made of.
+const shipped = Object.keys(content).filter((key) => /^(skills|agents)\//.test(key) && key.endsWith(".md"));
+const skillFiles = Object.keys(content).filter((key) => /^skills\/[^/]+\/SKILL\.md$/.test(key));
+
+// A workflow skill as S-021 asks for one: its modes in the front matter and one Modes table.
+const skill = (body: string, metadata = "metadata:\n  modes: hitl, unattended\n") =>
+  `---\nname: dig\ndescription: Finds the cause of a failed gate.\n${metadata}---\n\n${body}`;
+const MODES_TABLE = "## Modes\n\n| Point | hitl | unattended |\n|---|---|---|\n| A fix | Asks | Proceeds |\n";
+
+// ---------------------------------------------------------------- the constitution
+
+test("AC-1: the constitution holds the workflow's invariants, and init installs it in place of the placeholder", () => {
+  const rules: [string, RegExp][] = [
+    ["route from disk with next", /`doggo-stack next`/],
+    ["after a compaction too", /compaction/i],
+    ["the CLI records every result", /CLI record/i],
+    ["only the CLI writes Done", /only the CLI marks a story Done/i],
+    ["never edit DOGGO Stack's records", /never edit .*`\.doggo-stack\/`.*record block/i],
+    ["never weaken a test", /never delete, skip or loosen a test/i],
+    ["a person's steps at a terminal", /approve, sign off and unblock are a person's, in a terminal/i],
+  ];
+  for (const [rule, pattern] of rules) assert.match(CONSTITUTION, pattern, rule);
+  assert.doesNotMatch(CONSTITUTION, /placeholder/i);
+  const installed = claudeCode
+    .render(buildBundle(content))
+    .find((op) => op.kind === "file" && op.path === ".claude/rules/doggo-stack.md");
+  assert.equal(installed?.kind === "file" ? installed.content : null, CONSTITUTION);
+});
+
+test("AC-2: the constitution says that doggo-stack means the pinned runtime, never npx", () => {
+  assert.match(CONSTITUTION, /`doggo-stack` means `node \.doggo-stack\/bin\/doggo-stack\.mjs`/);
+  assert.match(CONSTITUTION, /never `npx`/);
+});
+
+// ---------------------------------------------------------------- the budget
+
+test("AC-3: what is always loaded stays within its budget, item by item and in all", () => {
+  const loaded = alwaysLoaded(content);
+  assert.ok(loaded.constitution <= BUDGET.constitution, `constitution: ${loaded.constitution} tokens`);
+  assert.ok(loaded.skills <= BUDGET.skills, `${loaded.skills} skills`);
+  assert.ok(loaded.descriptions <= BUDGET.descriptions, `skill descriptions: ${loaded.descriptions} tokens`);
+  for (const reviewer of loaded.reviewers)
+    assert.ok(reviewer.tokens <= BUDGET.reviewer, `${reviewer.key}: ${reviewer.tokens} tokens`);
+  assert.ok(loaded.total <= BUDGET.alwaysLoaded, `always loaded: ${loaded.total} tokens`);
+});
+
+test("AC-3: the count goes over when the constitution or the descriptions grow past their budget", () => {
+  const big = { ...content, "rules/doggo-stack.md": "x".repeat(BUDGET.constitution * 3 + 3) };
+  assert.ok(alwaysLoaded(big).constitution > BUDGET.constitution);
+  const wordy = { ...content, "skills/wordy/SKILL.md": `---\nname: wordy\ndescription: ${"y".repeat(3000)}\n---\n` };
+  assert.ok(alwaysLoaded(wordy).descriptions > BUDGET.descriptions);
+  assert.ok(alwaysLoaded(wordy).total > BUDGET.alwaysLoaded);
+});
+
+// ---------------------------------------------------------------- each skill
+
+test("AC-4 and AC-5: every skill shipped keeps to its budget and, for a workflow skill, to one procedure with its modes", () => {
+  for (const key of skillFiles) assert.deepEqual(skillProblems(key.split("/")[1] as string, content[key] ?? ""), []);
+});
+
+test("AC-4: a skill whose body is over 1,500 tokens is caught", () => {
+  const long = skill(`${MODES_TABLE}\n${"z".repeat(BUDGET.skillBody * 3 + 3)}\n`);
+  assert.match(skillProblems("dig", long).join("\n"), /its body is \d+ tokens, over 1500/);
+});
+
+test("AC-5: a workflow skill with no modes declared, no Modes table, two of them, or a procedure for one mode is caught", () => {
+  assert.deepEqual(skillProblems("dig", skill(`Steps.\n\n${MODES_TABLE}`)), []);
+  assert.match(skillProblems("dig", skill(MODES_TABLE, "")).join(), /declares no run modes/);
+  assert.match(skillProblems("dig", skill("Steps.\n")).join(), /0 Modes sections/);
+  assert.match(skillProblems("dig", skill(`${MODES_TABLE}\n${MODES_TABLE}`)).join(), /2 Modes sections/);
+  assert.match(
+    skillProblems("dig", skill("## Modes\n\n| Point | hitl |\n|---|---|\n| A | B |\n")).join(),
+    /no column for unattended/,
+  );
+  assert.match(skillProblems("dig", skill(`${MODES_TABLE}\n## Unattended\n\nDo it alone.\n`)).join(), /one procedure/);
+  assert.match(
+    skillProblems("dig", skill(MODES_TABLE, "metadata:\n  modes: solo\n")).join(),
+    /"solo" is not a run mode/,
+  );
+  // A skill that runs no workflow need not declare modes.
+  assert.deepEqual(skillProblems("doghouse", "---\nname: doghouse\ndescription: Setup.\n---\n\nSteps.\n"), []);
+});
+
+// ---------------------------------------------------------------- the commands named
+
+test("AC-6: every doggo-stack command the constitution and the skills name exists and takes the options shown", () => {
+  for (const key of ["rules/doggo-stack.md", ...shipped])
+    assert.deepEqual(commandProblems(content[key] ?? "", surface), [], key);
+  assert.ok(namedCommands(CONSTITUTION).length > 0, "the constitution names the commands it relies on");
+});
+
+test("AC-6: a command, subcommand or option that the CLI does not have is caught, in code spans and code blocks", () => {
+  const text = [
+    "Run `doggo-stack next --json`, then `doggo-stack story start S-001 --loop --feature auth`.",
+    'Block it with `doggo-stack story block S-001 --reason "why" --do "what"`.',
+    "Or `node .doggo-stack/bin/doggo-stack.mjs gate --red`.",
+    "Never `doggo-stack story finish S-001`, `doggo-stack gate --fast` or `doggo-stack deploy`.",
+    "```sh\ndoggo-stack status --brief\ndoggo-stack loop stop\n```",
+  ].join("\n");
+  assert.deepEqual(commandProblems(text, surface), [
+    '"doggo-stack story finish S-001": story has no subcommand finish',
+    '"doggo-stack gate --fast": gate takes no option --fast',
+    '"doggo-stack deploy": there is no command deploy',
+    '"doggo-stack loop stop": loop has no subcommand stop',
+  ]);
+});
+
+test("AC-6: the CLI's list comes from its help, and has each command with its subcommands and options", () => {
+  assert.deepEqual(
+    [...surface.commands.keys()],
+    ["init", "uninstall", "doctor", "story", "gate", "next", "status", "loop"],
+  );
+  assert.ok(surface.commands.get("story")?.subcommands.has("signoff"));
+  assert.ok(surface.commands.get("gate")?.options.has("--red"));
+  assert.ok(surface.commands.get("next")?.options.has("--feature"));
+});
+
+// ---------------------------------------------------------------- said once
+
+test("AC-7: no rule of the constitution is written again in a skill", () => {
+  for (const key of shipped) assert.deepEqual(repeated(CONSTITUTION, content[key] ?? ""), [], key);
+});
+
+test("AC-7: a skill that copies a rule of the constitution is caught, and one that refers to it is not", () => {
+  const rule = "Never delete, skip or loosen a test, or change the gates, to get a check to pass.";
+  const constitution = `# Rules\n\n- ${rule}\n- Short.\n`;
+  assert.deepEqual(repeated(constitution, `Steps.\n\n${rule.replace("a test, ", "a test,\n")}\n`), [rule]);
+  assert.deepEqual(repeated(constitution, "Steps. The constitution's rule on tests holds.\n"), []);
+});

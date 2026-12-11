@@ -17,7 +17,8 @@ export type Command = (args: string[], io: Io) => number | Promise<number>;
 // `hook` is not in the help: agents call it, people do not.
 const commands: Record<string, Command> = { init, uninstall, doctor, story, gate, next, status, loop, hook };
 
-const USAGE = `doggo-stack ${version()}
+// The help. Content tests read the commands and options from it, so it stays the one list of them (S-021 AC-6).
+export const USAGE = `doggo-stack ${version()}
 
 Usage: doggo-stack <command> [options]
 

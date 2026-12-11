@@ -27,6 +27,7 @@ As a developer I want the rules that must always hold loaded in every session, i
 - Milestone M3a. Covers exit criteria 5 and 8.
 - TD-14, TD-34 item 3, TD-41 item 3 and ARCHITECTURE section 9. Tokens are counted with the same estimate as the gate's summary.
 - The content tests of AC-4 to AC-7 cover every skill that later stories add, so each skill story is held to them without saying so again.
+- Built on 2026-12-11. What was settled while building it is in TD-50 items 1 to 6. The constitution is 789 characters, about 263 tokens.
 
 <!-- doggo-stack:record:start -->
 <!-- written by the CLI at Done. Do not edit. -->

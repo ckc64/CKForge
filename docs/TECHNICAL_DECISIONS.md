@@ -2,7 +2,7 @@
 
 | | |
 |---|---|
-| Status | Decided by the CTO under delegated authority on 2026-12-10. The founder approved the v0.1 scope the same day, so no entry is waiting on scope. The founder can reopen any entry. TD-35 to TD-41 were added the same day, in answer to an independent review. TD-42 checks the plan against the founder's original brief. The founder gave the go ahead for M1 the same day. TD-44 records details settled while building M1, and TD-45 answers a review of its code. M1 was merged the same day. TD-46 records how M2 is sliced into stories, which the founder approved. TD-47 records details settled while building M2. The founder renamed the product DOGGO Stack the same day, and TD-48 records what follows from that. On 2026-12-11 M2 was merged, and TD-49 records how M3a is sliced into stories. |
+| Status | Decided by the CTO under delegated authority on 2026-12-10. The founder approved the v0.1 scope the same day, so no entry is waiting on scope. The founder can reopen any entry. TD-35 to TD-41 were added the same day, in answer to an independent review. TD-42 checks the plan against the founder's original brief. The founder gave the go ahead for M1 the same day. TD-44 records details settled while building M1, and TD-45 answers a review of its code. M1 was merged the same day. TD-46 records how M2 is sliced into stories, which the founder approved. TD-47 records details settled while building M2. The founder renamed the product DOGGO Stack the same day, and TD-48 records what follows from that. On 2026-12-11 M2 was merged, and TD-49 records how M3a is sliced into stories. TD-50 records details settled while building M3a. |
 | Date | 2026-12-10 |
 | Related | [ARCHITECTURE.md](ARCHITECTURE.md), [OPEN_QUESTIONS.md](OPEN_QUESTIONS.md) |
 
@@ -76,6 +76,7 @@ Status values used below:
 | TD-47 | Details settled while building M2: the YAML library and the rule for bundled libraries, their licences in the bundle, the story file's rules, writes that say what they expect to find, the project config, the gates `init` proposes and how they are approved, and the workspace. | Decided |
 | TD-48 | The rename to DOGGO Stack: `doggo-stack` everywhere a name is typed, five skills with no prefix led by `/unleash` and `/doghouse`, a versioned read format for a future dashboard, and an earlier install pointed to its own uninstall. | Decided. The name and the two commands are the founder's. |
 | TD-49 | M3a as thirteen stories: skills and hooks call the pinned runtime, the handoff note goes through a new `handoff` command, the policy joins the config, and the agent's `loop pause` is an M3b matter. | Decided. The founder approved the stories on 2026-12-11. |
+| TD-50 | Details settled while building M3a: what the constitution says and leaves to the skills, and how content tests count tokens, check the commands and modes a skill names, and find a rule written twice. | Decided |
 
 ---
 
@@ -1450,6 +1451,31 @@ None ships in v0.1, and TD-16 stands: an integration is an optional descriptor. 
 | Offer unattended mode in M3a | TD-41 item 2: not before its preconditions, limits and refusals are tested in M3b. |
 
 **Cost.** The `handoff` command and the policy in the config are about one day, inside M3a's 6 to 9 days.
+
+---
+
+## TD-50. Details settled while building M3a
+
+**Origin.** As in M1 and M2 (TD-44, TD-47), building M3a settles points that the plan and the stories left open. Each one is settled in code or content and covered by a test, and is recorded here with its reason. The list grows story by story.
+
+**Decision.**
+
+1. **The constitution says six things, in about 260 tokens** (S-021). It is 789 characters: `doggo-stack` means the pinned runtime, never `npx`; route from disk with `doggo-stack next`, at the start of work and after a compaction, and the files win over memory; the CLI records every result, and only the CLI marks a story Done; DOGGO Stack's records are never edited by hand; no test is deleted, skipped or loosened, and no gate changed, to get a check to pass; and approve, sign off and unblock are a person's, in a terminal. How to plan, debug, review or hand off lives in the skill that does it, so it is loaded only when that skill is used.
+2. **The records the constitution protects are everything in `.doggo-stack/` but `config.json`, and a story file's `status`, its `approval` and its record block.** `config.json` holds the project's own settings, which a person edits. Its gates are covered by the rule on tests instead, and a gate that no person approved stops `story done` in any case (TD-46).
+3. **The CLI's help is the list that content tests check commands against** (S-021 AC-6). `src/cli/main.ts` exports it, and the test reads each command, its subcommands and its options from it. So a command a skill names is one a person can find in the help too. `hook` is not in the help, since only the settings entries call it, so no skill can name it. Words in angle brackets or quotes, and the values after an option, are the reader's to fill in and are not checked.
+4. **What is always loaded is counted with the gate's own estimate,** one token for every three characters, rounded up. English prose runs nearer four characters a token, so the estimate counts high, and a budget met here is met in a session. The digest is counted at its budget of 300, since `status --brief` holds itself to it (S-018) and its text depends on the project.
+5. **The workflow skills are named in the test:** `/unleash`, `/chew`, `/dig`, `/stay` and `/watchdog`. `/doghouse` runs no workflow and declares no modes. Any other skill that declares modes is held to the same checks. A procedure for one mode is found by its heading: a heading other than Modes that names `hitl`, `unattended` or human in the loop.
+6. **A rule counts as written again when a skill holds one of the constitution's sentences word for word,** spaces and line breaks aside. Sentences under 24 characters, such as "Run that, never `npx`.", are left out, so a short phrase can recur. A skill may still refer to a rule without writing it again.
+
+**Alternatives.**
+
+| Option | Against |
+|---|---|
+| A separate list of commands for the content tests | It could drift from the help, and a command could pass the test that a person cannot find. |
+| Count tokens with a tokenizer library | A third bundled library, against TD-04, for a count that only needs to be safe. |
+| Leave the digest out of the count | It is loaded in every session, so the total would be wrong. |
+
+**Cost.** None beyond S-021.
 
 ---
 
