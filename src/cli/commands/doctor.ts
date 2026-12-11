@@ -1,5 +1,6 @@
 // `doggo-stack doctor`: is this install healthy, and what to do about each finding (S-009).
 // It changes nothing, unless `--repair` is given: then it puts right an interrupted run and rebuilds a lost manifest.
+import { standing } from "../../core/capabilities.ts";
 import { type Detection, detect, installState, MIN_NODE_MAJOR } from "../../core/detect.ts";
 import { withProject } from "../../core/fsx.ts";
 import { checkInstall, type Finding } from "../../core/health.ts";
@@ -80,6 +81,36 @@ function inTheWay(root: string): string[] {
   );
 }
 
+// What DOGGO Stack uses of each agent, against the agent's installed version (S-031). A missing capability is a
+// warning and never a finding, so it does not change the exit status: hooks are only fast feedback, and Done is checked
+// by the CLI (TD-02, TD-30). Refusing an unattended run without one comes in M3b.
+function agentTable(io: Io): void {
+  for (const adapter of adapters) {
+    const installed = adapter.version();
+    io.out(
+      installed === null
+        ? `${adapter.name} was not found, or did not say its version, so it is not checked. DOGGO Stack uses:`
+        : `${adapter.name} ${installed}, against what DOGGO Stack uses of it:`,
+    );
+    for (const capability of adapter.capabilities()) {
+      const since = capability.since === null ? "first version not on record" : `from ${capability.since}`;
+      const state = installed === null ? null : standing(capability, installed);
+      if (state === null) io.out(`  uses     ${capability.name}, ${since}`);
+      else if (state === "has") io.out(`  has      ${capability.name}, ${since}`);
+      else if (state === "missing")
+        io.out(
+          `  warning  ${capability.name} needs ${adapter.name} ${capability.since} or later, for ${capability.use}. ` +
+            `Without it: ${capability.without}.`,
+        );
+      else
+        io.out(
+          `  unknown  ${capability.name}: the first version with it is not on record. It is for ${capability.use}.`,
+        );
+    }
+    for (const caveat of adapter.caveats) io.out(`  note     ${caveat}`);
+  }
+}
+
 function print(io: Io, findings: Finding[]): void {
   for (const finding of findings) io.out(`  problem  ${finding.text}. Next: ${finding.next}`);
 }
@@ -106,6 +137,7 @@ export function doctor(args: string[], io: Io): number {
     found = detect(io.cwd, adapters, io.nodeVersion);
   }
 
+  agentTable(io);
   const findings = environment(found);
   if (found.legacy) findings.push({ text: LEGACY_FOUND, next: LEGACY_NEXT });
   const base = root ?? io.cwd;

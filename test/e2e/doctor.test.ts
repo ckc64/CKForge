@@ -1,11 +1,13 @@
 // S-009: `doctor` says whether an install is healthy, and what to do about each finding. It changes nothing.
 import assert from "node:assert/strict";
-import { appendFileSync, mkdtempSync, realpathSync, rmSync, writeFileSync } from "node:fs";
+import { appendFileSync, chmodSync, mkdtempSync, realpathSync, rmSync, writeFileSync } from "node:fs";
 import { tmpdir } from "node:os";
-import { join } from "node:path";
+import { delimiter, join } from "node:path";
 import { test } from "node:test";
+import { CAPABILITIES } from "../../src/adapters/claude-code/capabilities.ts";
 import type { Io } from "../../src/cli/io.ts";
 import { main } from "../../src/cli/main.ts";
+import { compareVersions } from "../../src/core/version.ts";
 import { CRASHED, runCli } from "../helpers/cli.ts";
 import { applyChanges, type Change, makeRepo, writeFiles } from "../helpers/fixtures.ts";
 import { CONFIG, IGNORE, installedRepo, MANIFEST, RULE, RUNTIME, read, SETTINGS, SKILL } from "../helpers/install.ts";
@@ -15,8 +17,12 @@ const literal = (text: string) => text.replace(/[.*+?^${}()|[\]\\/]/g, "\\$&");
 
 // Runs doctor and checks the rules every run must keep: nothing changes, and every finding says what to do next.
 function doctor(root: string, ...extra: string[]) {
+  return doctorWith(root, {}, ...extra);
+}
+
+function doctorWith(root: string, env: Record<string, string>, ...extra: string[]) {
   const before = snapshot(root);
-  const result = runCli(root, ["doctor", ...extra]);
+  const result = runCli(root, ["doctor", ...extra], { env });
   if (!extra.includes("--repair"))
     assert.equal(firstDifference(before, snapshot(root)), null, "doctor changed something");
   for (const line of result.stdout.split("\n").filter((text) => /^\s+problem\s/.test(text))) {
@@ -189,4 +195,79 @@ test("init, then changes to the project, then doctor, then uninstall: every user
   const expected = makeRepo("node-agent", t);
   applyChanges(expected, [...work.filter((change) => !("append" in change)), { add: IGNORE, content: "dist/\n" }]);
   assert.equal(firstDifference(snapshot(expected), snapshot(root)), null);
+});
+
+// A stand-in for claude, first on the PATH, that prints the given line and exits with the given status.
+function fakeClaude(t: { after(fn: () => void): void }, line: string, status = 0): Record<string, string> {
+  const dir = realpathSync(mkdtempSync(join(tmpdir(), "doggo-claude-")));
+  t.after(() => rmSync(dir, { recursive: true, force: true }));
+  if (process.platform === "win32")
+    writeFileSync(join(dir, "claude.cmd"), `@echo off\r\necho ${line}\r\nexit /b ${status}\r\n`);
+  else {
+    writeFileSync(join(dir, "claude"), `#!/bin/sh\necho '${line}'\nexit ${status}\n`);
+    chmodSync(join(dir, "claude"), 0o755);
+  }
+  const key = Object.keys(process.env).find((name) => name.toUpperCase() === "PATH") ?? "PATH";
+  return { [key]: `${dir}${delimiter}${process.env[key] ?? ""}` };
+}
+
+const lines = (stdout: string, label: string) => stdout.split("\n").filter((line) => line.startsWith(`  ${label} `));
+
+test("S-031 AC-2: doctor prints what DOGGO Stack uses against the installed Claude Code version", (t) => {
+  const root = installedRepo("node-agent", t);
+  const result = doctorWith(root, fakeClaude(t, "2.1.340 (Claude Code)"));
+  assert.equal(result.status, 0, result.stdout);
+  assert.match(result.stdout, /^Claude Code 2\.1\.340, against what DOGGO Stack uses of it:$/m);
+  assert.equal(lines(result.stdout, "has").length, CAPABILITIES.length);
+  for (const capability of CAPABILITIES)
+    assert.match(
+      result.stdout,
+      new RegExp(`^  has +${literal(capability.name)}, from ${literal(capability.since ?? "")}$`, "m"),
+    );
+  assert.deepEqual(lines(result.stdout, "warning"), []);
+  assert.match(result.stdout, /The install is healthy/);
+});
+
+test("S-031 AC-2, AC-3: what an older Claude Code lacks is marked, as a warning and never an error", (t) => {
+  const root = installedRepo("node-agent", t);
+  const result = doctorWith(root, fakeClaude(t, "2.0.30 (Claude Code)"));
+  assert.equal(result.status, 0, result.stdout);
+  assert.match(result.stdout, /The install is healthy/);
+  assert.ok(!/problem/.test(result.stdout));
+  const lacking = CAPABILITIES.filter(
+    (capability) => capability.since !== null && compareVersions(capability.since, "2.0.30") > 0,
+  );
+  assert.ok(lacking.length >= 4);
+  const warnings = lines(result.stdout, "warning");
+  assert.equal(warnings.length, lacking.length, result.stdout);
+  for (const capability of lacking)
+    assert.ok(
+      warnings.some(
+        (line) =>
+          line.includes(`${capability.name} needs Claude Code ${capability.since} or later`) &&
+          line.includes(`Without it: ${capability.without}.`),
+      ),
+      `${capability.id} is marked missing, with what happens without it`,
+    );
+  assert.equal(lines(result.stdout, "has").length, CAPABILITIES.length - lacking.length);
+});
+
+test("S-031 AC-2: when Claude Code cannot be found, or does not say its version, doctor says so", (t) => {
+  const root = installedRepo("node-agent", t);
+  for (const env of [fakeClaude(t, "claude: command not found", 127), fakeClaude(t, "Claude Code")]) {
+    const result = doctorWith(root, env);
+    assert.equal(result.status, 0, result.stdout);
+    assert.match(result.stdout, /^Claude Code was not found, or did not say its version, so it is not checked\./m);
+    assert.equal(lines(result.stdout, "uses").length, CAPABILITIES.length);
+    assert.deepEqual([...lines(result.stdout, "has"), ...lines(result.stdout, "warning")], []);
+  }
+});
+
+test("S-031 AC-4: doctor says DOGGO Stack's feedback may be absent in the bypass permission mode", (t) => {
+  const root = installedRepo("node-agent", t);
+  for (const env of [fakeClaude(t, "2.1.340 (Claude Code)"), fakeClaude(t, "", 1)])
+    assert.match(
+      doctorWith(root, env).stdout,
+      /^ {2}note +In Claude Code's bypass permission mode DOGGO Stack's hooks may not run/m,
+    );
 });
