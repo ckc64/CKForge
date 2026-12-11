@@ -2,7 +2,7 @@
 
 | | |
 |---|---|
-| Status | Decided by the CTO under delegated authority on 2026-12-10. The founder approved the v0.1 scope the same day, so no entry is waiting on scope. The founder can reopen any entry. TD-35 to TD-41 were added the same day, in answer to an independent review. TD-42 checks the plan against the founder's original brief. The founder gave the go ahead for M1 the same day. TD-44 records details settled while building M1, and TD-45 answers a review of its code. M1 was merged the same day. TD-46 records how M2 is sliced into stories, which the founder approved. TD-47 records details settled while building M2. The founder renamed the product DOGGO Stack the same day, and TD-48 records what follows from that. On 2026-12-11 M2 was merged, and TD-49 records how M3a is sliced into stories. TD-50 records details settled while building M3a. |
+| Status | Decided by the CTO under delegated authority on 2026-12-10. The founder approved the v0.1 scope the same day, so no entry is waiting on scope. The founder can reopen any entry. TD-35 to TD-41 were added the same day, in answer to an independent review. TD-42 checks the plan against the founder's original brief. The founder gave the go ahead for M1 the same day. TD-44 records details settled while building M1, and TD-45 answers a review of its code. M1 was merged the same day. TD-46 records how M2 is sliced into stories, which the founder approved. TD-47 records details settled while building M2. The founder renamed the product DOGGO Stack the same day, and TD-48 records what follows from that. On 2026-12-11 M2 was merged, and TD-49 records how M3a is sliced into stories. TD-50 records details settled while building M3a. TD-51 records how M3b is sliced into stories, which the founder approved the same day. |
 | Date | 2026-12-10 |
 | Related | [ARCHITECTURE.md](ARCHITECTURE.md), [OPEN_QUESTIONS.md](OPEN_QUESTIONS.md) |
 
@@ -77,6 +77,7 @@ Status values used below:
 | TD-48 | The rename to DOGGO Stack: `doggo-stack` everywhere a name is typed, five skills with no prefix led by `/unleash` and `/doghouse`, a versioned read format for a future dashboard, and an earlier install pointed to its own uninstall. | Decided. The name and the two commands are the founder's. |
 | TD-49 | M3a as thirteen stories: skills and hooks call the pinned runtime, the handoff note goes through a new `handoff` command, the policy joins the config, and the agent's `loop pause` is an M3b matter. | Decided. The founder approved the stories on 2026-12-11. |
 | TD-50 | Details settled while building M3a: what the constitution says and leaves to the skills, how content tests count tokens and check what a skill names, where the memory files are seeded, and `uninstall --dry-run`. | Decided |
+| TD-51 | M3b as eleven stories: one unattended run for each session, the guard's refusal checked in each permission mode, a record for every run, the agent commits and the CLI checks, and the mode offered last. | Decided. The founder approved the stories on 2026-12-11. |
 
 ---
 
@@ -1559,6 +1560,43 @@ None ships in v0.1, and TD-16 stands: an integration is an optional descriptor. 
 
 ---
 
+<a id="td-51"></a>
+## TD-51. M3b as eleven stories, and what drafting them settled
+
+**Origin.** M3a was merged into `main` on 2026-12-11, and its manual criteria went to the founder for sign off. M3b's stories were drafted next, for the founder's approval. Drafting them settled some points that TD-34 and TD-35 had left open.
+
+**Decision.**
+
+1. **Eleven stories, S-034 to S-044,** in three features: `unattended` (the preconditions, the hook integrity check, `doctor --unattended`, the run record, the guard in an unattended run, the commit authorisation, commit isolation, and offering the mode), `platform` (a refusal in each permission mode, and smoke scenario D) and `skills` (`/chew`, `/stay` and `/unleash` in an unattended run). Together they cover the five exit criteria of M3b and each part of its scope. Approving them is the go ahead for M3b, as it was for M1, M2 and M3a. The founder approved them on 2026-12-11.
+2. **Much of M3b was built earlier, so no story builds it again.** The mode is recorded in the armed loop, the CLI counts the limits and ends a run at them, the stop gate asks the router and so lets a run past a limit end (TD-50 item 44), the guard denies where it would ask, and the router turns a person's action into `wait` (TD-47, TD-50). The limits wired into the stop gate therefore need no story of their own. S-037 makes their end readable in the run record, and S-042 adds the one end the stop gate did not know, the context budget.
+3. **An unattended run needs every capability in Claude Code's table,** and a version that cannot be found refuses the run (S-034). The version is asked only when an unattended loop is armed, and by `doctor`, with the five second limit of TD-50 item 49.
+4. **The hook integrity check is `doctor`'s own check of the install,** run when an unattended loop is armed, at `next` and at `story done` during an unattended run (S-035). It covers DOGGO Stack's hook entries, its permission rules and its runtime, and `disableAllHooks` in the project's two settings files. In human in the loop mode it warns and goes on: a person is watching, and the CLI checks Done whatever the hooks do. Claude Code's user and managed settings are outside the project and are not read, and `doctor --unattended` says so.
+5. **The refusal of the approval class is the guard's deny, with Claude Code's own ask and deny rules as the second layer** (TD-35 item 3). S-039 runs it once in each permission mode the installed Claude Code offers, six on 2.1.340, and the adapter keeps the list of modes where a refusal was seen. The guard reads the session's mode from Claude Code's hook input, and does not arm an unattended loop in a mode off the list (S-038). The limit: in a mode where the hooks do not run at all, nothing of DOGGO Stack's refuses, the arming included. S-033 saw the hooks run in the bypass mode on 2.1.340, and S-039 checks every mode.
+6. **One unattended run for each session.** TD-49 item 7 left the agent's `loop pause` and a second arming to M3b. The guard refuses the agent's `loop pause` unless `next` says `stop` or `finished`, and refuses a second arming from the session that armed the run, which it tells by the session id in the hook input. Otherwise an agent could reset the counted limits from inside a run. In an unattended run it also refuses every push, which TD-34 item 5 rules out.
+7. **The guard writes, for the first time, and only two things:** the session that armed a run (item 6), and each denial it makes while a loop is armed, which goes into the run's record. A write that fails never changes its decision, and the guard keeps to its 200 ms.
+8. **Every armed run leaves a record, in either mode,** in `.doggo-stack/local/`, kept until the next run is armed (S-037). One path for both modes is one thing to build and test, and a record of a human in the loop run costs nothing. The assumptions it lists are read from the "Loop assumptions" in the notes of the stories the run worked on, so the story keeps them for good and the record points to them.
+9. **`doggo-stack handoff` in an armed unattended run ends the run at the context budget** (S-042). `/stay` ends an unattended run after the note, and without this the stop gate would hold that stop, since the run would still have an action left.
+10. **The agent commits, and the CLI checks the commit afterwards** (TD-28, TD-35 item 6). With the authorisation on, `next` gives a `commit` action after Done, and the guard lets that one commit through in an unattended run and denies any other (S-040). The second setting is `policy.standing.commitOnDefaultBranch`, off. With the authorisation off, an unattended run ends after each story it closes, and says a commit is needed, as TD-34 says.
+11. **The secret patterns are `paths.secrets`,** beside `paths.tests`, with defaults that cover `.env` files, private keys and credential files. The guard checks them before an unattended commit, and the CLI again after it (S-041). The CLI never rewrites a commit: it ends the run, blocks the story and says how a person can undo it.
+12. **Scenario D is one scenario of three cases,** an idea with no stories, a manual sign off and a new dependency, sharing the one cap of 3 US dollars in Claude Code's estimate, as a scenario of several sessions does (TD-50 item 52). Like the others it runs only on a Claude subscription, at no cost (TD-31). Case 1 runs `/chew` unattended, so it also tests S-042.
+13. **One manual criterion,** S-044 AC-5: whether the guide to unattended runs reads clearly. Every exit criterion is checked by a test or a scenario. The founder signs it off at the end of M3b.
+14. **Unattended mode is offered last,** by S-044, after every other M3b story is Done (TD-41 item 2). The help lists the values of `--mode`, `/unleash` names the mode, and a short guide, `docs/UNATTENDED.md`, says how to start a run safely. The README of M4 points to the guide.
+
+**Alternatives.**
+
+| Option | Against |
+|---|---|
+| One story per exit criterion | The preconditions and the commit each cut across two criteria, and the run record, the guide and the skills would have no story of their own. |
+| The CLI makes the commit | TD-35 rejected it: it reverses TD-28, and a check after the commit gives the same assurance without the CLI writing history. |
+| Record refusals only through `story block` | A refusal that the agent worked around without blocking would go unrecorded. |
+| Let the agent pause and arm again | It resets the limits the CLI counts. |
+| Refuse to arm or close in human in the loop mode when a hook entry is gone | A person is there, and may have changed the settings on purpose. Done is checked by the CLI either way. |
+| A run record for unattended runs only | Two paths to build and test, for a record that costs nothing in the other mode. |
+
+**Cost.** Eleven stories, most of them small, since M2 and M3a built the limits, the mode and the refusals. The estimate stays at 3 to 5 days. S-039 and scenario D run on the subscription, at no cost.
+
+---
+
 ## Independent review on record
 
 On 2026-12-10 the founder asked ChatGPT for an independent review of the Phase 1 plan. The reviewer advised and did not decide. Its verdict was to go ahead, and to make unattended running, verification and the installer more reliable first. The CTO answered each finding as follows.
@@ -1626,5 +1664,6 @@ Product owner decisions are the founder's. They are listed here so that the tech
 | 2026-12-11 | The thirteen M3a stories, S-021 to S-033, are approved. This is the go ahead for M3a. Nothing is published. | TD-49 |
 | 2026-12-11 | The scenario runs cost nothing. They run only on a Claude subscription, never on an API key or a cloud provider, and the cap limits how much of the plan one scenario uses. | OQ-23, TD-31 |
 | 2026-12-11 | M3a's five manual criteria are signed off, on the evidence in [M3A_SIGNOFF.md](M3A_SIGNOFF.md). M3a is done. | TD-50 |
+| 2026-12-11 | The eleven M3b stories, S-034 to S-044, are approved. This is the go ahead for M3b. Nothing is published. | TD-51 |
 
 Still the founder's, every time: each publish or release, any change of vision or large change of scope, and any destructive operation.
