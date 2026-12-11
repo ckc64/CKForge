@@ -30,7 +30,7 @@ export function buildBundle(content: Record<string, string>): Bundle {
     rules: [],
     skills: [],
     agents: [],
-    hooks: ["session.start", "tool.before"],
+    hooks: ["session.start", "tool.before", "turn.stop"],
     permissions: null,
   };
   for (const key of Object.keys(content).sort()) {

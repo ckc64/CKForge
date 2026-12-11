@@ -59,9 +59,10 @@ test("the Claude Code adapter turns the bundle into a plan of operations and wri
       ["file", SKILL, "managed"],
       ["merge", SETTINGS, "merged"],
       ["merge", SETTINGS, "merged"],
+      ["merge", SETTINGS, "merged"],
     ],
   );
-  const [hook, guard] = plan.filter((op) => op.kind === "merge");
+  const [hook, guard, stop] = plan.filter((op) => op.kind === "merge");
   assert.ok(hook?.kind === "merge" && hook.op.format === "json-array-entry");
   assert.deepEqual(hook.op.pointer, ["hooks", "SessionStart"]);
   assert.equal(hook.op.marker, RUNTIME_PATH, "the entry is recognised by the runtime path in its command");
@@ -70,6 +71,10 @@ test("the Claude Code adapter turns the bundle into a plan of operations and wri
   assert.ok(guard?.kind === "merge" && guard.op.format === "json-array-entry");
   assert.deepEqual(guard.op.pointer, ["hooks", "PreToolUse"]);
   assert.equal((guard.op.value as { matcher: string }).matcher, "Bash|Edit|Write|MultiEdit|NotebookEdit");
+  // The stop gate (S-030) has no matcher: a stop is a stop.
+  assert.ok(stop?.kind === "merge" && stop.op.format === "json-array-entry");
+  assert.deepEqual(stop.op.pointer, ["hooks", "Stop"]);
+  assert.ok(!("matcher" in (stop.op.value as object)));
   assert.equal(firstDifference(before, snapshot(root)), null);
 });
 
@@ -98,7 +103,7 @@ test("core adds the runtime, the project config and the ignore block", () => {
 test("every operation says which adapter asked for it", () => {
   assert.deepEqual(
     ops().map((op) => op.adapter),
-    ["core", "core", "core", "claude-code", "claude-code", "claude-code", "claude-code"],
+    ["core", "core", "core", "claude-code", "claude-code", "claude-code", "claude-code", "claude-code"],
   );
 });
 
@@ -116,7 +121,7 @@ test("in an empty repo everything is created, and the plan lists the folders it 
   });
   assert.deepEqual(
     plan.items.map((item) => item.class),
-    ["managed", "seeded", "merged", "managed", "managed", "merged", "merged"],
+    ["managed", "seeded", "merged", "managed", "managed", "merged", "merged", "merged"],
   );
   assert.deepEqual(written(plan), [RUNTIME_PATH, CONFIG, RULE, SETTINGS, SKILL, ".gitignore"].sort());
   assert.deepEqual(plan.manifest.dirs, [
@@ -203,6 +208,7 @@ test("when the manifest is lost, what is in place is recognised and nothing is a
     [
       ["", null],
       ["", null],
+      ["", null],
     ],
     "the exact text is no longer known",
   );
@@ -285,9 +291,14 @@ test("a settings file that cannot be parsed is skipped, and the rest of the plan
 test("an entry of ours that the user changed is skipped and stays on record", (t) => {
   const { root, plan } = installed("node-agent", t);
   const settings = (plan.tx.writes ?? []).find((change) => change.path === SETTINGS);
-  writeFiles(root, { [SETTINGS]: String(settings?.content).replace("hook claude-code", "hook claude-code --mine") });
+  writeFiles(root, {
+    [SETTINGS]: String(settings?.content).replace(
+      "hook claude-code SessionStart",
+      "hook claude-code SessionStart --mine",
+    ),
+  });
   const again = planInstall(root, ops(), plan.manifest);
-  assert.equal(actions(again)[SETTINGS], "skip");
+  assert.equal(again.items.find((item) => item.part === "hook:session.start")?.action, "skip");
   assert.deepEqual(written(again), []);
   assert.deepEqual(
     again.manifest.entries.find((entry) => entry.path === SETTINGS),

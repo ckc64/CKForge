@@ -26,6 +26,7 @@ As a developer I want an armed loop to keep the agent working while there is wor
 - Milestone M3a. Covers part of exit criterion 6.
 - TD-13, TD-26, FR-504 and ARCHITECTURE section 6. The armed loop and its limits are S-017's.
 - Whether to keep it, or to pair the loop with the native `/goal` instead, is decided at the end of M3a from S-033's run (cut line 1 in MVP_SCOPE.md).
+- Built on 2026-12-11. What was settled while building it is in TD-50 items 44 to 47. In human in the loop mode a stop that asks the person something ends, so that `/unleash` can ask before each phase.
 
 <!-- doggo-stack:record:start -->
 <!-- written by the CLI at Done. Do not edit. -->

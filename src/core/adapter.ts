@@ -59,4 +59,8 @@ export interface Adapter {
   toolCall(input: Record<string, unknown>): ToolCall | null;
   // What that hook prints to give the agent the guard's verdict.
   answer(verdict: Verdict): string;
+  // What the agent said last, from what it passes its hook at a stop. Null when that is not known.
+  lastMessage(input: Record<string, unknown>): string | null;
+  // What the stop hook prints to hold the stop back, with the reason the agent reads (S-030).
+  holdStop(reason: string): string;
 }
