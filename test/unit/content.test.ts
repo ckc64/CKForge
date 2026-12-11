@@ -13,6 +13,7 @@ import {
   BUDGET,
   cliSurface,
   commandProblems,
+  descriptionOf,
   namedCommands,
   repeated,
   skillProblems,
@@ -29,6 +30,15 @@ const skillFiles = Object.keys(content).filter((key) => /^skills\/[^/]+\/SKILL\.
 const skill = (body: string, metadata = "metadata:\n  modes: hitl, unattended\n") =>
   `---\nname: dig\ndescription: Finds the cause of a failed gate.\n${metadata}---\n\n${body}`;
 const MODES_TABLE = "## Modes\n\n| Point | hitl | unattended |\n|---|---|---|\n| A fix | Asks | Proceeds |\n";
+
+// ---------------------------------------------------------------- what ships
+
+test("the content holds the constitution, skills, the reviewer and the memory templates, and nothing else", () => {
+  const kinds =
+    /^(rules\/doggo-stack\.md|skills\/[a-z]+\/[^/]+\.md|agents\/[a-z]+\.md|templates\/memory\/(PROJECT|DECISIONS|LEARNINGS)\.md)$/;
+  for (const key of Object.keys(content)) assert.match(key, kinds);
+  assert.ok(content["rules/doggo-stack.md"] && content["skills/doghouse/SKILL.md"]);
+});
 
 // ---------------------------------------------------------------- the constitution
 
@@ -185,4 +195,21 @@ test("S-022 AC-4: /doghouse shows each change first, leaves the gates' approval 
   assert.match(DOGHOUSE, /`doggo-stack gate approve`[^.]*terminal/i);
   assert.match(DOGHOUSE, /never run `doggo-stack uninstall --purge`/i);
   assert.match(DOGHOUSE, /update[^.]*M4/i);
+});
+
+// ---------------------------------------------------------------- S-023: /chew
+
+const CHEW = content["skills/chew/SKILL.md"] ?? "";
+
+test("S-023 AC-2: /chew makes each story with story new, in Draft, and gives the approve command rather than running it", () => {
+  assert.match(CHEW, /`doggo-stack story new "<title>"`/);
+  assert.match(CHEW, /in Draft/);
+  assert.match(CHEW, /`doggo-stack story approve S-\d+`/);
+  assert.match(CHEW, /own terminal/);
+  assert.match(CHEW, /never run `doggo-stack story approve`/i);
+});
+
+test("S-023 AC-3: /chew's description says its job plainly: an idea into stories with criteria", () => {
+  const description = descriptionOf(CHEW);
+  for (const word of [/\bidea\b/i, /\bstories\b/i, /\bcriteria\b/i]) assert.match(description, word);
 });

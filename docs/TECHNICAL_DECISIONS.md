@@ -1472,6 +1472,9 @@ None ships in v0.1, and TD-16 stands: an integration is an optional descriptor. 
 10. **`init` ends by pointing to `/doghouse` to finish setting up and `/unleash` to start work,** after a successful install only. It names `/unleash` before S-027 ships it, since nothing is released before M3a is done.
 11. **`uninstall --dry-run`** shows what would be removed and what kept, asks nothing and removes nothing. With `--purge` it also names what the purge would delete. After an interrupted run it only says so, as `init --dry-run` does. `/doghouse` shows its list to the person before it runs `uninstall --yes`.
 12. **`/doghouse` writes `PROJECT.md` and the gates with the agent's own file tools,** after showing each change, and there is no CLI command for either. `PROJECT.md` is the project's file. An edit to `.doggo-stack/config.json` is in the approval class (ARCHITECTURE section 10), so from S-029 Claude Code asks the person too, and the gates still need `doggo-stack gate approve` at a terminal. It drafts `PROJECT.md` with Claude Code's Explore subagent, and proposes the test gate with `files`, which a story's own tests need to run alone.
+13. **`/chew` reads its mode from its argument, as in `/chew unattended`, or else from `loop.mode` in the config, which is `hitl` when not set** (S-023). Its Modes table carries the unattended column of TD-34 item 6: the mode exists from M3a (TD-49 item 6), and it is offered and tested in M3b.
+14. **Every Plan action carries `doggo-stack story new "<title>"`,** with no stories, with every story Done, and with a feature that has none, so that the board and the digest show it as well as `next`.
+15. **The planner's unit tests use a fixed sample of content, and the install tests take the list of skills from the content,** so that a story that adds a skill changes no test of the installer. What the content holds is checked in `content.test.ts`.
 
 **Alternatives.**
 

@@ -434,6 +434,9 @@ function byOrder(a: StoryState, b: StoryState): number {
   return priority(a) - priority(b) || number(a) - number(b);
 }
 
+// How a story is drafted, by a person or by the agent's planning skill (S-023). The title is the reader's to fill in.
+const PLAN_COMMAND = 'doggo-stack story new "<title>"';
+
 // With nothing started: the next story to start, or what stands in the way.
 function routeNext(state: RouterState, byId: Map<string, StoryState>, goal: Goal): Action {
   if (state.stories.length === 0)
@@ -442,6 +445,7 @@ function routeNext(state: RouterState, byId: Map<string, StoryState>, goal: Goal
       null,
       "There are no stories yet.",
       "Draft stories, each with criteria that can be checked, from the idea or the requirements. They start in Draft, for a person to approve.",
+      PLAN_COMMAND,
     );
   const scope = state.stories.filter((entry) => inGoal(entry.story, goal));
   if (goal.kind === "feature" && scope.length === 0)
@@ -450,12 +454,19 @@ function routeNext(state: RouterState, byId: Map<string, StoryState>, goal: Goal
       null,
       `No story has the feature ${goal.feature}.`,
       `Draft its stories, with "feature: ${goal.feature}" in each. They start in Draft, for a person to approve.`,
+      PLAN_COMMAND,
     );
   const isDone = (id: string) => byId.get(id)?.story.status === "Done";
   const remaining = scope.filter((entry) => entry.story.status !== "Done").sort(byOrder);
   if (remaining.length === 0) {
     if (goal.kind === "project")
-      return make("plan", null, "Every story is Done.", "Draft the next stories, if there is more to build.");
+      return make(
+        "plan",
+        null,
+        "Every story is Done.",
+        "Draft the next stories, if there is more to build.",
+        PLAN_COMMAND,
+      );
     const met = goal.kind === "story" ? `${goal.story} is Done` : `Every story of the feature ${goal.feature} is Done`;
     return make("finished", null, `${met}, which was the goal.`, "Report that the goal is met, and end the run.");
   }

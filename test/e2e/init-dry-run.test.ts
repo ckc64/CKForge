@@ -6,6 +6,7 @@ import { join } from "node:path";
 import { test } from "node:test";
 import { runCli } from "../helpers/cli.ts";
 import { type FixtureName, fixtureNames, makeRepo } from "../helpers/fixtures.ts";
+import { MEMORY, SKILLS } from "../helpers/install.ts";
 import { firstDifference, snapshot } from "../helpers/snapshot.ts";
 
 // What the plan says about each path, per fixture. Anything not listed is a plain "create".
@@ -21,8 +22,9 @@ const classes: Record<string, string> = {
   ".doggo-stack/config.json": "seeded",
   ".gitignore": "merged",
   ".claude/rules/doggo-stack.md": "managed",
-  ".claude/skills/doghouse/SKILL.md": "managed",
+  ...Object.fromEntries(SKILLS.map((path) => [path, "managed"])),
   ".claude/settings.json": "merged",
+  ...Object.fromEntries(MEMORY.map((path) => [path, "seeded"])),
 };
 
 const literal = (text: string) => text.replace(/[.*+?^${}()|[\]\\/]/g, "\\$&");

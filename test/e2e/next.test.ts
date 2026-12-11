@@ -42,7 +42,7 @@ async function project(
   return root;
 }
 
-test("AC-7: with no stories at all, next is to plan, and the agent can take it", (t) => {
+test("AC-7 and S-023 AC-4: with no stories at all, next is to plan, with a command a person can run too", (t) => {
   const root = gateRepo(t, GATES);
   const result = next(root);
   assert.equal(result.status, 0, result.stderr);
@@ -53,6 +53,7 @@ test("AC-7: with no stories at all, next is to plan, and the agent can take it",
       "Who: the agent",
       "Why: There are no stories yet.",
       "Do: Draft stories, each with criteria that can be checked, from the idea or the requirements. They start in Draft, for a person to approve.",
+      'Run: doggo-stack story new "<title>"',
       "",
     ].join("\n"),
   );

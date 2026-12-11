@@ -328,6 +328,6 @@ test("usage errors name what status takes", (t) => {
   }
   assert.equal(
     status(root).stdout,
-    "No stories yet.\n\nNothing needs you now.\n\nLoop: none armed.\nNext: plan, by the agent.\n",
+    'No stories yet.\n\nNothing needs you now.\n\nLoop: none armed.\nNext: plan, by the agent. Run: doggo-stack story new "<title>"\n',
   );
 });
