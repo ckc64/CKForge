@@ -384,7 +384,13 @@ test("S-037 AC-1: a run leaves a record of its mode, goal, times, end and why, a
     assert.equal(ended.mode, mode);
     assert.deepEqual(ended.goal, { kind: "story", story: "S-001" });
     assert.equal(ended.exit, "Done");
-    assert.equal(ended.why, "The goal is met: the story S-001 is Done.");
+    // Without the commit authorisation an unattended run says that a person commits the work (S-040 AC-4).
+    assert.match(
+      String(ended.why),
+      mode === "hitl"
+        ? /^The goal is met: the story S-001 is Done\.$/
+        : /^The goal is met: the story S-001 is Done\. S-001 is Done, and its work is not committed\. /,
+    );
     assert.deepEqual(ended.done, ["S-001"]);
     assert.match(String(ended.armedAt), TIMESTAMP);
     assert.match(String(ended.endedAt), TIMESTAMP);

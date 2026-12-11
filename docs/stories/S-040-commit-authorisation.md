@@ -5,7 +5,7 @@ type: feature
 feature: unattended
 after: [S-036, S-038]
 priority: 2
-tests: [test/unit/router.test.ts, test/unit/guard.test.ts, test/unit/config.test.ts, test/e2e/loop.test.ts]
+tests: [test/unit/router.test.ts, test/unit/guard.test.ts, test/unit/config.test.ts, test/e2e/loop.test.ts, test/e2e/doctor.test.ts]
 status: Approved
 ---
 
@@ -26,6 +26,7 @@ As a developer I want an unattended run to commit its finished story on my story
 - TD-34 item 7, TD-28, TD-35 item 1 and FR-606.
 - The agent commits, and the CLI checks the commit afterwards (TD-28, TD-35 item 6). Its check is S-041.
 - Nothing is pushed (S-038 AC-3). Human in the loop mode is as it was: the agent asks before committing.
+- Built on 2026-12-12. TD-52 items 32 to 37.
 
 <!-- doggo-stack:record:start -->
 <!-- written by the CLI at Done. Do not edit. -->

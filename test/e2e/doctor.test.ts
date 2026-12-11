@@ -10,7 +10,7 @@ import { main } from "../../src/cli/main.ts";
 import { compareVersions } from "../../src/core/version.ts";
 import { CURRENT_CLAUDE, currentClaude, fakeClaude } from "../helpers/agent.ts";
 import { CRASHED, runCli } from "../helpers/cli.ts";
-import { applyChanges, type Change, makeRepo, writeFiles } from "../helpers/fixtures.ts";
+import { applyChanges, type Change, git, makeRepo, writeFiles } from "../helpers/fixtures.ts";
 import { CONFIG, IGNORE, installedRepo, MANIFEST, RULE, RUNTIME, read, SETTINGS, SKILL } from "../helpers/install.ts";
 import { arm, commitAll, loopProject, ok, pause } from "../helpers/loop.ts";
 import { firstDifference, snapshot } from "../helpers/snapshot.ts";
@@ -307,6 +307,7 @@ test("S-036 AC-1: doctor --unattended reports each precondition as it holds, and
   assert.equal(result.status, 0, result.stdout);
   assert.deepEqual(part(result.stdout, PRECONDITIONS), [
     "  ok       the working tree is clean",
+    "  ok       the commit authorisation, policy.standing.commit, is off, so the run commits nothing: it ends after each story is Done, for a person to commit",
     "  ok       no loop is armed in this working tree",
     "  ok       the gates are approved, and so is every story that says Approved, as they read now",
     `  ok       Claude Code ${CURRENT_CLAUDE} has every capability unattended mode needs`,
@@ -329,8 +330,8 @@ test("S-036 AC-1: each precondition that fails is named with what to do, in the 
   const result = unattendedDoctor(root, old);
   assert.equal(result.status, 1);
   const lines = part(result.stdout, PRECONDITIONS);
-  assert.equal(lines.length, 5, result.stdout);
-  const [tree, loop, approval, agent, hooks] = lines as [string, string, string, string, string];
+  assert.equal(lines.length, 6, result.stdout);
+  const [tree, , loop, approval, agent, hooks] = lines as [string, string, string, string, string, string];
   assert.match(
     tree,
     /^ {2}problem {2}the working tree has changes that are not committed: .*notes\/draft\.md.*\. Next: Commit them or stash them, /,
@@ -456,4 +457,40 @@ test("S-036 AC-4: it changes nothing, and without --unattended doctor is as it w
   assert.ok(full.stdout.startsWith(plain.stdout), "the plain report comes first, as it was");
   commitAll(root);
   assert.equal(unattendedDoctor(root).status, 0);
+});
+
+// ---------------------------------------------------------------- S-040: the commit authorisation
+
+test("S-040 AC-5: doctor --unattended says whether the commit authorisation is on, and whether it covers this branch", async (t) => {
+  const root = await loopProject(t);
+  const standing = (value: object) => {
+    const config = JSON.parse(read(root, CONFIG));
+    writeFiles(root, { [CONFIG]: `${JSON.stringify({ ...config, policy: { standing: value } }, null, 2)}\n` });
+    commitAll(root);
+  };
+  const commitLine = () => {
+    const result = unattendedDoctor(root);
+    return { status: result.status, line: part(result.stdout, PRECONDITIONS)[1] };
+  };
+  commitAll(root);
+  assert.deepEqual(commitLine(), {
+    status: 0,
+    line: "  ok       the commit authorisation, policy.standing.commit, is off, so the run commits nothing: it ends after each story is Done, for a person to commit",
+  });
+  standing({ commit: true });
+  assert.deepEqual(commitLine(), {
+    status: 1,
+    line: '  problem  the commit authorisation, policy.standing.commit, is on, and the branch main is a default branch, and policy.standing.commitOnDefaultBranch is off. Next: Switch to a branch for the run\'s work, such as one made with "git switch -c <name>", or turn policy.standing.commitOnDefaultBranch on in .doggo-stack/config.json.',
+  });
+  git(root, "switch", "-q", "-c", "story/s-001");
+  assert.deepEqual(commitLine(), {
+    status: 0,
+    line: "  ok       the commit authorisation, policy.standing.commit, is on, and covers a commit on story/s-001, once each story is Done",
+  });
+  git(root, "switch", "-q", "main");
+  standing({ commit: true, commitOnDefaultBranch: true });
+  assert.deepEqual(commitLine(), {
+    status: 0,
+    line: "  ok       the commit authorisation, policy.standing.commit, is on, and covers a commit on main, once each story is Done",
+  });
 });

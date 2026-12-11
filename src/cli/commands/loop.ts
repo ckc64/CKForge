@@ -147,14 +147,26 @@ export function doneInLoop(
     const ended = endLoop(loop, why, reason, at);
     return [loopChange(ended), runChange(runRecord(root, ended, { exit: exitOf(why), why: reason, at }, null, null))];
   };
+  const config = readConfig(root);
+  // Without the commit authorisation, an unattended run leaves each story's work for a person to commit, so it ends
+  // at each Done: the next story would start on a tree that is not clean (S-040).
+  const commitNote =
+    loop.mode === "unattended" && !config.policy.standing.commit
+      ? `${id} is Done, and its work is not committed. The commit authorisation, policy.standing.commit, is off, so an unattended run ends after each story is Done: a person commits the work, then arms the next run.`
+      : null;
   if (met) {
-    const reason = `The goal is met: ${goalText(goal)} is Done.`;
+    const reason = `The goal is met: ${goalText(goal)} is Done.${commitNote ? ` ${commitNote}` : ""}`;
     return {
       writes: ending("goal", reason),
       note: `${reason} The run has ended. Disarm the loop with "${PAUSE_COMMAND}".`,
     };
   }
-  const reached = limitReached(loop, readConfig(root).loop, Date.now(), null);
+  if (commitNote)
+    return {
+      writes: ending("commit", commitNote),
+      note: `${commitNote} The run has ended. Disarm the loop with "${PAUSE_COMMAND}".`,
+    };
+  const reached = limitReached(loop, config.loop, Date.now(), null);
   if (!reached) return { writes: [loopChange(loop)], note: null };
   return {
     writes: ending(reached.limit, reached.reason),
