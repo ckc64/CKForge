@@ -1475,6 +1475,9 @@ None ships in v0.1, and TD-16 stands: an integration is an optional descriptor. 
 13. **`/chew` reads its mode from its argument, as in `/chew unattended`, or else from `loop.mode` in the config, which is `hitl` when not set** (S-023). Its Modes table carries the unattended column of TD-34 item 6: the mode exists from M3a (TD-49 item 6), and it is offered and tested in M3b.
 14. **Every Plan action carries `doggo-stack story new "<title>"`,** with no stories, with every story Done, and with a feature that has none, so that the board and the digest show it as well as `next`.
 15. **The planner's unit tests use a fixed sample of content, and the install tests take the list of skills from the content,** so that a story that adds a skill changes no test of the installer. What the content holds is checked in `content.test.ts`.
+16. **After a failed gate, `next`'s fix action says how many fix attempts the run still allows,** from `loop.maxFixAttempts` and the failing checks in the loop's record, or that no loop is armed, so nothing counts them (S-024). A check that has failed n gate runs in a row has used n - 1 attempts. The count is a field of the router's state, not of the loop's, so the shape of `status --json` does not change. `/dig` takes the number from there and states none of its own, which a content test checks.
+17. **With no loop armed, nothing stops a fix that keeps failing,** so `/dig` asks the person in human in the loop mode whether to dig again or block the story, and blocks it in unattended mode. An unattended run always has a loop armed (TD-35), so the second case is a safe default more than a path.
+18. **`/dig` reads the gate's full log from the local state,** `.doggo-stack/local/evidence/<id>/gate.<check>.log`. The local state is DOGGO Stack's to write, and anyone may read it.
 
 **Alternatives.**
 

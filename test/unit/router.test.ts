@@ -49,6 +49,7 @@ function state(stories: StoryState[], extra: Partial<RouterState> = {}): RouterS
     stories,
     gates: { count: 2, approved: true },
     started: null,
+    fixesLeft: null,
     ...extra,
   };
 }
@@ -453,6 +454,34 @@ test("AC-4: every action says who takes it, and in unattended mode a person's ac
           assert.match(action.do, /^End the run, and report what a person must do: /, row.name);
       }
     }
+});
+
+test("S-024 AC-3: after a failed gate, fix says how many fix attempts the run allows, or that nothing counts them", () => {
+  const failed = (extra: Partial<RouterState> = {}) => ({
+    ...started((input) => {
+      input.gate = current(
+        "gate",
+        { checks: [{ name: "lint", result: "fail" }], storyTests: ["test/sign-in.test.js"] },
+        "fail",
+      );
+    }),
+    ...extra,
+  });
+  const alone = route(failed(), { kind: "project" }, "hitl");
+  assert.equal(alone.action, "fix");
+  assert.match(alone.do, / No loop is armed, so nothing counts the fix attempts\.$/);
+  for (const [left, said] of [
+    [1, "1 more fix attempt"],
+    [3, "3 more fix attempts"],
+  ] as const) {
+    const fix = route(failed({ loop: armed(), fixesLeft: left }), { kind: "project" }, "hitl");
+    assert.match(fix.do, new RegExp(` This run allows ${said}, by loop\\.maxFixAttempts\\.$`));
+  }
+  // An open finding is fixed too, and no gate run counts it.
+  const finding = started((input) => {
+    input.review = current("review", { findings: [{ severity: "high", text: "The token is logged." }] });
+  });
+  assert.doesNotMatch(route({ ...finding, fixesLeft: 1 }, { kind: "project" }, "hitl").do, /fix attempt/);
 });
 
 test("S-023 AC-4: every plan carries the command a person can run too, in both modes", () => {
