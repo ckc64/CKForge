@@ -43,7 +43,7 @@ function installed(name: FixtureName, t: T): { root: string; plan: Plan } {
   return { root, plan };
 }
 
-test("the content shipped is the placeholder bundle: one rule and one skill", () => {
+test("the content shipped so far: the constitution and one skill", () => {
   assert.deepEqual(Object.keys(content).sort(), ["rules/doggo-stack.md", "skills/doghouse/SKILL.md"]);
 });
 
