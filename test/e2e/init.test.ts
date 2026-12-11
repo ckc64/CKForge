@@ -95,7 +95,7 @@ test("the runtime is copied into the project, can be run from there, and its has
   assert.equal(out.trim(), pkg.version);
 });
 
-test("the hook entry that was installed runs, says nothing and never fails", (t) => {
+test("the hook entry that was installed runs and never fails, and other hook calls say nothing", (t) => {
   const root = makeRepo("node-agent", t);
   assert.equal(runCli(root, ["init", "--yes"]).status, 0);
   const settings = JSON.parse(read(root, SETTINGS)) as { hooks: { SessionStart: { hooks: { command: string }[] }[] } };
@@ -108,7 +108,7 @@ test("the hook entry that was installed runs, says nothing and never fails", (t)
     encoding: "utf8",
     input: '{"hook_event_name":"SessionStart"}',
   });
-  assert.equal(out, "");
+  assert.match(out, /^Active: no story is started\.$/m, "the session start digest (S-028)");
   for (const args of [["hook"], ["hook", "no-such-agent", "Whatever"], ["hook", "claude-code", "NoSuchEvent"]]) {
     const result = runCli(root, args);
     assert.deepEqual([result.status, result.stdout, result.stderr], [0, "", ""], `doggo-stack ${args.join(" ")}`);
