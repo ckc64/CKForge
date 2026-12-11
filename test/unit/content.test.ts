@@ -260,3 +260,40 @@ test("S-025 AC-3: /stay keeps lasting lessons in LEARNINGS.md within its budget,
   assert.match(STAY, /\| The note is saved \| Ask[^|]*clear[^|]*\|/);
   assert.match(STAY, /`\/clear`[^.]*`\/unleash`/);
 });
+
+// ---------------------------------------------------------------- S-026: watchdog and /watchdog
+
+const REVIEWER = content["agents/watchdog.md"] ?? "";
+const WATCHDOG = content["skills/watchdog/SKILL.md"] ?? "";
+
+test("S-026 AC-1: the watchdog subagent's tools only read, and its Bash goes through the reviewer's guard", () => {
+  const { data, body } = frontMatter(REVIEWER);
+  assert.equal(data.name, "watchdog");
+  assert.deepEqual(String(data.tools).split(/,\s*/), ["Read", "Grep", "Glob", "Bash"]);
+  const hooks = data.hooks as { PreToolUse?: { matcher: string; hooks: { type: string; command: string }[] }[] };
+  assert.deepEqual(hooks.PreToolUse, [
+    {
+      matcher: "Bash",
+      hooks: [
+        {
+          type: "command",
+          command: 'node "$CLAUDE_PROJECT_DIR/.doggo-stack/bin/doggo-stack.mjs" hook claude-code PreToolUse reviewer',
+        },
+      ],
+    },
+  ]);
+  assert.match(body, /asks? no questions/i);
+  for (const severity of ["critical", "high", "medium", "low"]) assert.match(body, new RegExp(`\\b${severity}\\b`));
+});
+
+test("S-026 AC-2: /watchdog hands the review to the subagent and shows its findings, without reviewing itself", () => {
+  assert.match(WATCHDOG, /`watchdog` subagent/);
+  assert.match(WATCHDOG, /do not review in this context yourself/i);
+  assert.match(WATCHDOG, /show its findings/i);
+});
+
+test("S-026 AC-4: a review of the started story is recorded with story review, finding by finding or clean, and nothing else is", () => {
+  assert.match(WATCHDOG, /`doggo-stack story review <id> --finding "<severity>: <what>"/);
+  assert.match(WATCHDOG, /`doggo-stack story review <id> --clean`/);
+  assert.match(WATCHDOG, /anything else is shown, and not recorded/i);
+});

@@ -12,11 +12,14 @@ export const CONFIG = ".doggo-stack/config.json";
 export const MANIFEST = ".doggo-stack/manifest.json";
 export const RULE = ".claude/rules/doggo-stack.md";
 export const SKILL = ".claude/skills/doghouse/SKILL.md";
-// Every skill file shipped, where Claude Code finds it.
-export const SKILLS = Object.keys(loadContent())
-  .filter((key) => key.startsWith("skills/"))
-  .map((key) => `.claude/${key}`)
-  .sort();
+// Every skill file and subagent shipped, where Claude Code finds it.
+const shipped = (folder: string) =>
+  Object.keys(loadContent())
+    .filter((key) => key.startsWith(`${folder}/`))
+    .map((key) => `.claude/${key}`)
+    .sort();
+export const SKILLS = shipped("skills");
+export const AGENTS = shipped("agents");
 export const SETTINGS = ".claude/settings.json";
 export const IGNORE = ".gitignore";
 // The memory files `init` seeds in the default workspace (S-022).
@@ -24,7 +27,7 @@ export const MEMORY = ["docs/memory/PROJECT.md", "docs/memory/DECISIONS.md", "do
 
 // Files of the user's that DOGGO Stack adds an entry to, when they exist.
 export const MERGED = [SETTINGS, IGNORE];
-export const FILES = [RUNTIME, CONFIG, MANIFEST, RULE, ...SKILLS, SETTINGS, IGNORE, ...MEMORY];
+export const FILES = [RUNTIME, CONFIG, MANIFEST, RULE, ...SKILLS, ...AGENTS, SETTINGS, IGNORE, ...MEMORY];
 
 // Every path an install adds to a project that looked like `before`: its files and the folders they need.
 export function expectedAdditions(before: Snapshot): string[] {

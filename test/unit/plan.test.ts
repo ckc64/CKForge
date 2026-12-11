@@ -67,6 +67,13 @@ test("the Claude Code adapter turns the bundle into a plan of three operations a
   assert.equal(firstDifference(before, snapshot(root)), null);
 });
 
+test("S-026: a subagent in the content becomes a managed file in .claude/agents", () => {
+  const plan = claudeCode.render(buildBundle({ ...content, "agents/watchdog.md": "---\nname: watchdog\n---\n" }));
+  const agent = plan.find((op) => op.path === ".claude/agents/watchdog.md");
+  assert.ok(agent?.kind === "file" && agent.class === "managed", "the subagent is DOGGO Stack's own file");
+  assert.equal(agent.content, "---\nname: watchdog\n---\n");
+});
+
 test("core adds the runtime, the project config and the ignore block", () => {
   const core = coreOps(runtime);
   assert.deepEqual(
