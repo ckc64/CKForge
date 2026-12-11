@@ -1409,8 +1409,8 @@ None ships in v0.1, and TD-16 stands: an integration is an optional descriptor. 
 
 **Risks.**
 
-- Other agent kits have "stack" in their names, PStack among them, and the brief asks that nothing copy PStack's naming. A shared common word is not its conventions, commands or terms, and none of those is used here: PStack's names, such as `poteto-mode`, `setup-pstack`, `architect`, `arena` and `swarm`, overlap with none of these, and the word "playbook" stays out of DOGGO Stack. The suffix was raised with the founder with this change, and changing it before a publish costs little.
-- Trademarks were not checked. That is a legal question and the founder's (OQ-37).
+- Other agent kits have "stack" in their names, PStack among them, and the brief asks that nothing copy PStack's naming. A shared common word is not its conventions, commands or terms, and none of those is used here: PStack's names, such as `poteto-mode`, `setup-pstack`, `architect`, `arena` and `swarm`, overlap with none of these, and the word "playbook" stays out of DOGGO Stack. The suffix was raised with the founder with this change. On 2026-12-11 the founder kept it: DOGGO Stack is their own stack, as other people have theirs, and the word marks that, not PStack's conventions.
+- Trademarks were not checked when the name was chosen. On 2026-12-11 a first search found no live DOGGO mark for software in the US or the EU, and the founder closed the question for a personal open source kit (OQ-37).
 - A project with its own `unleash`, `dig` or `stay` skill must rename it before installing. Unleash is also the name of a feature flag product, so this can happen.
 - Playful names say less about their job than plain ones. The skill descriptions and the routing inside `/unleash` make up for that.
 
