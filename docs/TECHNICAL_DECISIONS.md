@@ -1490,6 +1490,9 @@ None ships in v0.1, and TD-16 stands: an integration is an optional descriptor. 
 28. **`/unleash` arms the loop at the first `start` that `next` names,** with `--loop`, and `--feature` or `--mode` as the goal and the mode need. Later starts in a feature run `next`'s own command, since the armed run moves on to the story it starts.
 29. **`/unleash` takes each action from a table keyed by `next`'s action names,** which are stable (TD-48 item 7). For a person's action it gives the person `next`'s own command, so the skill names none of those commands itself, and a content test checks that any it did name would be for the person.
 30. **A run ends in one of four words, Done, Blocked, Waiting or Budget,** which `/unleash` says with what is left. They come from `finished`, from `stop` or a blocked story, from a person's action or `wait`, and from `/stay` at the context budget.
+31. **The session start hook learns of a compaction from the `source` that Claude Code gives it,** `compact` (S-028). Its word comes first, and the digest is cut to fit the 300 tokens with it.
+32. **The hook takes the handoff note under the project's lock, and removes it before printing it.** When another command holds the lock past half a second, or an interrupted run waits to be put right, the note is left for a later session and the digest is still given. A hook puts nothing right itself.
+33. **The hook works out all it prints before printing any of it,** so that an error of its own prints nothing. It speaks only where DOGGO Stack is set up as this version. On a fixture it runs in about 60 ms.
 
 **Alternatives.**
 

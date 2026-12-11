@@ -208,14 +208,18 @@ export function boardJson(view: Board) {
 
 // ---------------------------------------------------------------- the command
 
+// The project's board. As for `next`, an armed loop's mode and goal apply (TD-47 item 75).
+export function projectBoard(root: string): Board {
+  const input = readBoard(root, agentSettings);
+  const armed = input.state.loop.state === "armed" ? input.state.loop : null;
+  return board(input, armed?.goal ?? { kind: "project" }, armed?.mode ?? "hitl");
+}
+
 export function status(args: string[], io: Io): number {
   const { brief, json } = statusArgs(args);
   const found = findProject(io, "status");
   if (!found) return EXIT.failed;
-  const input = readBoard(found.root, agentSettings);
-  // As for `next`, an armed loop's mode and goal apply (TD-47 item 75).
-  const armed = input.state.loop.state === "armed" ? input.state.loop : null;
-  const view = board(input, armed?.goal ?? { kind: "project" }, armed?.mode ?? "hitl");
+  const view = projectBoard(found.root);
   if (json) io.out(JSON.stringify(boardJson(view), null, 2));
   else for (const line of brief ? briefText(view) : boardText(view)) io.out(line);
   return EXIT.ok;

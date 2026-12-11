@@ -2,8 +2,13 @@
 // Hooks fail open (TD-02): whatever happens here, the agent's session goes on. So this never fails and never throws.
 // The one exception is the reviewer's guard, below.
 import { readFileSync } from "node:fs";
+import { detect } from "../../core/detect.ts";
+import { applyTransaction, LockHeldError, pendingRecovery, readProjectFile, withProject } from "../../core/fsx.ts";
+import { estimateTokens } from "../../core/gates.ts";
+import { HANDOFF_PATH } from "../../core/handoff.ts";
 import { adapters } from "../adapters.ts";
 import { EXIT, type Io } from "../io.ts";
+import { BRIEF_TOKENS, briefText, projectBoard } from "./status.ts";
 
 // How a hook refuses a tool call in Claude Code: this exit code, with the reason on standard error for the agent.
 const REFUSE = 2;
@@ -37,13 +42,60 @@ function reviewerGuard(agent: string, agentEvent: string, io: Io): number {
   return REFUSE;
 }
 
+// What the agent said about the event, read from standard input. Input that cannot be read says nothing.
+function eventInput(): Record<string, unknown> {
+  try {
+    const data: unknown = JSON.parse(readFileSync(0, "utf8"));
+    return typeof data === "object" && data !== null ? (data as Record<string, unknown>) : {};
+  } catch {
+    return {};
+  }
+}
+
+// The handoff note, taken under the project's lock so that it is shown once. Null when there is none, when another
+// command holds the lock, or when an interrupted run waits to be put right, which is not a hook's to do (S-028).
+function takeNote(root: string): string | null {
+  if (!readProjectFile(root, HANDOFF_PATH) || pendingRecovery(root)) return null;
+  try {
+    return withProject(root, "hook", () => {
+      const file = readProjectFile(root, HANDOFF_PATH);
+      if (!file) return null;
+      applyTransaction(root, "hook", { removes: [HANDOFF_PATH] });
+      return file.content.toString("utf8").trimEnd();
+    });
+  } catch (error) {
+    if (error instanceof LockHeldError) return null;
+    throw error;
+  }
+}
+
+// The session start digest (S-028): `status --brief`, a word first after a compaction, and the handoff note once.
+// Nothing when DOGGO Stack is not set up here as this version.
+function sessionStart(io: Io): string[] {
+  const compacted = eventInput().source === "compact";
+  const found = detect(io.cwd, adapters, io.nodeVersion);
+  if (!found.root || found.install.state !== "current") return [];
+  const root = found.root;
+  const view = projectBoard(root);
+  const word = compacted
+    ? "The context was compacted. Route from disk: run `doggo-stack next` for the next action, since the files " +
+      "hold what the context lost, and consider a clear, with /stay first."
+    : null;
+  const lines = word
+    ? [word, ...briefText(view, BRIEF_TOKENS - estimateTokens(word) - 1)]
+    : briefText(view, BRIEF_TOKENS);
+  const note = takeNote(root);
+  return note ? [...lines, "", note] : lines;
+}
+
 export function hook(args: string[], io: Io): number {
   const [agent = "", agentEvent = "", role = ""] = args;
   if (role === "reviewer") return reviewerGuard(agent, agentEvent, io);
   try {
     const event = adapters.find((adapter) => adapter.id === agent)?.translate(agentEvent) ?? null;
-    // Nothing listens yet. The session start digest and the guard arrive in M3a (S-028, S-029).
-    void event;
+    // Everything is worked out before anything is printed, so an error prints nothing at all.
+    const lines = event === "session.start" ? sessionStart(io) : [];
+    for (const line of lines) io.out(line);
   } catch {
     // Fail open.
   }

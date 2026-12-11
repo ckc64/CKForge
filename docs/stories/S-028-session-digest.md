@@ -25,6 +25,7 @@ As a developer I want each new session to start knowing where the work stands, f
 - Milestone M3a. Covers part of exit criterion 6, and with S-025 makes smoke scenario C possible.
 - TD-13, TD-02, FR-206 and FR-208. A hook that writes state takes the lock and waits at most half a second for it (TD-45).
 - The hook entry has been installed since M1, calling `doggo-stack hook claude-code SessionStart`, which did nothing until now.
+- Built on 2026-12-11. What was settled while building it is in TD-50 items 31 to 33.
 
 <!-- doggo-stack:record:start -->
 <!-- written by the CLI at Done. Do not edit. -->
