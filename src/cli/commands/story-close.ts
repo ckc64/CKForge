@@ -1,0 +1,379 @@
+// Closing a story (S-015): `story verify` maps each test criterion to a test, `story signoff` has a person sign off
+// each manual criterion and confirm the protected changes, in a terminal, `story review` records a review, and
+// `story done` writes Done, with the record, only when the evidence on the current content says so (TD-09).
+import { lstatSync } from "node:fs";
+import { join } from "node:path";
+import { gatesHash, readApprovals } from "../../core/approvals.ts";
+import { today } from "../../core/clock.ts";
+import {
+  type Finding,
+  judgeDone,
+  type ProtectedChange,
+  type ProtectedPaths,
+  protectedChanges,
+  recordText,
+  SEVERITIES,
+  type Severity,
+  type Signed,
+  WHY_SAYS,
+} from "../../core/closing.ts";
+import { readConfig } from "../../core/config.ts";
+import {
+  type Bindings,
+  blockerTextProblem,
+  type Checkpoint,
+  type Evidence,
+  evidenceChange,
+  readEvidence,
+} from "../../core/evidence.ts";
+import { type Fingerprint, takeFingerprint } from "../../core/fingerprint.ts";
+import { applyTransaction, pathProblem, withProject } from "../../core/fsx.ts";
+import { checkpointOf, findStory, LedgerError, type StoryFile } from "../../core/ledger.ts";
+import { readManifest } from "../../core/manifest.ts";
+import { setRecord, setStatus, specHash } from "../../core/story.ts";
+import { adapters } from "../adapters.ts";
+import { EXIT, type Io, saidYes, UsageError } from "../io.ts";
+import { needsPerson, projectRoot, reportRecovery } from "./shared.ts";
+import { blockedWhy, requireApproval, storyArgs } from "./story-shared.ts";
+
+// ---------------------------------------------------------------- what the four share
+
+interface InProgress {
+  file: StoryFile;
+  checkpoint: Checkpoint & { start: NonNullable<Checkpoint["start"]> };
+  gates: string;
+}
+
+// The story, approved as it reads now and started. `doing` says what needs it, as in "only an approved story can be
+// verified".
+function inProgress(root: string, id: string, doing: string): InProgress {
+  const file = findStory(root, id);
+  const gates = gatesHash(readConfig(root).gates);
+  requireApproval(file.story, gates, doing);
+  const checkpoint = checkpointOf(root, id);
+  if (!checkpoint.start)
+    throw new LedgerError(
+      `${id} is not started, so there is no start to compare its changes with. Start it with "doggo-stack story start ${id}".`,
+    );
+  return { file, checkpoint: checkpoint as InProgress["checkpoint"], gates };
+}
+
+// Records one piece of evidence about a story on the content as it is, with the fingerprint's cache.
+function record(
+  root: string,
+  command: string,
+  kind: string,
+  id: string,
+  bindings: Bindings,
+  now: Fingerprint,
+  detail: Record<string, unknown>,
+) {
+  const evidence: Evidence = { kind, story: id, bindings, outcome: "pass", at: new Date().toISOString(), detail };
+  applyTransaction(root, command, { writes: [evidenceChange(evidence), now.cache] });
+}
+
+// DOGGO Stack's own files and the agent's settings are protected whatever the config says (TD-35 item 5,
+// TD-47 item 23). Its own files are those under .doggo-stack/ and every file the install wrote or added to.
+function protectedPaths(root: string): ProtectedPaths {
+  const { paths } = readConfig(root);
+  const manifest = readManifest(root);
+  return {
+    tests: paths.tests,
+    sensitive: paths.sensitive,
+    own: [".doggo-stack/**", ...adapters.flatMap((adapter) => adapter.settings)],
+    ownFiles: new Set(manifest?.entries.map((entry) => entry.path) ?? []),
+  };
+}
+
+// Pairs such as AC-1=test/sign-in.test.ts, by criterion.
+function pairs(command: string, words: string[], what: string, example: string): Map<string, string> {
+  const result = new Map<string, string>();
+  for (const word of words) {
+    const match = /^(AC-\d+)=(.*)$/.exec(word);
+    if (!match)
+      throw new UsageError(
+        `doggo-stack story ${command}: "${word}" is not a criterion and ${what}, such as ${example}.`,
+      );
+    const [, criterion = "", value = ""] = match;
+    if (result.has(criterion)) throw new UsageError(`doggo-stack story ${command}: ${criterion} is given twice.`);
+    result.set(criterion, value);
+  }
+  return result;
+}
+
+const isFile = (root: string, path: string) =>
+  lstatSync(join(root, path), { throwIfNoEntry: false })?.isFile() === true;
+
+const listed = (items: string[]) =>
+  items.length === 1 ? (items[0] as string) : `${items.slice(0, -1).join(", ")} and ${items.at(-1)}`;
+
+// ---------------------------------------------------------------- verify
+
+// Maps each test criterion to one of the story's tests (T6). Every test criterion is named in one call, and a later
+// call replaces the mapping. The record is judged by the spec alone: which test shows which criterion does not
+// change with the code, and `story done` checks each file again.
+export function storyVerify(args: string[], io: Io): number {
+  const { id, extras } = storyArgs("verify", args, { extras: true });
+  const example = "AC-1=test/sign-in.test.ts";
+  if (extras.length === 0)
+    throw new UsageError(
+      `doggo-stack story verify: name a test for each test criterion, for example: doggo-stack story verify ${id} ${example}`,
+    );
+  const map = pairs("verify", extras, "a test file", example);
+  const root = projectRoot(io, "story verify");
+  if (!root) return EXIT.failed;
+  return withProject(root, "story verify", (recovered) => {
+    reportRecovery(io, recovered);
+    const { file, gates } = inProgress(root, id, "be verified");
+    const story = file.story;
+    for (const criterion of map.keys()) {
+      const found = story.criteria.find((item) => item.id === criterion);
+      if (!found) throw new LedgerError(`${id} has no criterion ${criterion}.`);
+      if (found.kind === "manual")
+        throw new LedgerError(
+          `${criterion} is manual, so no test shows it. A person signs it off in a terminal with "doggo-stack story signoff ${id}".`,
+        );
+    }
+    const missing = story.criteria.filter((item) => item.kind === "test" && !map.has(item.id)).map((item) => item.id);
+    if (missing.length > 0)
+      throw new LedgerError(
+        `${listed(missing)} ${missing.length === 1 ? "has" : "have"} no test named. Name a test for every test criterion of ${id} in one call.`,
+      );
+    for (const [criterion, test] of map) {
+      if (!story.tests.includes(test))
+        throw new LedgerError(
+          `${test}, named for ${criterion}, is not one of ${id}'s tests. Add it to its "tests" field first.`,
+        );
+      if (!isFile(root, test)) throw new LedgerError(`${test}, named for ${criterion}, does not exist.`);
+    }
+    const now = takeFingerprint(root);
+    const bindings = { fingerprint: now.fingerprint, gates, spec: specHash(story) };
+    // A feature or a fix maps a criterion only to a test that was seen failing (T5, TD-27).
+    if (story.type === "feature" || story.type === "fix") {
+      const red = readEvidence(root, id, "red", bindings);
+      const holds =
+        (red.state === "current" || (red.state === "stale" && red.changed.every((name) => name === "fingerprint"))) &&
+        red.evidence.outcome === "pass";
+      if (!holds)
+        throw new LedgerError(
+          `red has not been seen for ${id} with its criteria and gates as they are now, so no test of it can be mapped yet. ` +
+            'Run "doggo-stack gate --red" before the code is written.',
+        );
+      const seen = Array.isArray(red.evidence.detail.files) ? (red.evidence.detail.files as string[]) : [];
+      for (const [criterion, test] of map)
+        if (!seen.includes(test))
+          throw new LedgerError(
+            `${test}, named for ${criterion}, was not among the tests seen failing. A test that never failed shows nothing.`,
+          );
+    }
+    record(root, "story verify", "verify", id, bindings, now, { map: Object.fromEntries(map) });
+    io.out(`Mapped each test criterion of ${id} to a test:`);
+    const width = Math.max(...[...map.keys()].map((criterion) => criterion.length));
+    for (const [criterion, test] of map) io.out(`  ${criterion.padEnd(width)}  ${test}`);
+    return EXIT.ok;
+  });
+}
+
+// ---------------------------------------------------------------- review
+
+// Records a review of the current content against the criteria (T10, TD-46 item 8). A finding at critical or high
+// stops Done until a review of later content no longer has it. An agent may record one: the reviewer of M3a will.
+export function storyReview(args: string[], io: Io): number {
+  const { id, values, flags } = storyArgs("review", args, { repeated: ["--finding"], flags: ["--clean"] });
+  const given = values.get("--finding") ?? [];
+  const label = "doggo-stack story review";
+  if (flags.has("--clean") && given.length > 0) throw new UsageError(`${label}: give --clean or --finding, not both.`);
+  if (!flags.has("--clean") && given.length === 0)
+    throw new UsageError(
+      `${label}: say what the review found: --finding "high: what is wrong" for each finding, or --clean when it found nothing.`,
+    );
+  const findings: Finding[] = given.map((text) => {
+    const match = /^\s*([a-zA-Z]+)\s*:\s*(.*)$/.exec(text);
+    const severity = match?.[1]?.toLowerCase() ?? "";
+    if (!match || !SEVERITIES.includes(severity as Severity))
+      throw new UsageError(
+        `${label}: "${text}" does not start with a severity. Start each finding with ${SEVERITIES.join(", ")} and a colon, such as "high: the token is logged".`,
+      );
+    const said = (match[2] ?? "").trim();
+    const problem = blockerTextProblem(said);
+    if (problem) throw new UsageError(`${label}: a finding ${problem}.`);
+    return { severity: severity as Severity, text: said };
+  });
+  const root = projectRoot(io, "story review");
+  if (!root) return EXIT.failed;
+  return withProject(root, "story review", (recovered) => {
+    reportRecovery(io, recovered);
+    const { file, gates } = inProgress(root, id, "be reviewed");
+    const now = takeFingerprint(root);
+    const bindings = { fingerprint: now.fingerprint, gates, spec: specHash(file.story) };
+    record(root, "story review", "review", id, bindings, now, { findings });
+    if (findings.length === 0) {
+      io.out(`Recorded a review of ${id} on the current content, with no findings.`);
+      return EXIT.ok;
+    }
+    const counts = SEVERITIES.map(
+      (severity) => [severity, findings.filter((f) => f.severity === severity).length] as const,
+    )
+      .filter(([, count]) => count > 0)
+      .map(([severity, count]) => `${count} ${severity}`);
+    io.out(`Recorded a review of ${id} on the current content: ${counts.join(", ")}.`);
+    if (findings.some((finding) => finding.severity === "critical" || finding.severity === "high"))
+      io.out("A finding at critical or high stops Done. Fix it, run the gate, and record a review of the new code.");
+    return EXIT.ok;
+  });
+}
+
+// ---------------------------------------------------------------- signoff
+
+// A person signs off each manual criterion, with a note and any evidence the agent gathered, and confirms the list of
+// protected changes, in one step at a terminal (T9, T12). The agent can prepare the command:
+//   doggo-stack story signoff S-001 --evidence AC-3=shots/phone.png --note "AC-3=Checked on a phone"
+// A later sign off replaces the earlier one. It holds for the content it was given on.
+export function storySignoff(args: string[], io: Io): number {
+  const { id, values } = storyArgs("signoff", args, { repeated: ["--evidence", "--note"] });
+  const evidence = new Map<string, string[]>();
+  for (const word of values.get("--evidence") ?? []) {
+    const [criterion, path] = [...pairs("signoff", [word], "a path", "AC-3=shots/phone.png")][0] as [string, string];
+    const problem = pathProblem(path);
+    if (problem)
+      throw new UsageError(
+        `doggo-stack story signoff: the evidence ${JSON.stringify(path)} cannot be used: ${problem}.`,
+      );
+    evidence.set(criterion, [...(evidence.get(criterion) ?? []), path]);
+  }
+  const notes = pairs("signoff", values.get("--note") ?? [], "a note", '"AC-3=Checked on a phone"');
+  for (const [criterion, note] of notes) {
+    const problem = blockerTextProblem(note);
+    if (problem) throw new UsageError(`doggo-stack story signoff: the note for ${criterion} ${problem}.`);
+  }
+  const root = projectRoot(io, "story signoff");
+  if (!root) return EXIT.failed;
+
+  const { file, checkpoint, gates } = inProgress(root, id, "be signed off");
+  const story = file.story;
+  const manual = story.criteria.filter((criterion) => criterion.kind === "manual");
+  for (const criterion of new Set([...evidence.keys(), ...notes.keys()])) {
+    const found = story.criteria.find((item) => item.id === criterion);
+    if (!found) throw new LedgerError(`${id} has no criterion ${criterion}.`);
+    if (found.kind !== "manual")
+      throw new LedgerError(
+        `${criterion} is a test criterion. A test shows it, mapped with "doggo-stack story verify".`,
+      );
+  }
+  for (const [criterion, paths] of evidence)
+    for (const path of paths)
+      if (!isFile(root, path)) throw new LedgerError(`${path}, the evidence for ${criterion}, does not exist.`);
+  const shown = takeFingerprint(root);
+  const changes = protectedChanges(checkpoint.start.files, shown.files, protectedPaths(root));
+  if (manual.length === 0 && changes.length === 0) {
+    io.out(`${id} has no manual criterion and changed nothing protected, so there is nothing to sign off.`);
+    return EXIT.ok;
+  }
+  if (needsPerson(io, "story signoff", "signing off a story", `story signoff ${id}`)) return EXIT.failed;
+
+  const signed: Record<string, Signed> = {};
+  for (const criterion of manual) {
+    io.out("");
+    io.out(`${criterion.id}  ${criterion.text}`);
+    const paths = evidence.get(criterion.id) ?? [];
+    if (paths.length > 0) io.out(`  Evidence the agent gathered: ${paths.join(", ")}`);
+    let note = notes.get(criterion.id)?.trim();
+    if (note !== undefined) io.out(`  Note: ${note}`);
+    else note = (io.ask("  What did you check? ") ?? "").trim();
+    const problem = blockerTextProblem(note);
+    if (problem) {
+      io.out(
+        `  ${criterion.id} is not signed off: a sign off needs a note of what was checked, one line of up to 500 characters.`,
+      );
+      continue;
+    }
+    if (saidYes(io.ask(`  Sign off ${criterion.id}? [y/N] `))) signed[criterion.id] = { note, evidence: paths };
+  }
+  let confirmed: ProtectedChange[] | null = changes.length === 0 ? [] : null;
+  if (changes.length > 0) {
+    io.out("");
+    io.out(
+      `${id} changed ${changes.length === 1 ? "a file" : `${changes.length} files`} that a person must see before Done:`,
+    );
+    const width = Math.max(...changes.map((change) => change.path.length));
+    for (const change of changes)
+      io.out(`  ${change.change.padEnd(7)}  ${change.path.padEnd(width)}  ${WHY_SAYS[change.why]}`);
+    if (saidYes(io.ask(changes.length === 1 ? "Confirm this change? [y/N] " : "Confirm these changes? [y/N] ")))
+      confirmed = changes;
+  }
+  const signedIds = Object.keys(signed);
+  if (signedIds.length === 0 && (confirmed === null || changes.length === 0)) {
+    io.out("");
+    io.out("Nothing was signed off.");
+    return EXIT.failed;
+  }
+
+  return withProject(root, "story signoff", (recovered) => {
+    reportRecovery(io, recovered);
+    // What was signed off must be what was on screen: the same content, and the same criteria.
+    const now = takeFingerprint(root);
+    const again = findStory(root, id);
+    if (now.fingerprint !== shown.fingerprint || specHash(again.story) !== specHash(story)) {
+      io.err(
+        `doggo-stack story signoff: files changed while the sign off was on screen. Nothing was recorded. Run "doggo-stack story signoff ${id}" again.`,
+      );
+      return EXIT.failed;
+    }
+    const bindings = { fingerprint: now.fingerprint, gates, spec: specHash(story) };
+    record(root, "story signoff", "signoff", id, bindings, now, { criteria: signed, protected: confirmed });
+    const unsigned = manual.filter((criterion) => !signed[criterion.id]).map((criterion) => criterion.id);
+    io.out("");
+    if (signedIds.length > 0) io.out(`Signed off ${listed(signedIds)} on the current content.`);
+    if (changes.length > 0) io.out(confirmed ? "The changes are confirmed." : "The changes are not confirmed.");
+    if (unsigned.length > 0) io.out(`${listed(unsigned)} ${unsigned.length === 1 ? "is" : "are"} not signed off.`);
+    return unsigned.length === 0 && confirmed !== null ? EXIT.ok : EXIT.failed;
+  });
+}
+
+// ---------------------------------------------------------------- done
+
+// Writes Done, with the record, when the evidence on the current content says so, and otherwise names every reason
+// it cannot (TD-09). It takes the fingerprint once without its cache, since Done is the claim that matters.
+// It needs no terminal: every part a person must give was given in its own step.
+export function storyDone(args: string[], io: Io): number {
+  const { id } = storyArgs("done", args);
+  const root = projectRoot(io, "story done");
+  if (!root) return EXIT.failed;
+  return withProject(root, "story done", (recovered) => {
+    reportRecovery(io, recovered);
+    const found = findStory(root, id);
+    if (found.story.status === "Done") {
+      io.out(`${id} is Done already. Nothing to do.`);
+      return EXIT.ok;
+    }
+    const { file, checkpoint, gates } = inProgress(root, id, "be Done");
+    if (checkpoint.blocked) throw new LedgerError(blockedWhy(id, checkpoint));
+    const story = file.story;
+    const now = takeFingerprint(root, { useCache: false });
+    const bindings = { fingerprint: now.fingerprint, gates, spec: specHash(story) };
+    const read = (kind: string) => readEvidence(root, id, kind, bindings);
+    const changes = protectedChanges(checkpoint.start.files, now.files, protectedPaths(root));
+    const verdict = judgeDone({
+      story,
+      files: now.files,
+      approvedGates: readApprovals(root).gates?.hash ?? null,
+      gate: read("gate"),
+      red: read("red"),
+      verify: read("verify"),
+      signoff: read("signoff"),
+      review: read("review"),
+      changes,
+    });
+    if (verdict.problems.length > 0) {
+      io.err(`doggo-stack story done: ${id} cannot be Done yet.`);
+      for (const problem of verdict.problems) io.err(`  - ${problem}`);
+      return EXIT.failed;
+    }
+    const text = recordText({ verdict, fingerprint: now.fingerprint, date: today(), changes });
+    const content = setRecord(setStatus(file.text, file.path, "Done"), file.path, text);
+    applyTransaction(root, "story done", { writes: [{ path: file.path, content, expect: file.text }, now.cache] });
+    io.out(`${id} is Done: verified on the current content, as its record says.`);
+    io.out(`${file.path} now holds the record. Commit it with the work.`);
+    return EXIT.ok;
+  });
+}

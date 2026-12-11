@@ -43,6 +43,8 @@ export interface Capability {
 export interface Adapter {
   id: string;
   name: string;
+  // The agent's own settings files. A story that changes one needs a person's confirmation at Done (TD-35 item 5).
+  settings: string[];
   detect(root: string): AgentSetup;
   capabilities(): Capability[];
   render(bundle: Bundle): FileOp[];

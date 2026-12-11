@@ -18,6 +18,7 @@ const OWN_PATHS = [".claude", ".claude/settings.json", ".claude/settings.local.j
 export const claudeCode: Adapter = {
   id: ID,
   name: "Claude Code",
+  settings: [".claude/settings.json", ".claude/settings.local.json"],
 
   detect(root) {
     const paths = OWN_PATHS.filter((path) => existsSync(join(root, path)));
