@@ -25,6 +25,7 @@ As a developer I want one command that tells me whether an unattended run can st
 - TD-34 item 8, TD-35 item 1, TD-30 and FR-509.
 - S-040 adds a line for the commit authorisation and the branch.
 - The permission modes in which a refusal was seen come from S-039, and `doctor --unattended` lists them.
+- Built on 2026-12-11. TD-52 items 11 to 15.
 
 <!-- doggo-stack:record:start -->
 <!-- written by the CLI at Done. Do not edit. -->

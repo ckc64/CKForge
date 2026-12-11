@@ -2,7 +2,7 @@
 // It returns a plan and writes nothing: core applies the plan, records it and reverses it.
 import { existsSync } from "node:fs";
 import { join } from "node:path";
-import type { Adapter, Bundle, FileOp, NeutralEvent } from "../../core/adapter.ts";
+import type { Adapter, Bundle, FileOp, NeutralEvent, UnattendedView } from "../../core/adapter.ts";
 import { readProjectFile, UnsafePathError } from "../../core/fsx.ts";
 import type { ToolCall } from "../../core/guard.ts";
 import { dataOf } from "../../core/merge.ts";
@@ -58,20 +58,36 @@ function permissionOps(bundle: Bundle): FileOp[] {
 
 const text = (value: unknown): string | null => (typeof value === "string" ? value : null);
 
-// Whether a settings file turns every hook off. A file that cannot be read is not taken to: doctor reports the one
-// that holds DOGGO Stack's entries, and Claude Code itself does not load the other.
-function allHooksOff(root: string, path: string): boolean {
+type Data = Record<string, unknown>;
+const object = (value: unknown): Data | null =>
+  typeof value === "object" && value !== null && !Array.isArray(value) ? (value as Data) : null;
+const strings = (value: unknown): string[] =>
+  Array.isArray(value) ? value.filter((item): item is string => typeof item === "string") : [];
+
+// The data in one of the project's settings files. Null when it is not there, or does not parse as an object: doctor
+// reports the file that holds DOGGO Stack's entries.
+function settingsData(root: string, path: string): Data | null {
   let content: Buffer | null;
   try {
     content = readProjectFile(root, path)?.content ?? null;
   } catch (error) {
-    if (error instanceof UnsafePathError) return false;
+    if (error instanceof UnsafePathError) return null;
     throw error;
   }
-  if (content === null) return false;
-  const data = dataOf(content.toString("utf8"));
-  return typeof data === "object" && data !== null && (data as Record<string, unknown>).disableAllHooks === true;
+  return content === null ? null : object(dataOf(content.toString("utf8")));
 }
+
+// A setting as Claude Code would take it from the project's two files: the local one is read last, so its value wins.
+function setting(files: { path: string; data: Data | null }[], read: (data: Data) => unknown) {
+  let found: { path: string; value: unknown } | null = null;
+  for (const file of files) {
+    const value = file.data ? read(file.data) : undefined;
+    if (value !== undefined) found = { path: file.path, value };
+  }
+  return found;
+}
+
+const SANDBOX_ON = '"sandbox": { "enabled": true } in .claude/settings.json';
 
 export const claudeCode: Adapter = {
   id: ID,
@@ -145,10 +161,86 @@ export const claudeCode: Adapter = {
   },
 
   hooksOff(root) {
-    return SETTINGS.filter((path) => allHooksOff(root, path)).map((path) => ({
+    return SETTINGS.filter((path) => settingsData(root, path)?.disableAllHooks === true).map((path) => ({
       text: `${path} turns every hook off with "disableAllHooks", DOGGO Stack's guard and stop gate included`,
       next: `Take "disableAllHooks" out of ${path}.`,
     }));
+  },
+
+  // What a session would still ask about, read from the project's settings alone. A session without a person at it
+  // refuses what it would have asked (`--print`), so each is a place an unattended run is refused.
+  unattendedView(root, permissions) {
+    const files = SETTINGS.map((path) => ({ path, data: settingsData(root, path) }));
+    const rules = (list: string) => files.flatMap((file) => strings(object(file.data?.permissions)?.[list]));
+    const asks: UnattendedView["asks"] = [];
+
+    const sandbox = setting(files, (data) => object(data.sandbox)?.enabled);
+    const auto = setting(files, (data) => object(data.sandbox)?.autoAllowBashIfSandboxed);
+    if (sandbox?.value !== true)
+      asks.push({
+        state: "warning",
+        text:
+          `the sandbox is off${sandbox ? ` in ${sandbox.path}` : ""}: Claude Code asks before a shell command that no ` +
+          `allow rule covers, and nobody answers in an unattended run. Turn it on with ${SANDBOX_ON}`,
+      });
+    else if (auto?.value === false)
+      asks.push({
+        state: "warning",
+        text:
+          `the sandbox is on in ${sandbox.path}, and ${auto.path} sets "autoAllowBashIfSandboxed" to false, so ` +
+          "Claude Code still asks before a shell command that no allow rule covers",
+      });
+    else
+      asks.push({
+        state: "ok",
+        text: `the sandbox is on in ${sandbox.path}, so a shell command runs inside it without asking, unless a rule says otherwise`,
+      });
+
+    const held = new Set([...rules("deny"), ...rules("ask")]);
+    const allowed = new Set(rules("allow"));
+    for (const rule of [...new Set(permissions.allow.flatMap((permission) => ruleText(permission, SETTINGS)))]) {
+      if (held.has(rule))
+        asks.push({
+          state: "warning",
+          text: `DOGGO Stack's runtime is not allowed: ${rule} is a deny or ask rule in the project's settings too. Take it out of that list`,
+        });
+      else if (!allowed.has(rule))
+        asks.push({
+          state: "warning",
+          text: `DOGGO Stack's runtime is not allowed: no allow rule ${rule} is in the project's settings, so its commands ask. Run "doggo-stack init" to add it`,
+        });
+      else asks.push({ state: "ok", text: `DOGGO Stack's runtime is allowed by ${rule}, so its commands do not ask` });
+    }
+
+    const ask = new Set(rules("ask")).size;
+    if (ask > 0)
+      asks.push({
+        state: "note",
+        text:
+          `${ask} ask ${ask === 1 ? "rule" : "rules"} in the project's settings: a command or an edit one names is asked ` +
+          "about, so an unattended run is refused there. DOGGO Stack's own are there so that a run stops before such a command",
+      });
+
+    const mode = setting(files, (data) => object(data.permissions)?.defaultMode);
+    return {
+      asks,
+      unseen: [
+        "Claude Code's user and managed settings, which are outside the project: they can add allow, ask and deny rules, turn the sandbox off and turn every hook off",
+        "the permission mode a session will use, which is chosen when it starts: in the default mode Claude Code asks " +
+          "before each file edit, and acceptEdits lets edits inside the project go ahead" +
+          (typeof mode?.value === "string"
+            ? `. The project's settings start a session in ${mode.value} (${mode.path}), unless it is started in another`
+            : ""),
+      ],
+      advice: [
+        "Run with the sandbox on: it limits what a command can reach, which DOGGO Stack's guard and rules cannot promise",
+        "For a headless run, give Claude Code a cap of its own as well, such as --max-budget-usd with --print, and a " +
+          "time limit on the command that starts it: DOGGO Stack counts its limits at its next command or hook, not " +
+          "in the middle of a long one",
+        "Never use the bypass permission mode, bypassPermissions or --dangerously-skip-permissions: it lets through " +
+          "what the ask rules keep for a person",
+      ],
+    };
   },
 
   translate(agentEvent) {
