@@ -47,3 +47,14 @@ test("AC-4: the adapter says what S-033 saw of its guard in the bypass permissio
     "S-033 AC-2",
   );
 });
+
+test("S-038 AC-4: the adapter reads the session and its permission mode from the hook input, and lists the modes", () => {
+  const input = { session_id: "abc123", permission_mode: "acceptEdits", hook_event_name: "PreToolUse" };
+  assert.equal(claudeCode.session(input), "abc123");
+  assert.equal(claudeCode.permissionMode(input), "acceptEdits");
+  assert.equal(claudeCode.session({}), null);
+  assert.equal(claudeCode.permissionMode({ permission_mode: 3 }), null);
+  assert.deepEqual(claudeCode.refusingModes, ["acceptEdits", "bypassPermissions"]);
+  const mode = claudeCode.capabilities().find((capability) => capability.id === "hook-permission-mode");
+  assert.equal(mode?.since, "2.1.340");
+});

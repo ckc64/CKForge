@@ -4,16 +4,24 @@
 import { existsSync, readFileSync } from "node:fs";
 import { dirname, join } from "node:path";
 import type { Adapter } from "../../core/adapter.ts";
-import { DEFAULT_WORKSPACE, readConfig } from "../../core/config.ts";
+import { DEFAULT_WORKSPACE, type RunMode, readConfig } from "../../core/config.ts";
 import { detect } from "../../core/detect.ts";
-import { applyTransaction, LockHeldError, pendingRecovery, readProjectFile, withProject } from "../../core/fsx.ts";
+import {
+  applyTransaction,
+  type FileChange,
+  LockHeldError,
+  pendingRecovery,
+  readProjectFile,
+  withProject,
+} from "../../core/fsx.ts";
 import { estimateTokens } from "../../core/gates.ts";
-import { type GuardContext, judge } from "../../core/guard.ts";
+import { armsLoop, callText, type GuardContext, judge } from "../../core/guard.ts";
 import { HANDOFF_PATH } from "../../core/handoff.ts";
 import { readLoop } from "../../core/loop.ts";
 import { MANIFEST_PATH } from "../../core/manifest.ts";
 import { POLICY_DEFAULTS } from "../../core/policy.ts";
 import { route } from "../../core/router.ts";
+import { armedByChange, armedFromSession, REFUSED_PATH, refusedLine } from "../../core/run.ts";
 import { holdReason } from "../../core/stop.ts";
 import { adapters } from "../adapters.ts";
 import { EXIT, type Io } from "../io.ts";
@@ -115,21 +123,47 @@ function installedRoot(from: string): string | null {
   }
 }
 
+// The action `next` gives while a loop is armed, or null when there is none or it cannot be worked out.
+function nextAction(root: string): string | null {
+  try {
+    const state = routerState(root);
+    return state.loop.state === "armed" ? route(state, state.loop.goal, state.loop.mode).action : null;
+  } catch {
+    return null;
+  }
+}
+
+// The guard's only writes (TD-51 item 7): the session that arms a run, and each denial while a loop is armed. Each is
+// made under the project's lock, and skipped when the lock is held or an interrupted run waits to be put right. A
+// write that fails changes nothing the guard decided.
+function guardWrite(root: string, change: () => FileChange): void {
+  try {
+    if (pendingRecovery(root)) return;
+    withProject(root, "hook", () => applyTransaction(root, "hook", { writes: [change()] }));
+  } catch {
+    // Nothing: the verdict stands.
+  }
+}
+
 // The guard (S-029): a verdict on the tool call, or nothing when it has no objection. It never rewrites the call.
 function toolBefore(adapter: Adapter, io: Io): string[] {
-  const call = adapter.toolCall(eventInput());
+  const input = eventInput();
+  const call = adapter.toolCall(input);
   const root = call ? installedRoot(io.cwd) : null;
   if (!call || !root) return [];
   let policy = POLICY_DEFAULTS;
   let workspace = DEFAULT_WORKSPACE;
+  let loopMode: RunMode = "hitl";
   try {
     const config = readConfig(root);
     policy = config.policy;
     workspace = config.paths.workspace;
+    loopMode = config.loop.mode;
   } catch {
     // A config that cannot be read leaves the defaults in force. Every command that needs it says what is wrong.
   }
   const loop = readLoop(root);
+  const session = adapter.session(input);
   const context: GuardContext = {
     root,
     policy,
@@ -137,8 +171,27 @@ function toolBefore(adapter: Adapter, io: Io): string[] {
     settings: adapter.settings,
     mode: loop.state === "armed" ? loop.loop.mode : loop.state === "none" ? "hitl" : "unknown",
     story: loop.state === "armed" ? loop.loop.story : null,
+    run: {
+      permissionMode: adapter.permissionMode(input),
+      refusingModes: adapter.refusingModes,
+      loopMode,
+      next: () => nextAction(root),
+      armedFromSession: () => (session ? armedFromSession(root, session) : null),
+    },
   };
   const verdict = judge(call, context);
+  const at = new Date().toISOString();
+  if (verdict?.decision === "deny" && loop.state === "armed")
+    guardWrite(root, () => {
+      const before = readProjectFile(root, REFUSED_PATH)?.content.toString("utf8") ?? "";
+      return {
+        path: REFUSED_PATH,
+        content: before + refusedLine({ at, command: callText(call), reason: verdict.reason }),
+      };
+    });
+  // An arming while a loop is armed arms nothing, since the CLI refuses a second loop, so it leaves the note alone.
+  else if (!verdict && session && loop.state === "none" && armsLoop(call))
+    guardWrite(root, () => armedByChange(session, at));
   return verdict ? [adapter.answer(verdict)] : [];
 }
 

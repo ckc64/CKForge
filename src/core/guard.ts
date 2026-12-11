@@ -39,6 +39,22 @@ export interface GuardContext {
   settings: string[];
   // The current branch and the default branches of a remote. Git is asked only when a push needs it.
   branches?: (remote: string) => { current: string | null; defaults: string[] };
+  // What an unattended run is held to (S-038). Each is left out where it is not known, as in a test of other rules.
+  run?: RunContext;
+}
+
+export interface RunContext {
+  // The session's permission mode, as the agent gives it, and the modes in which DOGGO Stack's refusals were seen
+  // to hold. Null when the agent does not say.
+  permissionMode: string | null;
+  refusingModes: string[];
+  // The mode an arming that names none takes, from the config.
+  loopMode: RunMode;
+  // The action `next` gives now, or null when it cannot be worked out. Asked only for the agent's `loop pause` in an
+  // unattended run.
+  next: () => string | null;
+  // When this session armed an unattended run already, the time it was armed. Asked only for an arming and a push.
+  armedFromSession: () => string | null;
 }
 
 type Hit = { kind: "deny"; reason: string } | { kind: "rule"; id: RuleId; subject?: string };
@@ -312,7 +328,7 @@ function simpleHits(command: SimpleCommand, cwd: string | null, context: GuardCo
 function commandHits(name: string, args: string[], context: GuardContext): Hit[] {
   const rule = (id: RuleId, subject?: string): Hit[] => [{ kind: "rule", id, ...(subject ? { subject } : {}) }];
   const runtime = runtimeArgs([name, ...args]);
-  if (runtime) return runtimeHits(runtime);
+  if (runtime) return runtimeHits(runtime, context);
   const { short, long, plain } = flagsOf(args);
   const sub = plain[0] ?? "";
   switch (name) {
@@ -342,8 +358,10 @@ function runtimeArgs(words: string[]): string[] | null {
   return at < 0 ? null : words.slice(at + 1);
 }
 
-function runtimeHits(args: string[]): Hit[] {
+function runtimeHits(args: string[], context: GuardContext): Hit[] {
   const plain = args.filter((arg) => !arg.startsWith("-"));
+  const run = runHits(plain, args, context);
+  if (run.length > 0) return run;
   const person = PERSON_COMMANDS.find(([group, sub]) => plain[0] === group && plain[1] === sub);
   if (person)
     return [
@@ -365,6 +383,93 @@ function runtimeHits(args: string[]): Hit[] {
   return [];
 }
 
+// ---------------------------------------------------------------- an unattended run
+
+// Whether a call runs DOGGO Stack's arming of a loop, `story start <id> --loop`, so that the guard can note the session
+// that armed it.
+export function armsLoop(call: ToolCall): boolean {
+  if (call.kind !== "shell") return false;
+  return simpleCommands(call.command).some((command) => {
+    const { name, args } = unwrap(command.words);
+    const runtime = runtimeArgs([name, ...args]);
+    const plain = runtime?.filter((arg) => !arg.startsWith("-")) ?? [];
+    return plain[0] === "story" && plain[1] === "start" && (runtime ?? []).includes("--loop");
+  });
+}
+
+// What a denied call asked for, as the run's record gives it.
+export const callText = (call: ToolCall) =>
+  (call.kind === "shell" ? call.command : `${call.kind} ${call.path}`).slice(0, 500);
+
+// What holds an unattended run to the run it was armed as (S-038, TD-51 item 6): the agent disarms it only when
+// `next` says to, arms no second run from the same session, and arms an unattended run only in a permission mode in
+// which the refusals were seen to hold.
+function runHits(plain: string[], args: string[], context: GuardContext): Hit[] {
+  const run = context.run;
+  if (!run) return [];
+  if (plain[0] === "loop" && plain[1] === "pause" && context.mode === "unattended") {
+    // What `next` says cannot always be worked out. The guard then leans towards saying nothing, as it does
+    // elsewhere: a second arming from this session is refused all the same.
+    const next = run.next();
+    if (next === null || next === "stop" || next === "finished") return [];
+    return [
+      {
+        kind: "deny",
+        reason:
+          "In an unattended run the agent disarms the loop only when `doggo-stack next` says stop or finished, so " +
+          `that the limits the CLI counts are not reset. It says ${next} now: do that.`,
+      },
+    ];
+  }
+  if (plain[0] !== "story" || plain[1] !== "start" || !args.includes("--loop")) return [];
+  const hits: Hit[] = [];
+  const armedAt = run.armedFromSession();
+  if (armedAt)
+    hits.push({
+      kind: "deny",
+      reason:
+        `This session armed an unattended run at ${armedAt}, and a session arms one, so that a run's limits cannot be ` +
+        "reset from inside it. End the session and report what the run did: a person arms the next run.",
+    });
+  if (armingMode(args, run.loopMode) === "unattended" && !run.refusingModes.includes(run.permissionMode ?? "")) {
+    const now =
+      run.permissionMode === null
+        ? "The agent did not say which mode this session is in."
+        : `This session is in ${run.permissionMode}.`;
+    hits.push({
+      kind: "deny",
+      reason:
+        "An unattended run is armed only in a permission mode in which DOGGO Stack's refusals were seen to hold: " +
+        `${run.refusingModes.join(", ")}. ${now} A person starts the session in one of those modes.`,
+    });
+  }
+  return hits;
+}
+
+// The run mode an arming asks for: its --mode, or the config's.
+function armingMode(args: string[], fallback: RunMode): string {
+  for (let at = 0; at < args.length; at += 1) {
+    const arg = args[at] as string;
+    if (arg === "--mode") return args[at + 1] ?? fallback;
+    if (arg.startsWith("--mode=")) return arg.slice("--mode=".length);
+  }
+  return fallback;
+}
+
+// Nothing is pushed in an unattended run (TD-34 item 5), by the session that armed one either.
+function pushHits(context: GuardContext): Hit[] {
+  const unattended = context.mode === "unattended" || (context.run?.armedFromSession() ?? null) !== null;
+  if (!unattended) return [];
+  return [
+    {
+      kind: "deny",
+      reason:
+        "Nothing is pushed in an unattended run, to any branch: a person reads the run's record and pushes. " +
+        "Leave the work committed or in the tree, and report it.",
+    },
+  ];
+}
+
 // Options of `git push` that take a value, so the value is not taken for the remote or a branch.
 const PUSH_VALUE_OPTIONS = new Set(["-o", "--push-option", "--repo", "--receive-pack", "--exec"]);
 
@@ -375,6 +480,8 @@ function gitHits(args: string[], context: GuardContext): Hit[] {
   const hits: Hit[] = [];
   const rule = (id: RuleId) => hits.push({ kind: "rule", id });
   if (git.sub === "push") {
+    const run = pushHits(context);
+    if (run.length > 0) return run;
     const plain: string[] = [];
     for (let at = 0; at < git.args.length; at += 1) {
       const arg = git.args[at] as string;

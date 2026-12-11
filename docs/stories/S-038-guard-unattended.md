@@ -27,6 +27,7 @@ As a developer I want the guard to hold an unattended run to the run it was star
 - TD-49 item 7, TD-34 item 5, TD-35 item 3, TD-15 and TD-02.
 - The list of modes starts with the two in which S-033 saw the guard refuse, `acceptEdits` and `bypassPermissions`, on Claude Code 2.1.340. S-039 checks the others.
 - The guard notes the session that armed the run, from the hook input, to tell a second arming from the first (TD-51 item 6). This and AC-5 are the only things it writes.
+- Built on 2026-12-11. TD-52 items 21 to 26.
 
 <!-- doggo-stack:record:start -->
 <!-- written by the CLI at Done. Do not edit. -->

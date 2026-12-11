@@ -1,7 +1,7 @@
 // What DOGGO Stack uses of Claude Code, with the lowest version known to have each (S-031, TD-40 item 6).
 // Each version is the earliest release whose entry in Claude Code's changelog adds the feature, or shows it already
-// there. Where no entry says, the version is null and doctor says it is not on record: never a guess. TD-50 lists the
-// changelog line behind each.
+// there. Where no entry says, it is the version a real session was seen to have it on, which TD-52 records, and
+// otherwise null, and doctor says it is not on record: never a guess. TD-50 lists the changelog line behind each.
 import { spawnSync } from "node:child_process";
 import type { Capability } from "../../core/adapter.ts";
 
@@ -82,6 +82,13 @@ export const CAPABILITIES: Capability[] = [
     since: "2.1.0",
     use: "the policy, enforced by Claude Code itself",
     without: "only the guard enforces the policy",
+  },
+  {
+    id: "hook-permission-mode",
+    name: "the session's permission mode, given to the hook before tool use",
+    since: "2.1.340",
+    use: "arming an unattended run only in a mode where DOGGO Stack's refusals were seen to hold",
+    without: "the mode cannot be told, so the guard refuses to arm an unattended run",
   },
 ];
 

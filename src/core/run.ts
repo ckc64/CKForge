@@ -7,12 +7,23 @@
 // nothing itself.
 import { type LoopSettings, type RunMode, readConfig } from "./config.ts";
 import { Damaged, isObject, isTimestamp, LOCAL_DIR, onlyKeys, readRecord, recordText, STORY_ID } from "./evidence.ts";
-import type { FileChange } from "./fsx.ts";
+import { type FileChange, readProjectFile, UnsafePathError } from "./fsx.ts";
 import { readLedger } from "./ledger.ts";
-import { changedCount, type EndName, fixesUsed, type Loop, type LoopGoal } from "./loop.ts";
+import { changedCount, type EndName, fixesUsed, type Loop, type LoopGoal, readLoop } from "./loop.ts";
 import { loopAssumptions } from "./story.ts";
 
 export const RUN_PATH = `${LOCAL_DIR}/run.json`;
+// The session that armed the last run, which the guard notes as it lets the arming through (S-038).
+export const ARMED_BY_PATH = `${LOCAL_DIR}/armed-by.json`;
+// Each denial the guard made while a loop was armed, one JSON object a line, for the run's record (S-038).
+export const REFUSED_PATH = `${LOCAL_DIR}/refused.jsonl`;
+
+// A tool call the guard denied while a loop was armed: when, what was asked for, and the reason it gave.
+export interface Refused {
+  at: string;
+  command: string;
+  reason: string;
+}
 
 // How a run ended, in the four words of the goal loop (ARCHITECTURE section 6, TD-50 item 30).
 export const EXITS = ["Done", "Blocked", "Waiting", "Budget"] as const;
@@ -46,6 +57,8 @@ export interface RunRecord {
   limits: LimitUse[];
   // Each assumption with the story whose notes hold it.
   assumptions: { story: string; text: string }[];
+  // Each tool call the guard denied during the run.
+  refused: Refused[];
 }
 
 export type RunRead = { state: "none" } | { state: "unreadable"; why: string } | { state: "ok"; run: RunRecord };
@@ -119,8 +132,56 @@ export function runRecord(
     assumptions: workedOn(loop).flatMap((story) =>
       loopAssumptions(texts.get(story) ?? "").map((text) => ({ story, text })),
     ),
+    refused: readRefused(root, loop.armedAt),
   };
 }
+
+// The guard's denials since `since`. A line that cannot be read is left out: the record is for a person to read.
+export function readRefused(root: string, since: string): Refused[] {
+  let text: string;
+  try {
+    text = readProjectFile(root, REFUSED_PATH)?.content.toString("utf8") ?? "";
+  } catch (error) {
+    if (error instanceof UnsafePathError) return [];
+    throw error;
+  }
+  const refused: Refused[] = [];
+  for (const line of text.split("\n")) {
+    try {
+      const data: unknown = JSON.parse(line);
+      if (!isObject(data) || !isTimestamp(data.at) || !isText(data.command) || !isText(data.reason)) continue;
+      if (Date.parse(data.at as string) >= Date.parse(since))
+        refused.push({ at: data.at as string, command: data.command, reason: data.reason });
+    } catch {}
+  }
+  return refused;
+}
+
+// The line that records one denial.
+export const refusedLine = (refused: Refused) =>
+  `${JSON.stringify({ at: refused.at, command: refused.command, reason: refused.reason })}\n`;
+
+// When the session armed an unattended run that is still armed, or whose record is the last one, the time it was
+// armed. Null otherwise: an arming the CLI then refused armed nothing, so it does not count (S-038, TD-51 item 6).
+export function armedFromSession(root: string, session: string): string | null {
+  const note = readRecord(root, ARMED_BY_PATH, (data) => {
+    onlyKeys(data, ["schema", "session", "at"]);
+    if (!isText(data.session) || !isTimestamp(data.at)) throw new Damaged("it names no session and time");
+    return { session: data.session, at: data.at as string };
+  });
+  if (note.state !== "ok" || note.data.session !== session) return null;
+  const loop = readLoop(root);
+  const run = loop.state === "armed" ? null : readRun(root);
+  const last = loop.state === "armed" ? loop.loop : run?.state === "ok" ? run.run : null;
+  if (last?.mode !== "unattended" || Date.parse(last.armedAt) < Date.parse(note.data.at)) return null;
+  return last.armedAt;
+}
+
+// The note of the session that is arming a run.
+export const armedByChange = (session: string, at: string): FileChange => ({
+  path: ARMED_BY_PATH,
+  content: recordText({ session, at }),
+});
 
 // The change that records the run, for the caller's transaction.
 export function runChange(run: RunRecord): FileChange {
@@ -137,6 +198,7 @@ export function runChange(run: RunRecord): FileChange {
       done: run.done,
       limits: run.limits.map((limit) => ({ setting: limit.setting, used: limit.used, allowed: limit.allowed })),
       assumptions: run.assumptions.map((assumption) => ({ story: assumption.story, text: assumption.text })),
+      refused: run.refused.map((refused) => ({ at: refused.at, command: refused.command, reason: refused.reason })),
     }),
   };
 }
@@ -159,6 +221,7 @@ export function readRun(root: string): RunRead {
       "done",
       "limits",
       "assumptions",
+      "refused",
     ]);
     if (data.mode !== "hitl" && data.mode !== "unattended") throw new Damaged("its mode is not hitl or unattended");
     if (!isObject(data.goal)) throw new Damaged("its goal is not a record");
@@ -183,6 +246,13 @@ export function readRun(root: string): RunRead {
       )
     )
       throw new Damaged("its assumptions do not each name a story");
+    if (
+      !Array.isArray(data.refused) ||
+      !data.refused.every(
+        (refused) => isObject(refused) && isTimestamp(refused.at) && isText(refused.command) && isText(refused.reason),
+      )
+    )
+      throw new Damaged("its refusals do not each give a time, a command and a reason");
     return {
       mode: data.mode,
       goal: data.goal as LoopGoal,
@@ -194,6 +264,7 @@ export function readRun(root: string): RunRead {
       done: data.done as string[],
       limits: data.limits as LimitUse[],
       assumptions: data.assumptions as RunRecord["assumptions"],
+      refused: data.refused as Refused[],
     };
   });
   if (read.state === "missing") return { state: "none" };
