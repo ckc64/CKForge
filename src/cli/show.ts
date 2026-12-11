@@ -137,7 +137,7 @@ export function showGates(io: Io, view: GateView, route: ApprovalRoute): void {
     io.out("");
     io.out(
       view.source === "config"
-        ? `  Workspace: ${view.workspace}, as set in ${CONFIG_PATH}. Stories go in ${view.workspace}/stories.`
+        ? `  Workspace: ${view.workspace}, as set in ${CONFIG_PATH}. Stories go in ${view.workspace}/stories, and memory in ${view.workspace}/memory.`
         : `  Workspace: ${view.workspace}. Stories go in ${view.workspace}/stories, and memory in ${view.workspace}/memory.`,
     );
     if (view.workspaceNote) io.out(`  ${view.workspaceNote}`);

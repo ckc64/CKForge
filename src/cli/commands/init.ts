@@ -142,5 +142,7 @@ export function init(args: string[], io: Io): number {
   io.out(
     'Commit these files so that everyone on the project gets the same setup. To take DOGGO Stack out again: "doggo-stack uninstall".',
   );
+  // From here a person works in the agent, through the skills (TD-48 item 3).
+  io.out("Next, in Claude Code: type /doghouse to finish setting up, then /unleash to start work.");
   return EXIT.ok;
 }

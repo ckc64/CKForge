@@ -12,6 +12,15 @@ export const LOCAL_STATE = ".doggo-stack/local/";
 // project instead, with the gates it proposes and the workspace it chose (S-011).
 export const CONFIG_SEED = `${JSON.stringify({ schema: 1 }, null, 2)}\n`;
 
+// The memory files `init` seeds in `<workspace>/memory/`, from the templates in content (ARCHITECTURE section 8, S-022).
+// They are seeded: written once, then the project's.
+export const MEMORY_FILES = ["PROJECT.md", "DECISIONS.md", "LEARNINGS.md"];
+const MEMORY_NOTES: Record<string, string> = {
+  "PROJECT.md": "the project's memory: what it is, its stack, commands and conventions",
+  "DECISIONS.md": "the project's decisions, each with its date and reason",
+  "LEARNINGS.md": "lessons learned on this project, kept short",
+};
+
 // Sorts shipped content into rules and skills. Keys look like "rules/<name>.md" and "skills/<name>/<file>".
 export function buildBundle(content: Record<string, string>): Bundle {
   const bundle: Bundle = { runtime: RUNTIME_PATH, rules: [], skills: [], hooks: ["session.start"] };
@@ -52,16 +61,34 @@ export function coreOps(runtime: Uint8Array, config: string = CONFIG_SEED): File
   ];
 }
 
-// Everything this version installs, in the order it is shown: core's own files first, then each adapter's.
+// The memory files, seeded in the workspace. A template that content does not hold is a broken build.
+export function memoryOps(content: Record<string, string>, workspace: string): FileOp[] {
+  return MEMORY_FILES.map((name) => {
+    const template = content[`templates/memory/${name}`];
+    if (template === undefined) throw new Error(`the content holds no template for ${name}`);
+    return {
+      kind: "file",
+      path: `${workspace}/memory/${name}`,
+      class: "seeded",
+      content: template,
+      note: MEMORY_NOTES[name] ?? "",
+    };
+  });
+}
+
+// Everything this version installs, in the order it is shown: core's own files first, then each adapter's. The memory
+// files go in `workspace`, and none are planned when it is null, as when a config is there that cannot be read.
 export function desiredOps(
   adapters: Adapter[],
   content: Record<string, string>,
   runtime: Uint8Array,
   config: string = CONFIG_SEED,
+  workspace: string | null = null,
 ): TaggedOp[] {
   const bundle = buildBundle(content);
   return [
     ...coreOps(runtime, config).map((op) => ({ ...op, adapter: CORE })),
+    ...(workspace === null ? [] : memoryOps(content, workspace)).map((op) => ({ ...op, adapter: CORE })),
     ...adapters.flatMap((adapter) => adapter.render(bundle).map((op) => ({ ...op, adapter: adapter.id }))),
   ];
 }

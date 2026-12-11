@@ -43,8 +43,14 @@ function installed(name: FixtureName, t: T): { root: string; plan: Plan } {
   return { root, plan };
 }
 
-test("the content shipped so far: the constitution and one skill", () => {
-  assert.deepEqual(Object.keys(content).sort(), ["rules/doggo-stack.md", "skills/doghouse/SKILL.md"]);
+test("the content shipped so far: the constitution, one skill and the memory templates", () => {
+  assert.deepEqual(Object.keys(content).sort(), [
+    "rules/doggo-stack.md",
+    "skills/doghouse/SKILL.md",
+    "templates/memory/DECISIONS.md",
+    "templates/memory/LEARNINGS.md",
+    "templates/memory/PROJECT.md",
+  ]);
 });
 
 test("the Claude Code adapter turns the bundle into a plan of three operations and writes nothing", (t) => {

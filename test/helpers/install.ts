@@ -13,10 +13,12 @@ export const RULE = ".claude/rules/doggo-stack.md";
 export const SKILL = ".claude/skills/doghouse/SKILL.md";
 export const SETTINGS = ".claude/settings.json";
 export const IGNORE = ".gitignore";
+// The memory files `init` seeds in the default workspace (S-022).
+export const MEMORY = ["docs/memory/PROJECT.md", "docs/memory/DECISIONS.md", "docs/memory/LEARNINGS.md"];
 
 // Files of the user's that DOGGO Stack adds an entry to, when they exist.
 export const MERGED = [SETTINGS, IGNORE];
-export const FILES = [RUNTIME, CONFIG, MANIFEST, RULE, SKILL, SETTINGS, IGNORE];
+export const FILES = [RUNTIME, CONFIG, MANIFEST, RULE, SKILL, SETTINGS, IGNORE, ...MEMORY];
 
 // Every path an install adds to a project that looked like `before`: its files and the folders they need.
 export function expectedAdditions(before: Snapshot): string[] {

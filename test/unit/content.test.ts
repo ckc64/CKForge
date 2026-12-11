@@ -1,7 +1,7 @@
-// S-021: the constitution and the context budget. The content DOGGO Stack installs is checked here: what is always
-// loaded stays within its budget, each skill keeps to one procedure with its run modes declared, every command named
-// exists, and no rule of the constitution is said again in a skill. Each check is also run on made up content, so it
-// is seen to catch what it is for.
+// The content DOGGO Stack installs, checked as each M3a story adds to it. S-021: what is always loaded stays within
+// its budget, each skill keeps to one procedure with its run modes declared, every command named exists, and no rule
+// of the constitution is said again in a skill. Each check is also run on made up content, so it is seen to catch what
+// it is for. Later stories add the checks of their own skills below.
 import assert from "node:assert/strict";
 import { test } from "node:test";
 import { claudeCode } from "../../src/adapters/claude-code/index.ts";
@@ -21,8 +21,8 @@ import {
 const content = loadContent();
 const CONSTITUTION = content["rules/doggo-stack.md"] ?? "";
 const surface = cliSurface(USAGE);
-// Every Markdown file a skill or the reviewer is made of.
-const shipped = Object.keys(content).filter((key) => /^(skills|agents)\//.test(key) && key.endsWith(".md"));
+// Every Markdown file shipped beside the constitution: the skills, the reviewer and the templates.
+const shipped = Object.keys(content).filter((key) => key !== "rules/doggo-stack.md" && key.endsWith(".md"));
 const skillFiles = Object.keys(content).filter((key) => /^skills\/[^/]+\/SKILL\.md$/.test(key));
 
 // A workflow skill as S-021 asks for one: its modes in the front matter and one Modes table.
@@ -106,7 +106,7 @@ test("AC-5: a workflow skill with no modes declared, no Modes table, two of them
 
 // ---------------------------------------------------------------- the commands named
 
-test("AC-6: every doggo-stack command the constitution and the skills name exists and takes the options shown", () => {
+test("AC-6: every doggo-stack command the constitution, the skills and the templates name exists and takes the options shown", () => {
   for (const key of ["rules/doggo-stack.md", ...shipped])
     assert.deepEqual(commandProblems(content[key] ?? "", surface), [], key);
   assert.ok(namedCommands(CONSTITUTION).length > 0, "the constitution names the commands it relies on");
@@ -140,7 +140,7 @@ test("AC-6: the CLI's list comes from its help, and has each command with its su
 
 // ---------------------------------------------------------------- said once
 
-test("AC-7: no rule of the constitution is written again in a skill", () => {
+test("AC-7: no rule of the constitution is written again in a skill or a template", () => {
   for (const key of shipped) assert.deepEqual(repeated(CONSTITUTION, content[key] ?? ""), [], key);
 });
 
@@ -149,4 +149,40 @@ test("AC-7: a skill that copies a rule of the constitution is caught, and one th
   const constitution = `# Rules\n\n- ${rule}\n- Short.\n`;
   assert.deepEqual(repeated(constitution, `Steps.\n\n${rule.replace("a test, ", "a test,\n")}\n`), [rule]);
   assert.deepEqual(repeated(constitution, "Steps. The constitution's rule on tests holds.\n"), []);
+});
+
+// ---------------------------------------------------------------- S-022: the memory files and /doghouse
+
+// Each memory file's budget (FR-205, MVP_SCOPE.md), which its template states so that whoever fills it in knows it.
+const MEMORY: [string, RegExp][] = [
+  ["PROJECT.md", /100 lines or fewer/],
+  ["DECISIONS.md", /5 lines or fewer/],
+  ["LEARNINGS.md", /60 lines or fewer/],
+];
+
+test("S-022 AC-1: the three memory templates ship, each short and stating its budget", () => {
+  for (const [name, budget] of MEMORY) {
+    const template = content[`templates/memory/${name}`] ?? "";
+    assert.match(template, new RegExp(`^# ${name.replace(".md", "")}$`, "im"), name);
+    assert.match(template, budget, `${name} states its budget`);
+    assert.ok(template.split("\n").length <= 30, `${name} is a short template`);
+  }
+});
+
+const DOGHOUSE = content["skills/doghouse/SKILL.md"] ?? "";
+
+test("S-022 AC-3: /doghouse is a skill with work to do, no longer the placeholder", () => {
+  assert.doesNotMatch(DOGHOUSE, /placeholder/i);
+  for (const command of ["`doggo-stack doctor`", "`doggo-stack uninstall --dry-run`", "`doggo-stack uninstall --yes`"])
+    assert.ok(DOGHOUSE.includes(command), command);
+  assert.match(DOGHOUSE, /PROJECT\.md/);
+  assert.match(DOGHOUSE, /\.doggo-stack\/config\.json/, "it proposes gates in the config");
+});
+
+test("S-022 AC-4: /doghouse shows each change first, leaves the gates' approval to a person, never purges, and says update comes in M4", () => {
+  assert.match(DOGHOUSE, /show[^.]*before[^.]*(make|write|change)/i);
+  assert.match(DOGHOUSE, /never run `doggo-stack gate approve`[^.]*\./i);
+  assert.match(DOGHOUSE, /`doggo-stack gate approve`[^.]*terminal/i);
+  assert.match(DOGHOUSE, /never run `doggo-stack uninstall --purge`/i);
+  assert.match(DOGHOUSE, /update[^.]*M4/i);
 });

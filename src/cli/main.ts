@@ -27,6 +27,7 @@ Commands:
                 --dry-run   show what would be written, and write nothing
                 --yes       do not ask before writing
   uninstall   Take DOGGO Stack out of this project again, once no loop is armed
+                --dry-run   show what would be removed and kept, and remove nothing
                 --yes       do not ask before removing
                 --purge     also delete DOGGO Stack files that you edited to hold your own settings
   doctor      Check that the install is healthy, and say what to do about each problem
