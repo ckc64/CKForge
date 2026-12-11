@@ -185,17 +185,20 @@ test("AC-4: with no story started, the digest gives the project's last gate, and
   await story(root, "S-001", []);
   assert.match(
     status(root, "--brief").stdout,
-    /^Active: no story is started\.\nLast gate: not run yet\.\nNext: start S-001, /,
+    /^Active: no story is started\.\nLast gate outside a story: not run yet\.\nNext: start S-001, /,
   );
   ok(gateCli(root));
   assert.match(
     status(root, "--brief").stdout,
-    /^Active: no story is started\.\nLast gate: passed, on the code as it is, at \S+\.\nNext: start S-001, /,
+    /^Active: no story is started\.\nLast gate outside a story: passed, on the code as it is, at \S+\.\nNext: start S-001, /,
   );
   // With no gates, the gate runs nothing, which is not a pass (TD-21).
   const empty = gateRepo(t, []);
   assert.equal(gateCli(empty).status, 1);
-  assert.match(status(empty, "--brief").stdout, /\nLast gate: ran no checks, on the code as it is, at \S+\.\n/);
+  assert.match(
+    status(empty, "--brief").stdout,
+    /\nLast gate outside a story: ran no checks, on the code as it is, at \S+\.\n/,
+  );
 });
 
 test("AC-4: the digest stays within 300 tokens, with a long title, a long blocker and a loop", async (t) => {

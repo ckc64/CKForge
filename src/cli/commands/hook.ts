@@ -81,19 +81,27 @@ function takeNote(root: string): string | null {
 // The session start digest (S-028): `status --brief`, a word first after a compaction, and the handoff note once.
 // Nothing when DOGGO Stack is not set up here as this version.
 function sessionStart(io: Io): string[] {
-  const compacted = eventInput().source === "compact";
+  const source = eventInput().source;
+  const compacted = source === "compact";
   const found = detect(io.cwd, adapters, io.nodeVersion);
   if (!found.root || found.install.state !== "current") return [];
   const root = found.root;
   const view = projectBoard(root);
-  const word = compacted
-    ? "The context was compacted. Route from disk: run `doggo-stack next` for the next action, since the files " +
-      "hold what the context lost, and consider a clear, with /stay first."
-    : null;
+  // With a loop armed, /unleash hands over to /stay after a compaction: the word says so first, since the person's
+  // last answer was given before the context was lost.
+  const word = !compacted
+    ? null
+    : view.loop.state === "armed"
+      ? "The context was compacted. Before the next action, hand over to /stay: it saves the note and asks whether " +
+        "to clear. Then route from disk: run `doggo-stack next`, since the files hold what the context lost."
+      : "The context was compacted. Route from disk: run `doggo-stack next` for the next action, since the files " +
+        "hold what the context lost, and consider a clear, with /stay first.";
   const lines = word
     ? [word, ...briefText(view, BRIEF_TOKENS - estimateTokens(word) - 1)]
     : briefText(view, BRIEF_TOKENS);
-  const note = takeNote(root);
+  // The note is for the next session: one that starts, or starts again after a clear. A session that is resumed or
+  // compacted is the one that may have written it, so the note waits.
+  const note = source === "resume" || compacted ? null : takeNote(root);
   return note ? [...lines, "", note] : lines;
 }
 

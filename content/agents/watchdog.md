@@ -39,4 +39,4 @@ Your findings, most severe first, each on one line: `<severity>: <what is wrong>
 - **medium:** a bug in an edge case, or a gap in the tests.
 - **low:** anything else worth fixing.
 
-When there is nothing to report, say: no findings.
+Use these four severities and no others, even when your brief names a different scale. When there is nothing to report, say: no findings.

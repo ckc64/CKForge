@@ -101,7 +101,7 @@ export function planUninstall(root: string, manifest: Manifest, options: { purge
     } else if (entry.class === "seeded" && options.purge) {
       removes.push(entry.path);
       item("remove", "yours, and deleted because you asked for a purge", true);
-    } else if (entry.class === "seeded") item("keep", "it holds your own settings; --purge removes it");
+    } else if (entry.class === "seeded") item("keep", "it may hold your own work; --purge removes it");
     else item("keep", "you changed this file; it is kept as yours");
   }
 

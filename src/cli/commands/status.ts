@@ -144,7 +144,8 @@ function briefLines(view: Board, most: number): string[] {
   ];
   if (active?.blocked)
     lines.push(`Blocked: ${clip(active.blocked.reason, most)} What to do: ${clip(active.blocked.do, most)}`);
-  lines.push(`Last gate: ${ended(clip(gateText(view.lastGate), most))}`);
+  // With no story started, the last gate is one run outside any story, which the label says.
+  lines.push(`${active ? "Last gate" : "Last gate outside a story"}: ${ended(clip(gateText(view.lastGate), most))}`);
   if (view.loop.state !== "none") lines.push(`Loop: ${ended(clip(loopText(view.loop), most))}`);
   const next = view.next;
   lines.push(
