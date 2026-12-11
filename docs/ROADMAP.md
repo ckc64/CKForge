@@ -139,6 +139,8 @@ The order follows risk, not the lifecycle in the brief.
 
 **Size:** 3 to 5 days.
 
+**Stories:** S-034 to S-044 in [stories/](stories/), drafted on 2026-12-11 for the founder's approval, and not approved yet. Together they cover all five exit criteria below (TD-51).
+
 **Scope:** the preconditions and `doctor --unattended`, the mechanism that refuses approval class commands, the hook integrity check, the limits wired into the stop gate, the commit authorisation with commit isolation, the run record, the unattended behaviour of `/chew` and `/stay`, smoke scenario D (TD-34, TD-35).
 
 **Exit criteria**
