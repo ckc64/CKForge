@@ -117,6 +117,8 @@ The order follows risk, not the lifecycle in the brief.
 
 **Stories:** S-021 to S-033 in [stories/](stories/), drafted and approved by the founder on 2026-12-11. Together they cover all nine exit criteria below (TD-49).
 
+**Done on 2026-12-11.** Merged into `main` in pull requests #14 to #27 and #29. Each of the nine exit criteria is checked by a test or a smoke scenario, and smoke scenarios A, B and C passed on Claude Code 2.1.340. CI passed on macOS and Linux with Node 22 and 24. The Windows job, which only reports, is over the 200 ms hook budget there (TD-50 item 62). The founder signed off the five manual criteria on the evidence in [M3A_SIGNOFF.md](M3A_SIGNOFF.md), after the runs that gathered it found five faults, fixed first (TD-50 items 64 to 69).
+
 **Scope:** constitution, six skills (`/unleash`, `/doghouse`, `/chew`, `/dig`, `/stay`, `/watchdog`), the `watchdog` reviewer subagent, three hooks, permission rules from the policy, the armed loop and stop gate, handoff protocol, context budget rule, the capability table for Claude Code (TD-40), three headless smoke scenarios. Every skill has one procedure, and the run mode is a parameter read at decision points (TD-41). The parameter exists from here on, because a headless scenario has nobody to answer it. Unattended mode is not offered to users until M3b is done.
 
 **Exit criteria**
@@ -161,7 +163,7 @@ The order follows risk, not the lifecycle in the brief.
 
 **Size:** 5 to 10 days of elapsed use.
 
-**Scope:** DOGGO Stack develops itself with DOGGO Stack from here on. One existing project on a different stack runs at least one story through it. `update` is built and tested across two versions. README and quick start are written from what a new user really trips on.
+**Scope:** DOGGO Stack develops itself with DOGGO Stack from here on. One existing project on a different stack runs at least one story through it. `update` is built and tested across two versions. Commands are printed in a form a person can run: in a project, `doggo-stack` is the pinned runtime at `.doggo-stack/bin/doggo-stack.mjs`, not a command on the PATH (found at the M3a sign off). README and quick start are written from what a new user really trips on.
 
 **Exit criteria**
 

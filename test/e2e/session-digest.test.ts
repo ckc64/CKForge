@@ -12,6 +12,7 @@ import { runCli } from "../helpers/cli.ts";
 import { makeRepo, writeFiles } from "../helpers/fixtures.ts";
 import { CONFIG, installedRepo, read, SETTINGS } from "../helpers/install.ts";
 import { plantLock } from "../helpers/lock.ts";
+import { arm, loopProject, ok } from "../helpers/loop.ts";
 
 const start = (root: string, source = "startup") =>
   runCli(root, ["hook", "claude-code", "SessionStart"], {
@@ -51,6 +52,19 @@ test("AC-2: a handoff note is shown with the digest once, and then it is gone", 
   assert.equal(start(root, "clear").stdout, brief(root));
 });
 
+test("AC-2: the note waits through a resumed or compacted session, which may have written it, for the next one", (t) => {
+  const root = installedRepo("node-agent", t);
+  assert.equal(note(root).status, 0);
+  for (const source of ["resume", "compact"]) {
+    const result = start(root, source);
+    assert.equal(result.status, 0, result.stderr);
+    assert.doesNotMatch(result.stdout, /Handoff note/, source);
+    assert.ok(existsSync(join(root, HANDOFF_PATH)), `${source}: the note is kept`);
+  }
+  assert.match(start(root, "startup").stdout, /\n\nHandoff note from the last session/);
+  assert.ok(!existsSync(join(root, HANDOFF_PATH)));
+});
+
 test("AC-2: while another command holds the lock the note is kept for later, and the digest is still given", (t) => {
   const root = installedRepo("node-agent", t);
   assert.equal(note(root).status, 0);
@@ -71,6 +85,14 @@ test("AC-3: after a compaction the digest says so, routes from disk with next, a
   assert.match(first ?? "", /clear/);
   assert.ok(estimateTokens(result.stdout) <= BRIEF_TOKENS, `${estimateTokens(result.stdout)} tokens`);
   assert.doesNotMatch(start(root, "startup").stdout, /compacted/);
+});
+
+test("AC-3: after a compaction with a loop armed, the digest says to hand over to /stay before the next action", async (t) => {
+  const root = await loopProject(t);
+  ok(arm(root));
+  const [first] = start(root, "compact").stdout.split("\n");
+  assert.match(first ?? "", /^The context was compacted\. Before the next action, hand over to \/stay/);
+  assert.match(first ?? "", /`doggo-stack next`/);
 });
 
 test("AC-4: the hook fails open: on an error of its own it prints nothing and exits 0", (t) => {

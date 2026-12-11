@@ -12,7 +12,7 @@ Get a review from the `watchdog` subagent, which did not write the code and star
 ## Hand it over
 
 1. Decide what is reviewed. With no request, or when the person names the started story, it is that story: `doggo-stack status --brief` names it. Otherwise it is what the person named: files, a branch, or changes.
-2. Start the `watchdog` subagent with a short brief: for a story, its id and the path of its file; otherwise what to review. Give it nothing more, since it reads the rest itself.
+2. Start the `watchdog` subagent with a short brief: for a story, its id and the path of its file; otherwise what to review. Give it nothing more, since it reads the rest itself: not what to look for, and not a scale of severities, since it has its own and the CLI records only those.
 
 ## Show and record
 

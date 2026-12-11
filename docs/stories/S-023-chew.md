@@ -6,7 +6,7 @@ feature: skills
 after: [S-021]
 priority: 2
 tests: [test/unit/content.test.ts, test/unit/router.test.ts, test/e2e/next.test.ts]
-status: Approved
+status: Done
 ---
 
 ## Story
@@ -26,6 +26,7 @@ As a developer I want an idea or a PRD turned into small stories with criteria t
 - AC-4 comes from the founder's run of a story by hand on 2026-12-11: with no stories, `next` said to plan but gave no command.
 - Its unattended behaviour, drafting from what is written down and listing the answers it chose as assumptions, is in its Modes table (TD-34 item 6). It is offered and tested in M3b.
 - Built on 2026-12-11. What was settled while building it is in TD-50 items 13 to 15. AC-1 is signed off with the other manual criteria at the end of M3a (TD-49 item 8).
+- AC-1 signed off by the founder on 2026-12-11, on `/chew` turning an idea into two stories of the feature `ratings`, after asking five open choices with a recommended answer each ([M3A_SIGNOFF.md](../M3A_SIGNOFF.md)).
 
 <!-- doggo-stack:record:start -->
 <!-- written by the CLI at Done. Do not edit. -->

@@ -6,7 +6,7 @@ feature: skills
 after: []
 priority: 1
 tests: [test/unit/content.test.ts]
-status: Approved
+status: Done
 ---
 
 ## Story

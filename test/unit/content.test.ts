@@ -257,6 +257,10 @@ test("S-025 AC-1: /stay saves the note with handoff, in its three parts, pointin
 test("S-025 AC-3: /stay keeps lasting lessons in LEARNINGS.md within its budget, and asks before a clear in hitl", () => {
   assert.match(STAY, /`LEARNINGS\.md`/);
   assert.match(STAY, /60 lines/);
+  assert.match(
+    STAY,
+    /`docs\/memory\/`, unless `paths\.workspace` in `\.doggo-stack\/config\.json` names another workspace/,
+  );
   assert.match(STAY, /\| The note is saved \| Ask[^|]*clear[^|]*\|/);
   assert.match(STAY, /`\/clear`[^.]*`\/unleash`/);
 });
@@ -284,12 +288,14 @@ test("S-026 AC-1: the watchdog subagent's tools only read, and its Bash goes thr
   ]);
   assert.match(body, /asks? no questions/i);
   for (const severity of ["critical", "high", "medium", "low"]) assert.match(body, new RegExp(`\\b${severity}\\b`));
+  assert.match(body, /these four severities and no others, even when your brief names a different scale/i);
 });
 
 test("S-026 AC-2: /watchdog hands the review to the subagent and shows its findings, without reviewing itself", () => {
   assert.match(WATCHDOG, /`watchdog` subagent/);
   assert.match(WATCHDOG, /do not review in this context yourself/i);
   assert.match(WATCHDOG, /show its findings/i);
+  assert.match(WATCHDOG, /Give it nothing more[^.]*not what to look for, and not a scale of severities/);
 });
 
 test("S-026 AC-4: a review of the started story is recorded with story review, finding by finding or clean, and nothing else is", () => {
@@ -320,9 +326,15 @@ test("S-027 AC-2: a person's commands appear only as commands for the person, wh
 test("S-027 AC-3: /unleash hands over to /chew, /dig, watchdog and /stay", () => {
   assert.match(UNLEASH, /\| `plan` \| Hand over to `\/chew`/);
   assert.match(UNLEASH, /\| `fix` \| After a failed gate, hand over to `\/dig`/);
-  assert.match(UNLEASH, /\| `review` \| [^|]*`watchdog` subagent/);
+  assert.match(UNLEASH, /\| `review` \| [^|]*`watchdog` subagent[^|]*story's id and file and nothing more/);
   assert.match(UNLEASH, /hand over to `\/stay`/);
   assert.match(UNLEASH, /100,000 tokens/);
+  assert.match(UNLEASH, /After each story is Done, the last one of a run included/);
+  assert.match(UNLEASH, /before the next action, even when the person has just said to go on/);
+  assert.match(
+    UNLEASH,
+    /\| `done` \| Run its `command`\. Then, before anything else, hand over to `\/stay`, even when the run ends here\. \|/,
+  );
 });
 
 test("S-027 AC-4: the story's tests are written and seen failing with gate --red before its code", () => {
