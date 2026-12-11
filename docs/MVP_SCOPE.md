@@ -66,6 +66,7 @@ The founder's original brief, shared later, lists more: sixteen skills, eight su
 | `/stay` | Skill | Writes the handoff note before a clear. Promotes learnings. |
 | Run mode | Attribute of every workflow skill | `hitl` (human in the loop, the default) or `unattended`. Given at invocation, else taken from config. Unattended never passes a human gate. See TD-34. |
 | Reviewer, `watchdog` | Subagent | Read only tools, fresh context. Independent read of the diff against the criteria. Findings by severity. |
+| `/watchdog` | Skill | A review whenever a person asks: of a story, or of their own changes. Starts the `watchdog` reviewer and shows its findings. Records them through the CLI only for the started story. See TD-49. |
 | Session start digest | Hook | Injects `status --brief`. |
 | Guard | Hook, before tool use | Protected paths, approval list. Fails open. |
 | Stop gate | Hook | Active only while a loop is armed. |
@@ -143,7 +144,7 @@ A v0.1 that grows past this needs a decision, not drift.
 | Item | Budget |
 |---|---|
 | CLI commands | about 10 |
-| Skills | 5 |
+| Skills | 6 |
 | Subagents | 1 |
 | Hooks | 3 |
 | Runtime dependencies in the published package | 0 |

@@ -324,7 +324,7 @@ Token cost is controlled by design and checked by tests. There is no "token opti
 | Item | When it is in context | Budget |
 |---|---|---|
 | Constitution | Always | 400 tokens |
-| Five skill descriptions | Always | 450 tokens in total |
+| Six skill descriptions | Always | 450 tokens in total |
 | Reviewer description | Always | 50 tokens |
 | Session digest | Session start | 300 tokens |
 | **Fixed overhead** | | **about 1,200 tokens** |
@@ -384,7 +384,7 @@ Stories and other project data are not DOGGO Stack files at all. They are never 
 | Path | Class | Content |
 |---|---|---|
 | `.claude/rules/doggo-stack.md` | Managed | Constitution. Rule files load automatically, so `CLAUDE.md` is not edited. |
-| `.claude/skills/unleash/`, `doghouse/`, `chew/`, `dig/`, `stay/` | Managed | Five skills. |
+| `.claude/skills/unleash/`, `doghouse/`, `chew/`, `dig/`, `stay/`, `watchdog/` | Managed | Six skills. |
 | `.claude/agents/watchdog.md` | Managed | The reviewer. |
 | `.claude/settings.json` | Merged | Three hook entries. Ask and deny rules from the policy. |
 | `.doggo-stack/bin/doggo-stack.mjs`, `.doggo-stack/manifest.json` | Managed | Runtime and manifest. |
