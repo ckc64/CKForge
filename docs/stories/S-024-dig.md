@@ -23,6 +23,7 @@ As a developer I want a failed gate handled by finding its cause before any code
 - Milestone M3a.
 - TD-48 item 3, FR-503 and ARCHITECTURE section 6. The same failure twice in a row already blocks a story in an armed loop (S-017).
 - Never deleting, skipping or loosening a test is a rule of the constitution (S-021), and is not written again here.
+- Built on 2026-12-11. What was settled while building it is in TD-50 items 16 to 18. For AC-3, `next`'s fix action now says how many fix attempts the run allows. Smoke scenario B runs the steps in S-032.
 
 <!-- doggo-stack:record:start -->
 <!-- written by the CLI at Done. Do not edit. -->

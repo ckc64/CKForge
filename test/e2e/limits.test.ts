@@ -68,6 +68,28 @@ test("AC-2: fix attempts are counted for each failed gate, and past loop.maxFixA
   assert.equal(nextJson(root).action, "unblock");
 });
 
+test("S-024 AC-3: next tells the fix how many attempts the run has left, from loop.maxFixAttempts", async (t) => {
+  // With no loop armed nothing counts the attempts, and next says so.
+  const alone = await loopProject(t, { loop: { maxFixAttempts: 2 } });
+  ok(runCli(alone, ["story", "start", "S-001"]));
+  says(alone, "lint", "fail: with no loop");
+  fails(alone);
+  assert.equal(nextJson(alone).action, "fix");
+  assert.match(String(nextJson(alone).do), /No loop is armed, so nothing counts the fix attempts\.$/);
+
+  const root = await loopProject(t, { loop: { maxFixAttempts: 2 } });
+  ok(arm(root));
+  says(root, "lint", "fail: the first try");
+  fails(root);
+  assert.match(String(nextJson(root).do), /This run allows 2 more fix attempts, by loop\.maxFixAttempts\.$/);
+  says(root, "lint", "fail: the second try");
+  fails(root);
+  assert.match(String(nextJson(root).do), /This run allows 1 more fix attempt, by loop\.maxFixAttempts\.$/);
+  says(root, "lint", "fail: the third try");
+  fails(root);
+  assert.equal(nextJson(root).action, "stop");
+});
+
 test("AC-2: a pass in between starts the count again, and each check is counted on its own", async (t) => {
   const root = await loopProject(t, { loop: { maxFixAttempts: 1 } });
   ok(arm(root));

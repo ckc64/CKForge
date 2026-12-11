@@ -14,6 +14,7 @@ import {
   cliSurface,
   commandProblems,
   descriptionOf,
+  frontMatter,
   namedCommands,
   repeated,
   skillProblems,
@@ -212,4 +213,33 @@ test("S-023 AC-2: /chew makes each story with story new, in Draft, and gives the
 test("S-023 AC-3: /chew's description says its job plainly: an idea into stories with criteria", () => {
   const description = descriptionOf(CHEW);
   for (const word of [/\bidea\b/i, /\bstories\b/i, /\bcriteria\b/i]) assert.match(description, word);
+});
+
+// ---------------------------------------------------------------- S-024: /dig
+
+const DIG = content["skills/dig/SKILL.md"] ?? "";
+
+test("S-024 AC-1: /dig reads the summary and the full log, states the cause and its evidence, then makes its fix and runs the gate", () => {
+  assert.match(DIG, /summary/i);
+  assert.match(DIG, /full log/i);
+  assert.match(DIG, /`\.doggo-stack\/local\/evidence\/<id>\/gate\.<check>\.log`/);
+  const cause = DIG.indexOf("**Cause:**");
+  const evidence = DIG.indexOf("**Evidence:**");
+  const gate = DIG.indexOf("`doggo-stack gate`");
+  assert.ok(
+    cause > 0 && evidence > cause && gate > evidence,
+    "the cause and its evidence come before the fix and the gate",
+  );
+});
+
+test("S-024 AC-2: /dig blocks the story with a reason and what a person should do, and stops", () => {
+  assert.match(DIG, /`doggo-stack story block <id> --reason "[^"]+" --do "[^"]+"`/);
+  assert.match(DIG, /\bstop\b/i);
+});
+
+test("S-024 AC-3: /dig takes the number of attempts from next, and states none of its own", () => {
+  assert.match(DIG, /`doggo-stack next`/);
+  assert.match(DIG, /maxFixAttempts|attempts? the run allows|allows another/i);
+  const prose = frontMatter(DIG).body.replace(/^\s*\d+\.\s/gm, "");
+  assert.doesNotMatch(prose, /\d|\b(once|twice|one|two|three|single)\b/i);
 });

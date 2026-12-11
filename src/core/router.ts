@@ -127,24 +127,33 @@ export interface RouterState {
   gates: { count: number; approved: boolean };
   // The story being worked on, and what Done would judge of it.
   started: { id: string; done: DoneInput } | null;
+  // While a loop is armed, the fix attempts its run still allows on the checks that are failing, by
+  // loop.maxFixAttempts. Null when no loop is armed, since then nothing counts them (S-024).
+  fixesLeft: number | null;
 }
 
 // ---------------------------------------------------------------- reading
 
-// The armed loop, and whether its run has stopped. The time limit is counted to `nowMs`.
-function readLoopState(root: string, nowMs: number): LoopState {
+// The armed loop, whether its run has stopped, and the fix attempts it still allows. The time limit is counted to
+// `nowMs`. A check that has failed n gate runs in a row has used n - 1 fix attempts.
+function readLoopState(root: string, nowMs: number): { loop: LoopState; fixesLeft: number | null } {
   const read = readLoop(root);
-  if (read.state !== "armed") return read;
+  if (read.state !== "armed") return { loop: read, fixesLeft: null };
   const { loop } = read;
+  const settings = readConfig(root).loop;
   const files = loop.base ? takeFingerprint(root).files : null;
-  const reached = loop.ended ? null : limitReached(loop, readConfig(root).loop, nowMs, files);
+  const reached = loop.ended ? null : limitReached(loop, settings, nowMs, files);
   const stopped = loop.ended ?? (reached && { why: reached.limit, reason: reached.reason });
+  const used = Math.max(0, ...[...loop.failing.values()].map((count) => count - 1));
   return {
-    state: "armed",
-    mode: loop.mode,
-    goal: loop.goal,
-    story: loop.story,
-    stopped: stopped && { why: stopped.why, reason: stopped.reason },
+    loop: {
+      state: "armed",
+      mode: loop.mode,
+      goal: loop.goal,
+      story: loop.story,
+      stopped: stopped && { why: stopped.why, reason: stopped.reason },
+    },
+    fixesLeft: Math.max(0, settings.maxFixAttempts - used),
   };
 }
 
@@ -159,6 +168,7 @@ export function readRouterState(root: string, agentSettings: readonly string[], 
     stories: [],
     gates: { count: 0, approved: false },
     started: null,
+    fixesLeft: null,
   };
   const recovery = pendingRecovery(root);
   if (recovery) return { ...empty, interrupted: recovery.command };
@@ -167,7 +177,7 @@ export function readRouterState(root: string, agentSettings: readonly string[], 
   const ledger = readLedger(root);
   const state: RouterState = {
     ...empty,
-    loop: readLoopState(root, nowMs),
+    ...readLoopState(root, nowMs),
     broken: ledger.broken,
     gates: { count: config.gates.length, approved: readApprovals(root).gates?.hash === gates },
   };
@@ -344,6 +354,13 @@ function approve(entry: StoryState): Action {
   );
 }
 
+// How many more fix attempts the run allows after a failed gate, so that a skill takes the number from the
+// project and never states its own (S-024).
+const fixesSaid = (left: number | null) =>
+  left === null
+    ? " No loop is armed, so nothing counts the fix attempts."
+    : ` This run allows ${left} more fix ${left === 1 ? "attempt" : "attempts"}, by loop.maxFixAttempts.`;
+
 // The started story's next step: what stands first between it and Done.
 function routeStarted(state: RouterState, entry: StoryState, done: DoneInput): Action {
   const { id } = entry.story;
@@ -393,7 +410,8 @@ function routeStarted(state: RouterState, entry: StoryState, done: DoneInput): A
         "fix",
         id,
         reason,
-        "Find the cause and fix the code, then run the gate. Never delete, skip or weaken a test to make it pass.",
+        "Find the cause and fix the code, then run the gate. Never delete, skip or weaken a test to make it pass." +
+          (step === "gate-failed" ? fixesSaid(state.fixesLeft) : ""),
         gate,
       );
     case "verify": {
