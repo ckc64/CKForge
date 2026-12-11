@@ -76,7 +76,7 @@ Status values used below:
 | TD-47 | Details settled while building M2: the YAML library and the rule for bundled libraries, their licences in the bundle, the story file's rules, writes that say what they expect to find, the project config, the gates `init` proposes and how they are approved, and the workspace. | Decided |
 | TD-48 | The rename to DOGGO Stack: `doggo-stack` everywhere a name is typed, five skills with no prefix led by `/unleash` and `/doghouse`, a versioned read format for a future dashboard, and an earlier install pointed to its own uninstall. | Decided. The name and the two commands are the founder's. |
 | TD-49 | M3a as thirteen stories: skills and hooks call the pinned runtime, the handoff note goes through a new `handoff` command, the policy joins the config, and the agent's `loop pause` is an M3b matter. | Decided. The founder approved the stories on 2026-12-11. |
-| TD-50 | Details settled while building M3a: what the constitution says and leaves to the skills, and how content tests count tokens, check the commands and modes a skill names, and find a rule written twice. | Decided |
+| TD-50 | Details settled while building M3a: what the constitution says and leaves to the skills, how content tests count tokens and check what a skill names, where the memory files are seeded, and `uninstall --dry-run`. | Decided |
 
 ---
 
@@ -1466,6 +1466,12 @@ None ships in v0.1, and TD-16 stands: an integration is an optional descriptor. 
 4. **What is always loaded is counted with the gate's own estimate,** one token for every three characters, rounded up. English prose runs nearer four characters a token, so the estimate counts high, and a budget met here is met in a session. The digest is counted at its budget of 300, since `status --brief` holds itself to it (S-018) and its text depends on the project.
 5. **The workflow skills are named in the test:** `/unleash`, `/chew`, `/dig`, `/stay` and `/watchdog`. `/doghouse` runs no workflow and declares no modes. Any other skill that declares modes is held to the same checks. A procedure for one mode is found by its heading: a heading other than Modes that names `hitl`, `unattended` or human in the loop.
 6. **A rule counts as written again when a skill holds one of the constitution's sentences word for word,** spaces and line breaks aside. Sentences under 24 characters, such as "Run that, never `npx`.", are left out, so a short phrase can recur. A skill may still refer to a rule without writing it again.
+7. **The memory templates ship in `content/templates/memory/`, and `init` seeds them in `<workspace>/memory/`** (S-022), as seeded files of core's. They go in the workspace in force: the one the config names when a config is there, and otherwise the one `init` proposes. When a config is there and cannot be read, none are planned, since the workspace is then unknown, and `doctor` reports the config. A file of the project's at one of these paths is the project's, and is kept and noted.
+8. **The memory files' budgets.** `PROJECT.md` 100 lines or fewer (MVP_SCOPE.md). `DECISIONS.md` is added to and never rewritten, each entry 5 lines or fewer, and is read by section, never whole (ARCHITECTURE section 8, tier 2). `LEARNINGS.md` 60 lines or fewer, pruned past that. Each template states its budget in an HTML comment, which rendered Markdown and Obsidian do not show.
+9. **`uninstall` deletes a seeded file that was never changed,** as it has since M1, so that the round trip of S-008 leaves the project as it was. One the project changed is kept, and goes only with `--purge` and a second yes. The table of ownership classes in ARCHITECTURE.md section 11 said such a file is always kept, and is corrected.
+10. **`init` ends by pointing to `/doghouse` to finish setting up and `/unleash` to start work,** after a successful install only. It names `/unleash` before S-027 ships it, since nothing is released before M3a is done.
+11. **`uninstall --dry-run`** shows what would be removed and what kept, asks nothing and removes nothing. With `--purge` it also names what the purge would delete. After an interrupted run it only says so, as `init --dry-run` does. `/doghouse` shows its list to the person before it runs `uninstall --yes`.
+12. **`/doghouse` writes `PROJECT.md` and the gates with the agent's own file tools,** after showing each change, and there is no CLI command for either. `PROJECT.md` is the project's file. An edit to `.doggo-stack/config.json` is in the approval class (ARCHITECTURE section 10), so from S-029 Claude Code asks the person too, and the gates still need `doggo-stack gate approve` at a terminal. It drafts `PROJECT.md` with Claude Code's Explore subagent, and proposes the test gate with `files`, which a story's own tests need to run alone.
 
 **Alternatives.**
 
@@ -1474,6 +1480,8 @@ None ships in v0.1, and TD-16 stands: an integration is an optional descriptor. 
 | A separate list of commands for the content tests | It could drift from the help, and a command could pass the test that a person cannot find. |
 | Count tokens with a tokenizer library | A third bundled library, against TD-04, for a count that only needs to be safe. |
 | Leave the digest out of the count | It is loaded in every session, so the total would be wrong. |
+| Show uninstall's list by running it with nobody to answer | It rests on the agent's shell giving no answer, which holds in Claude Code today and nothing promises. |
+| Keep the memory files on uninstall even when unchanged | The round trip of S-008 would leave three templates behind. |
 
 **Cost.** None beyond S-021.
 

@@ -4,7 +4,7 @@ import { execFileSync } from "node:child_process";
 import { existsSync, readdirSync, readFileSync, writeFileSync } from "node:fs";
 import { join } from "node:path";
 import { test } from "node:test";
-import { runCli } from "../helpers/cli.ts";
+import { CRASHED, runCli } from "../helpers/cli.ts";
 import { makeRepo, writeFiles } from "../helpers/fixtures.ts";
 import { CONFIG, IGNORE, installedRepo, MANIFEST, RULE, RUNTIME, read, SETTINGS, SKILL } from "../helpers/install.ts";
 import { plantLock } from "../helpers/lock.ts";
@@ -29,6 +29,35 @@ test("uninstall shows what it will remove and asks first", (t) => {
   const result = runCli(root, ["uninstall"], { input: "y\n" });
   assert.equal(result.status, 0, result.stderr);
   assert.ok(!there(root, ".doggo-stack"));
+});
+
+test("S-022: uninstall --dry-run shows what it would remove and keep, asks nothing, and removes nothing", (t) => {
+  const root = installedRepo("node-agent", t);
+  const mine = '{\n  "schema": 1,\n  "mine": true\n}\n';
+  writeFiles(root, { [CONFIG]: mine });
+  const before = snapshot(root);
+  const result = runCli(root, ["uninstall", "--dry-run"]);
+  assert.equal(result.status, 0, result.stderr);
+  for (const path of [RUNTIME, RULE, SKILL, IGNORE]) assert.match(result.stdout, line("remove", path));
+  assert.match(result.stdout, line("keep", CONFIG));
+  assert.doesNotMatch(result.stdout, /\[y\/N\]/);
+  assert.match(result.stdout, /^Dry run: nothing was removed\. Run "doggo-stack uninstall" to remove it\.$/m);
+  assert.equal(firstDifference(before, snapshot(root)), null);
+
+  // With --purge it also names what the purge would delete, and still deletes nothing.
+  const purge = runCli(root, ["uninstall", "--dry-run", "--purge"]);
+  assert.equal(purge.status, 0, purge.stderr);
+  assert.match(purge.stdout, /^--purge would also delete what you made yourself: \.doggo-stack\/config\.json$/m);
+  assert.equal(firstDifference(before, snapshot(root)), null);
+
+  // After an interrupted run it says so, and leaves the putting right to the next command that writes.
+  const cut = installedRepo("node-agent", t);
+  assert.equal(runCli(cut, ["uninstall", "--yes"], { crashAfterWrites: 2 }).status, CRASHED);
+  const interrupted = snapshot(cut);
+  const preview = runCli(cut, ["uninstall", "--dry-run"]);
+  assert.equal(preview.status, 0, preview.stderr);
+  assert.match(preview.stdout, /an earlier "uninstall" was interrupted here/);
+  assert.equal(firstDifference(interrupted, snapshot(cut)), null);
 });
 
 test("a managed file the user edited is kept and reported, and the rest is removed", (t) => {

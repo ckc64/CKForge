@@ -60,7 +60,7 @@ The founder's original brief, shared later, lists more: sixteen skills, eight su
 |---|---|---|
 | Constitution | Rule file, always loaded | 400 tokens or less. Workflow invariants only. |
 | `/unleash` | Skill, the main command | One story or feature through the loop. Reads the state, asks the router, carries the test first rules, starts the reviewer at review, and reports. Asked only where things stand, it explains the router's answer without acting. See TD-48. |
-| `/doghouse` | Skill, the setup command | Setup and care. Runs `doctor`, says what is installed, helps set up gates and memory, and guides update and removal. Every change goes through the CLI, which never overwrites without asking. Approvals stay in the terminal. See TD-48. |
+| `/doghouse` | Skill, the setup command | Setup and care. Runs `doctor`, says what is installed, helps set up gates and memory, and guides update and removal. It shows every change before making it, and the CLI never overwrites without asking. Approvals stay in the terminal. See TD-48. |
 | `/chew` | Skill | Idea or existing PRD to stories with testable criteria. |
 | `/dig` | Skill | Root cause first. One fix attempt, then block. |
 | `/stay` | Skill | Writes the handoff note before a clear. Promotes learnings. |

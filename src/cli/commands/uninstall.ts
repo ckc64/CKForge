@@ -31,7 +31,9 @@ function show(io: Io, removal: Removal): void {
 }
 
 export function uninstall(args: string[], io: Io): number {
-  const flags = parseFlags("uninstall", args, ["--purge", "--yes"]);
+  const flags = parseFlags("uninstall", args, ["--dry-run", "--purge", "--yes"]);
+  // A dry run shows the list and asks nothing, so an agent can show it to a person before anything goes (S-022).
+  const dryRun = flags.has("--dry-run");
   let found = detect(io.cwd, adapters, io.nodeVersion);
   const blocked = cannotRun("uninstall", found);
   if (blocked || !found.root) {
@@ -40,8 +42,14 @@ export function uninstall(args: string[], io: Io): number {
   }
   const root = found.root;
 
-  // Recover first: an interrupted run is undone before anything is planned on top of it.
-  if (found.interrupted) {
+  // Recover first: an interrupted run is undone before anything is planned on top of it. A dry run writes nothing, so
+  // it only says so, as `init --dry-run` does.
+  if (found.interrupted && dryRun) {
+    io.out(
+      `Note: an earlier "${found.interrupted.command}" was interrupted here. The next doggo-stack command that writes ` +
+        "will first put the project back as it was. This preview shows the project as it is now.",
+    );
+  } else if (found.interrupted) {
     reportRecovery(
       io,
       withProject(root, "uninstall", (recovered) => recovered),
@@ -81,6 +89,15 @@ export function uninstall(args: string[], io: Io): number {
 
   io.out(`DOGGO Stack ${manifest.runtime} will be taken out of ${root}`);
   show(io, planUninstall(root, manifest, { purge: false }));
+  if (dryRun) {
+    if (flags.has("--purge")) {
+      const theirs = planUninstall(root, manifest, { purge: true }).items.filter((item) => item.purged);
+      if (theirs.length > 0)
+        io.out(`--purge would also delete what you made yourself: ${theirs.map((item) => item.path).join(", ")}`);
+    }
+    io.out('Dry run: nothing was removed. Run "doggo-stack uninstall" to remove it.');
+    return EXIT.ok;
+  }
   if (!flags.has("--yes") && !saidYes(io.ask("Remove DOGGO Stack from this project? [y/N] "))) {
     io.out("Nothing was removed.");
     return EXIT.failed;

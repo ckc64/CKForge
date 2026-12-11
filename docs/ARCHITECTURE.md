@@ -372,7 +372,7 @@ Every file DOGGO Stack touches has exactly one class, recorded in the manifest w
 | Class | Meaning | On update | On uninstall |
 |---|---|---|---|
 | Managed | DOGGO Stack owns it. Skills, the reviewer, the constitution, the runtime. | Replaced if the hash on disk matches the manifest. If the user edited it: kept, reported, new version offered beside it. | Deleted if unmodified. If modified: kept and reported. |
-| Seeded | Created once from a template, then the project's. Config, memory files. | Never touched. | Kept. Removed only with `--purge` and a second confirmation. |
+| Seeded | Created once from a template, then the project's. Config, memory files. | Never touched. | Deleted if unchanged since it was written, so the round trip leaves the project as it was. If changed: kept, and deleted only with `--purge` and a second confirmation. |
 | Merged | The user's file, to which DOGGO Stack adds recorded entries. `settings.json`, `.gitignore`. | Only the recorded entries change. | Only the recorded entries are removed. |
 
 DOGGO Stack's own records that change after the install, such as `.doggo-stack/approvals.json`, are not in the manifest. Only the CLI writes them, and uninstall removes them (TD-47).

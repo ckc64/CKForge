@@ -221,9 +221,13 @@ test("AC-3: a config that is already there is the one in force: its gates are sh
   );
   assert.match(
     result.stdout,
-    /^ {2}Workspace: notes, as set in \.doggo-stack\/config\.json\. Stories go in notes\/stories\.$/m,
+    /^ {2}Workspace: notes, as set in \.doggo-stack\/config\.json\. Stories go in notes\/stories, and memory in notes\/memory\.$/m,
   );
   assert.deepEqual(approvals(root)?.gates, own);
+  assert.ok(
+    existsSync(join(root, "notes/memory/PROJECT.md")),
+    "the memory is seeded in the workspace the config names",
+  );
 
   // A config that cannot be read approves nothing, and the plan says what is wrong with it.
   const broken = project(t);
@@ -330,6 +334,7 @@ test("AC-5: when docs/stories or docs/memory holds the project's own files, the 
     // The workspace in the config is the one the commands use.
     assert.equal(runCli(root, ["story", "new", "First"]).status, 0);
     assert.ok(existsSync(join(root, "docs/doggo-stack/stories/S-001-first.md")));
+    assert.ok(existsSync(join(root, "docs/doggo-stack/memory/PROJECT.md")), "the memory is seeded in the workspace");
     assert.equal(read(root, mine), "# The project's own\n");
   }
 });

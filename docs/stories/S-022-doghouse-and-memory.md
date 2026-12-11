@@ -24,6 +24,7 @@ As a developer I want one command in Claude Code that checks and looks after the
 - Milestone M3a.
 - TD-48 item 3, TD-24, FR-205 and ARCHITECTURE section 8. `PROJECT.md` stays within 100 lines (MVP_SCOPE.md).
 - A skill cannot install what installs it, so the first install still starts in a terminal with `init` (TD-48).
+- Built on 2026-12-11. What was settled while building it is in TD-50 items 7 to 12, among them `uninstall --dry-run`, which `/doghouse` uses to show what would go. AC-3 is signed off with the other manual criteria at the end of M3a (TD-49 item 8).
 
 <!-- doggo-stack:record:start -->
 <!-- written by the CLI at Done. Do not edit. -->

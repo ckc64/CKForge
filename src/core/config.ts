@@ -4,7 +4,7 @@
 // and what is wrong, so a typo can never quietly switch a check off.
 import { lstatSync, readdirSync, readFileSync } from "node:fs";
 import { join } from "node:path";
-import { CONFIG_PATH } from "./bundle.ts";
+import { CONFIG_PATH, MEMORY_FILES } from "./bundle.ts";
 import { pathProblem, readProjectFile, UnsafePathError } from "./fsx.ts";
 import { globProblem } from "./glob.ts";
 
@@ -375,9 +375,6 @@ function looksLikeStory(root: string, path: string): boolean {
   }
 }
 
-// The memory files DOGGO Stack keeps in the workspace (ARCHITECTURE section 8).
-const MEMORY_FILES = ["PROJECT.md", "DECISIONS.md", "LEARNINGS.md"];
-
 // The first thing in a folder that is not DOGGO Stack's, or null. A missing folder holds nothing. Hidden files,
 // such as the ones some file managers add, do not count. A folder that is a file is in the way itself.
 function firstForeign(root: string, folder: string, ours: (path: string) => boolean): string | null {
@@ -410,6 +407,18 @@ export function proposeWorkspace(root: string): { workspace: string; note: strin
       };
   }
   return { workspace: DEFAULT_WORKSPACE, note: null };
+}
+
+// The workspace in force once `init` is done: the one a config already there names, or else the one proposed. Null when
+// a config is there and cannot be read, since where the workspace is cannot then be known.
+export function workspaceInForce(root: string, proposal: Proposal): string | null {
+  try {
+    const file = readProjectFile(root, CONFIG_PATH);
+    return file ? parseConfig(file.content.toString("utf8")).paths.workspace : proposal.workspace;
+  } catch (error) {
+    if (error instanceof ConfigError || error instanceof UnsafePathError) return null;
+    throw error;
+  }
 }
 
 export function propose(root: string): Proposal {

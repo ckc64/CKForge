@@ -4,15 +4,17 @@ import { execFileSync } from "node:child_process";
 import { existsSync, readFileSync, statSync, writeFileSync } from "node:fs";
 import { join } from "node:path";
 import { test } from "node:test";
+import { loadContent } from "../../src/core/content.ts";
 import { hashContent } from "../../src/core/hash.ts";
 import type { MergedEntry } from "../../src/core/manifest.ts";
 import { bundle, runCli } from "../helpers/cli.ts";
-import { fixtureNames, git, makeRepo } from "../helpers/fixtures.ts";
+import { fixtureNames, git, makeRepo, writeFiles } from "../helpers/fixtures.ts";
 import {
   CONFIG,
   expectedAdditions,
   IGNORE,
   MANIFEST,
+  MEMORY,
   MERGED,
   RULE,
   RUNTIME,
@@ -73,6 +75,7 @@ test("the manifest lists every file with its ownership class and the adapter tha
       [RUNTIME, "managed", "core"],
       [CONFIG, "seeded", "core"],
       [IGNORE, "merged", "core"],
+      ...[...MEMORY].sort().map((path) => [path, "seeded", "core"]),
     ],
   );
   assert.ok(!manifest.entries.some((entry) => entry.path === MANIFEST), "the manifest does not list itself");
@@ -141,6 +144,43 @@ test("a second init changes nothing", (t) => {
     const asked = runCli(root, ["init"], { input: "" });
     assert.equal(asked.status, 0, "with nothing to do there is nothing to ask");
   }
+});
+
+test("S-022 AC-1: init seeds PROJECT.md, DECISIONS.md and LEARNINGS.md from their templates, and never changes them again", (t) => {
+  const root = makeRepo("node-agent", t);
+  assert.equal(runCli(root, ["init", "--yes"]).status, 0);
+  const content = loadContent();
+  for (const path of MEMORY) assert.equal(read(root, path), content[`templates/memory/${path.split("/").at(-1)}`]);
+
+  // Once the project has filled one in, it is the project's: init, doctor and uninstall leave it as it is.
+  writeFileSync(join(root, MEMORY[0] as string), "# PROJECT\n\nA shop for dog toys.\n");
+  const again = runCli(root, ["init", "--yes"]);
+  assert.match(again.stdout, /already set up/);
+  assert.equal(runCli(root, ["doctor"]).status, 0);
+  assert.equal(read(root, MEMORY[0] as string), "# PROJECT\n\nA shop for dog toys.\n");
+  assert.equal(runCli(root, ["uninstall", "--yes"]).status, 0);
+  assert.equal(read(root, MEMORY[0] as string), "# PROJECT\n\nA shop for dog toys.\n");
+  for (const path of MEMORY.slice(1)) assert.ok(!existsSync(join(root, path)), `${path} was not changed, so it goes`);
+});
+
+test("S-022 AC-1: a memory file the project already has is kept as it is, and the others are seeded beside it", (t) => {
+  const root = makeRepo("node-agent", t);
+  writeFiles(root, { "docs/memory/PROJECT.md": "# Ours\n" });
+  const result = runCli(root, ["init", "--yes"]);
+  assert.equal(result.status, 0, result.stderr);
+  assert.equal(read(root, "docs/memory/PROJECT.md"), "# Ours\n");
+  assert.match(result.stdout, /Skipped docs\/memory\/PROJECT\.md: already here and yours; left as it is\./);
+  for (const path of MEMORY.slice(1)) assert.ok(existsSync(join(root, path)), path);
+});
+
+test("S-022 AC-2: init ends by pointing to /doghouse to finish setting up, and /unleash to start work", (t) => {
+  const root = makeRepo("node-agent", t);
+  const result = runCli(root, ["init", "--yes"]);
+  assert.equal(result.status, 0, result.stderr);
+  assert.match(
+    result.stdout.trimEnd().split("\n").at(-1) ?? "",
+    /\/doghouse[^.]*finish setting up.*\/unleash[^.]*start work/,
+  );
 });
 
 test("a file of the user's at one of our paths is never overwritten: init stops and writes nothing at all", (t) => {
