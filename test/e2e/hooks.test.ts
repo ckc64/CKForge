@@ -329,6 +329,18 @@ test("S-030 AC-4: a run past a limit ends rather than goes on, as next says", as
   assert.deepEqual(stopGate(root), quiet);
 });
 
+test("S-035 AC-3: the stop gate answers as next does, and lets a run end whose hooks are not all in place", async (t) => {
+  const root = await loopProject(t);
+  ok(arm(root, "S-001", "--mode", "unattended"));
+  assert.ok(held(stopGate(root).stdout));
+  const text = read(root, SETTINGS);
+  writeFiles(root, { [SETTINGS]: text.replace('      "Bash(gh pr merge *)",\n', "") });
+  assert.equal(nextJson(root).action, "stop");
+  assert.deepEqual(stopGate(root), quiet);
+  writeFiles(root, { [SETTINGS]: text });
+  assert.ok(held(stopGate(root).stdout));
+});
+
 test("S-030 AC-5: loop pause disarms it, and it fails open on its own errors", async (t) => {
   const root = await loopProject(t);
   ok(arm(root, "S-001", "--mode", "unattended"));

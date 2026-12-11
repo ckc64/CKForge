@@ -13,10 +13,11 @@ import { HANDOFF_PATH } from "../../core/handoff.ts";
 import { readLoop } from "../../core/loop.ts";
 import { MANIFEST_PATH } from "../../core/manifest.ts";
 import { POLICY_DEFAULTS } from "../../core/policy.ts";
-import { readRouterState, route } from "../../core/router.ts";
+import { route } from "../../core/router.ts";
 import { holdReason } from "../../core/stop.ts";
-import { adapters, agentSettings } from "../adapters.ts";
+import { adapters } from "../adapters.ts";
 import { EXIT, type Io } from "../io.ts";
+import { routerState } from "../unattended.ts";
 import { BRIEF_TOKENS, briefText, projectBoard } from "./status.ts";
 
 // How a hook refuses a tool call in Claude Code: this exit code, with the reason on standard error for the agent.
@@ -147,7 +148,7 @@ function turnStop(adapter: Adapter, io: Io): string[] {
   const input = eventInput();
   const root = installedRoot(io.cwd);
   if (!root || readLoop(root).state !== "armed") return [];
-  const state = readRouterState(root, agentSettings);
+  const state = routerState(root);
   if (state.loop.state !== "armed") return [];
   const action = route(state, state.loop.goal, state.loop.mode);
   const reason = holdReason(action, state.loop.mode, adapter.lastMessage(input));

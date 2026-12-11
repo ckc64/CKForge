@@ -6,8 +6,8 @@ import type { EvidenceRead } from "../../core/evidence.ts";
 import { estimateTokens, GATE_SUMMARY_TOKENS } from "../../core/gates.ts";
 import { goalText } from "../../core/loop.ts";
 import type { Goal } from "../../core/router.ts";
-import { agentSettings } from "../adapters.ts";
 import { EXIT, type Io, UsageError } from "../io.ts";
+import { routerState } from "../unattended.ts";
 import { nextJson } from "./next.ts";
 import { findProject } from "./shared.ts";
 
@@ -211,7 +211,7 @@ export function boardJson(view: Board) {
 
 // The project's board. As for `next`, an armed loop's mode and goal apply (TD-47 item 75).
 export function projectBoard(root: string): Board {
-  const input = readBoard(root, agentSettings);
+  const input = readBoard(root, routerState(root));
   const armed = input.state.loop.state === "armed" ? input.state.loop : null;
   return board(input, armed?.goal ?? { kind: "project" }, armed?.mode ?? "hitl");
 }

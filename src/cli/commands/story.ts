@@ -46,7 +46,7 @@ import {
   staleWhy,
 } from "../../core/story.ts";
 import { EXIT, type Io, saidYes, UsageError } from "../io.ts";
-import { refusalText, unattendedRefusals } from "../unattended.ts";
+import { hookProblems, hookWarning, refusalText, unattendedRefusals } from "../unattended.ts";
 import { runGoesOn } from "./loop.ts";
 import { isExpected, needsPerson, projectRoot, reportRecovery } from "./shared.ts";
 import { storyDone, storyReview, storySignoff, storyVerify } from "./story-close.ts";
@@ -277,6 +277,7 @@ function storyStart(args: string[], io: Io): number {
     const checkpoint = checkpointOf(root, id);
     if (checkpoint.blocked) throw new LedgerError(blockedWhy(id, checkpoint));
     let goal: LoopGoal | null = null;
+    let warning: string[] = [];
     if (arming) {
       goal = arming.feature ? { kind: "feature", feature: arming.feature } : { kind: "story", story: id };
       if (!inLoopGoal(goal, story))
@@ -289,7 +290,7 @@ function storyStart(args: string[], io: Io): number {
         const refusals = unattendedRefusals(root);
         if (refusals.length > 0)
           throw new LedgerError(`an unattended run cannot be armed here. ${refusalText(refusals)}`);
-      }
+      } else warning = hookWarning(hookProblems(root));
     } else if (armed && !inLoopGoal(armed.goal, story))
       throw new LedgerError(
         `a loop is armed with the goal ${goalText(armed.goal)}, and ${id} is not part of it. ` +
@@ -310,6 +311,7 @@ function storyStart(args: string[], io: Io): number {
       applyTransaction(root, "story start", { writes: [loopChange(run), now.cache] });
       io.out(`${id} is started already, since ${checkpoint.start.at}, and its start is kept.`);
       io.out(arming ? armedLine(run) : `The loop moves on to ${id}.`);
+      for (const line of warning) io.err(line);
       return EXIT.ok;
     }
     if (started)
@@ -333,6 +335,7 @@ function storyStart(args: string[], io: Io): number {
       `Started ${id}. The content of the project's ${count} is recorded, so that Done can tell what the story changed.`,
     );
     if (run) io.out(arming ? armedLine(run) : `The loop moves on to ${id}.`);
+    for (const line of warning) io.err(line);
     io.out(
       story.type === "feature" || story.type === "fix"
         ? `Next: write its tests, name them in its "tests" field, and run "doggo-stack gate --red" to see them fail before the code is written.`

@@ -3,7 +3,9 @@
 import { existsSync } from "node:fs";
 import { join } from "node:path";
 import type { Adapter, Bundle, FileOp, NeutralEvent } from "../../core/adapter.ts";
+import { readProjectFile, UnsafePathError } from "../../core/fsx.ts";
 import type { ToolCall } from "../../core/guard.ts";
+import { dataOf } from "../../core/merge.ts";
 import type { Permission } from "../../core/policy.ts";
 import { CAPABILITIES, CAVEATS, installedVersion } from "./capabilities.ts";
 
@@ -55,6 +57,21 @@ function permissionOps(bundle: Bundle): FileOp[] {
 }
 
 const text = (value: unknown): string | null => (typeof value === "string" ? value : null);
+
+// Whether a settings file turns every hook off. A file that cannot be read is not taken to: doctor reports the one
+// that holds DOGGO Stack's entries, and Claude Code itself does not load the other.
+function allHooksOff(root: string, path: string): boolean {
+  let content: Buffer | null;
+  try {
+    content = readProjectFile(root, path)?.content ?? null;
+  } catch (error) {
+    if (error instanceof UnsafePathError) return false;
+    throw error;
+  }
+  if (content === null) return false;
+  const data = dataOf(content.toString("utf8"));
+  return typeof data === "object" && data !== null && (data as Record<string, unknown>).disableAllHooks === true;
+}
 
 export const claudeCode: Adapter = {
   id: ID,
@@ -125,6 +142,13 @@ export const claudeCode: Adapter = {
     }
     ops.push(...permissionOps(bundle));
     return ops;
+  },
+
+  hooksOff(root) {
+    return SETTINGS.filter((path) => allHooksOff(root, path)).map((path) => ({
+      text: `${path} turns every hook off with "disableAllHooks", DOGGO Stack's guard and stop gate included`,
+      next: `Take "disableAllHooks" out of ${path}.`,
+    }));
   },
 
   translate(agentEvent) {

@@ -130,6 +130,9 @@ export interface RouterState {
   // While a loop is armed, the fix attempts its run still allows on the checks that are failing, by
   // loop.maxFixAttempts. Null when no loop is armed, since then nothing counts them (S-024).
   fixesLeft: number | null;
+  // While an unattended run is armed, what is wrong with the hooks it relies on, and what puts each right (S-035).
+  // The CLI fills it in, since the check reads the agents' settings. Null when nothing is wrong, or not checked.
+  unguarded: string | null;
 }
 
 // ---------------------------------------------------------------- reading
@@ -169,6 +172,7 @@ export function readRouterState(root: string, agentSettings: readonly string[], 
     gates: { count: 0, approved: false },
     started: null,
     fixesLeft: null,
+    unguarded: null,
   };
   const recovery = pendingRecovery(root);
   if (recovery) return { ...empty, interrupted: recovery.command };
@@ -276,6 +280,14 @@ function decide(state: RouterState, goal: Goal): Action {
       PAUSE_COMMAND,
     );
   }
+  if (loop.state === "armed" && loop.mode === "unattended" && state.unguarded)
+    return make(
+      "stop",
+      loop.story,
+      `The unattended run relies on DOGGO Stack's hooks, and they are not all in place. ${state.unguarded}`,
+      "End the run: disarm the loop, and report what is not in place and what puts it right.",
+      PAUSE_COMMAND,
+    );
   if (state.broken)
     return make(
       "fix-story",

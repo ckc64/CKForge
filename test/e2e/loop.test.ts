@@ -13,18 +13,23 @@ import { currentClaude, fakeClaude } from "../helpers/agent.ts";
 import { runCli } from "../helpers/cli.ts";
 import { writeFiles } from "../helpers/fixtures.ts";
 import { gateCli } from "../helpers/gates.ts";
-import { CONFIG } from "../helpers/install.ts";
+import { CONFIG, RUNTIME, read, SETTINGS } from "../helpers/install.ts";
 import { arm, commitAll, loopFile, loopProject, nextJson, ok, pause, says } from "../helpers/loop.ts";
 import { firstDifference, snapshot } from "../helpers/snapshot.ts";
 import { checkpointFile, storyPath } from "../helpers/stories.ts";
 
 // A chore taken to Done the way the agent would: the gate, the test named for its criterion, a clean review.
 function close(root: string, id: string) {
+  closeReady(root, id);
+  return runCli(root, ["story", "done", id]);
+}
+
+// Every step before Done.
+function closeReady(root: string, id: string) {
   writeFiles(root, { [`test/${id}.test.js`]: "// it works\n" });
   ok(gateCli(root));
   ok(runCli(root, ["story", "verify", id, `AC-1=test/${id}.test.js`]));
   ok(runCli(root, ["story", "review", id, "--clean"]));
-  return runCli(root, ["story", "done", id]);
 }
 
 const testsOf = (id: string) => ({ id, fields: [`tests: [test/${id}.test.js]`, "feature: auth"] });
@@ -409,4 +414,146 @@ test("S-034 AC-6: a loop armed with a person in it asks none of this: not the tr
   });
   assert.match(ok(armed).stdout, /Armed a loop in hitl mode/);
   assert.ok(!existsSync(mark), "the agent's version is not asked");
+});
+
+// ---------------------------------------------------------------- S-035: the hook integrity check
+
+const LOCAL_SETTINGS = ".claude/settings.local.json";
+const literal = (text: string) => text.replace(/[.*+?^${}()|[\]\\/]/g, "\\$&");
+
+interface Settings {
+  hooks: Record<string, { matcher?: string }[]>;
+  permissions: Record<string, string[]>;
+  disableAllHooks?: boolean;
+}
+
+// Changes one of the project's Claude Code settings files as a person or a tool might.
+function editSettings(root: string, change: (settings: Settings) => void, path = SETTINGS): void {
+  const settings = existsSync(join(root, path)) ? JSON.parse(read(root, path)) : {};
+  change(settings);
+  writeFiles(root, { [path]: `${JSON.stringify(settings, null, 2)}\n` });
+}
+
+const STOP_MISSING =
+  'DOGGO Stack\'s entry is missing from .claude/settings.json: the one in hooks.Stop. Run "doggo-stack init" to add it again.';
+
+const WARNING = [
+  "Warning: DOGGO Stack's hooks are not all in place, so this run is not guarded as it should be:",
+  `  - ${STOP_MISSING}`,
+  'Run "doggo-stack doctor" to see the install as a whole. An unattended run would refuse to start or go on.',
+].join("\n");
+
+test("S-035 AC-1: an unattended run is not armed without DOGGO Stack's hook entries, permission rules and runtime as doctor finds them, each named with what puts it right", async (t) => {
+  const root = await loopProject(t);
+  const [settings, runtime] = [read(root, SETTINGS), read(root, RUNTIME)];
+  editSettings(root, (changed) => {
+    delete changed.hooks.Stop;
+    changed.permissions.deny = changed.permissions.deny?.filter((rule) => rule !== "Bash(gh pr merge *)") ?? [];
+    const guard = changed.hooks.PreToolUse?.find((entry) => JSON.stringify(entry).includes(RUNTIME));
+    if (guard) guard.matcher = "Bash";
+  });
+  // A changed skill is doctor's to report, and a run does not rely on it.
+  writeFiles(root, { [RUNTIME]: `${runtime}// changed\n`, ".claude/skills/doghouse/SKILL.md": "mine\n" });
+  commitAll(root);
+  const before = snapshot(root);
+  const stderr = refusedWith(unattended(root, currentClaude()));
+  assert.ok(stderr.includes(STOP_MISSING), stderr);
+  assert.ok(
+    stderr.includes(
+      'DOGGO Stack\'s entry is missing from .claude/settings.json: "Bash(gh pr merge *)" in permissions.deny. Run "doggo-stack init" to add it again.',
+    ),
+    stderr,
+  );
+  assert.ok(
+    stderr.includes(
+      "DOGGO Stack's entry in .claude/settings.json was changed: the one in hooks.PreToolUse. It is left as it is",
+    ),
+    stderr,
+  );
+  assert.ok(
+    stderr.includes(`The runtime ${RUNTIME} does not match its recorded hash, and hooks run this file.`),
+    stderr,
+  );
+  assert.doesNotMatch(stderr, /SKILL\.md/);
+  assert.equal(firstDifference(before, snapshot(root)), null);
+
+  // Each problem is doctor's, in doctor's words.
+  const doctor = runCli(root, ["doctor"], { env: currentClaude() });
+  const problems = [...doctor.stdout.matchAll(/^ {2}problem {2}(.*)\. Next: (.*)$/gm)].filter(
+    ([, text]) => !text?.includes("SKILL.md"),
+  );
+  assert.equal(problems.length, 4, doctor.stdout);
+  for (const [, text = "", next = ""] of problems) assert.ok(stderr.includes(`${text.slice(1)}. ${next}`), text);
+
+  writeFiles(root, { [SETTINGS]: settings, [RUNTIME]: runtime });
+  commitAll(root);
+  assert.match(ok(unattended(root, currentClaude())).stdout, /Armed a loop in unattended mode/);
+});
+
+test("S-035 AC-2: an unattended run is not armed while either of the project's settings files turns every hook off", async (t) => {
+  const root = await loopProject(t);
+  for (const path of [SETTINGS, LOCAL_SETTINGS]) {
+    editSettings(root, (settings) => Object.assign(settings, { disableAllHooks: true }), path);
+    commitAll(root);
+    const stderr = refusedWith(unattended(root, currentClaude()));
+    assert.match(
+      stderr,
+      new RegExp(
+        `${literal(path)} turns every hook off with "disableAllHooks", DOGGO Stack's guard and stop gate included\\. ` +
+          `Take "disableAllHooks" out of ${literal(path)}\\.\\n$`,
+      ),
+    );
+    assert.equal(loopFile(root), null);
+    editSettings(root, (settings) => Object.assign(settings, { disableAllHooks: false }), path);
+  }
+  commitAll(root);
+  assert.match(ok(unattended(root, currentClaude())).stdout, /Armed a loop in unattended mode/);
+});
+
+test("S-035 AC-3: while an unattended run is armed, next says stop and Done closes nothing for as long as a hook is not in place", async (t) => {
+  const root = await loopProject(t, { stories: [testsOf("S-001")] });
+  ok(arm(root, "S-001", "--mode", "unattended"));
+  closeReady(root, "S-001");
+  const settings = read(root, SETTINGS);
+  editSettings(root, (changed) => delete changed.hooks.Stop);
+  const stopped = nextJson(root);
+  assert.equal(stopped.action, "stop");
+  assert.equal(
+    stopped.reason,
+    `The unattended run relies on DOGGO Stack's hooks, and they are not all in place. ${STOP_MISSING}`,
+  );
+  assert.equal(stopped.command, "doggo-stack loop pause");
+  const before = snapshot(root);
+  const refused = runCli(root, ["story", "done", "S-001"]);
+  assert.equal(refused.status, 1, refused.stdout);
+  assert.equal(
+    refused.stderr,
+    "doggo-stack story done: S-001 is not closed: an unattended run is armed, and it relies on DOGGO Stack's hooks, " +
+      `which are not all in place. ${STOP_MISSING}\n`,
+  );
+  assert.equal(firstDifference(before, snapshot(root)), null);
+
+  // Every hook turned off is the same.
+  writeFiles(root, { [SETTINGS]: settings });
+  editSettings(root, (changed) => Object.assign(changed, { disableAllHooks: true }), LOCAL_SETTINGS);
+  assert.match(String(nextJson(root).reason), /\.claude\/settings\.local\.json turns every hook off/);
+  assert.match(runCli(root, ["story", "done", "S-001"]).stderr, /S-001 is not closed: /);
+
+  rmSync(join(root, LOCAL_SETTINGS));
+  assert.equal(nextJson(root).action, "done");
+  const closed = ok(runCli(root, ["story", "done", "S-001"]));
+  assert.match(closed.stdout, /^S-001 is Done/);
+  assert.equal(closed.stderr, "");
+});
+
+test("S-035 AC-4: with a person in the loop, arming and Done go on, with a warning that names each problem and doctor", async (t) => {
+  const root = await loopProject(t, { stories: [testsOf("S-001")] });
+  editSettings(root, (changed) => delete changed.hooks.Stop);
+  const armed = ok(arm(root));
+  assert.match(armed.stdout, /Armed a loop in hitl mode/);
+  assert.equal(armed.stderr, `${WARNING}\n`);
+  assert.notEqual(nextJson(root).action, "stop");
+  const closed = ok(close(root, "S-001"));
+  assert.match(closed.stdout, /^S-001 is Done/);
+  assert.equal(closed.stderr, `${WARNING}\n`);
 });

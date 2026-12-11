@@ -3,7 +3,7 @@ import { RUNTIME_PATH } from "./bundle.ts";
 import { readProjectFile, UnsafePathError } from "./fsx.ts";
 import { hashContent } from "./hash.ts";
 import type { Manifest, MergedEntry } from "./manifest.ts";
-import { merge } from "./merge.ts";
+import { type MergeOp, merge } from "./merge.ts";
 
 // One thing that is wrong, and the one thing to do about it.
 export interface Finding {
@@ -25,6 +25,13 @@ function readText(root: string, path: string): { text: string | null; why: strin
   }
 }
 
+// Which of DOGGO Stack's entries in a file a finding is about, as a person finds it there (S-035).
+function partName(op: MergeOp): string {
+  if (op.format === "block") return `the block ${op.id}`;
+  const where = op.pointer.join(".");
+  return typeof op.value === "string" ? `${JSON.stringify(op.value)} in ${where}` : `the one in ${where}`;
+}
+
 function checkMerged(root: string, entry: MergedEntry): Finding[] {
   const { text, why } = readText(root, entry.path);
   if (why)
@@ -40,12 +47,12 @@ function checkMerged(root: string, entry: MergedEntry): Finding[] {
     const result = merge(text, part.op);
     if (result.status === "added")
       findings.push({
-        text: `DOGGO Stack's entry is missing from ${entry.path}`,
+        text: `DOGGO Stack's entry is missing from ${entry.path}: ${partName(part.op)}`,
         next: 'Run "doggo-stack init" to add it again.',
       });
     else if (result.status === "modified")
       findings.push({
-        text: `DOGGO Stack's entry in ${entry.path} was changed`,
+        text: `DOGGO Stack's entry in ${entry.path} was changed: ${partName(part.op)}`,
         next: 'It is left as it is, by uninstall too. To get DOGGO Stack\'s entry back, delete the changed one and run "doggo-stack init".',
       });
     else if (result.status === "blocked")

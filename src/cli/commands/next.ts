@@ -2,9 +2,9 @@
 // can ask it at any time, and the same files always give the same answer (TD-08).
 
 import type { RunMode } from "../../core/config.ts";
-import { type Action, type Goal, readRouterState, route } from "../../core/router.ts";
-import { agentSettings } from "../adapters.ts";
+import { type Action, type Goal, route } from "../../core/router.ts";
 import { EXIT, type Io, UsageError } from "../io.ts";
+import { routerState } from "../unattended.ts";
 import { findProject } from "./shared.ts";
 import { STORY_ID } from "./story-shared.ts";
 
@@ -99,7 +99,7 @@ export function next(args: string[], io: Io): number {
   const given = nextArgs(args);
   const found = findProject(io, "next");
   if (!found) return EXIT.failed;
-  const state = readRouterState(found.root, agentSettings);
+  const state = routerState(found.root);
   // While a loop is armed, its mode and its goal apply unless others are given (TD-34 item 2).
   const armed = state.loop.state === "armed" ? state.loop : null;
   const mode = given.mode ?? armed?.mode ?? "hitl";
