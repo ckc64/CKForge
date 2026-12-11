@@ -24,6 +24,7 @@ As a developer I want to take a story through every phase with the CLI alone so 
 ## Notes
 - Milestone M2. Covers exit criterion 5.
 - Release criteria 3 and 13 in MVP_SCOPE.md. This path is also how a person finishes a story when no agent is available.
+- Built on 2026-12-11, as tests only: every command it takes was there already. AC-1 lists the review after the sign off, but `next` names the review first, so that a person signs off the code as it ends (TD-47 item 71), and the test follows `next`. A feature without red is refused at `story verify` already, before `story done`. Red's evidence is bound to the code before it was written, so after Done only its fingerprint differs, which `done` allows for red. It stays Approved until the founder takes a story through by hand for AC-5.
 
 <!-- doggo-stack:record:start -->
 <!-- written by the CLI at Done. Do not edit. -->
