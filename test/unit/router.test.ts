@@ -50,6 +50,7 @@ function state(stories: StoryState[], extra: Partial<RouterState> = {}): RouterS
     gates: { count: 2, approved: true },
     started: null,
     fixesLeft: null,
+    unguarded: null,
     ...extra,
   };
 }
@@ -496,6 +497,30 @@ test("S-023 AC-4: every plan carries the command a person can run too, in both m
       assert.equal(plan.action, "plan");
       assert.equal(plan.command, 'doggo-stack story new "<title>"');
     }
+});
+
+test("S-035: while an unattended run is armed, hooks that are not in place stop it, and a run with a person in it goes on", () => {
+  const unguarded = "DOGGO Stack's entry is missing from a settings file. Put it back.";
+  const unattended = (stopped: LoopStopped | null = null): RouterState["loop"] => ({
+    state: "armed",
+    mode: "unattended",
+    goal: { kind: "story", story: "S-001" },
+    story: "S-001",
+    stopped,
+  });
+  const stop = route({ ...started(), loop: unattended(), unguarded }, { kind: "project" }, "unattended");
+  assert.equal(stop.action, "stop");
+  assert.equal(stop.story, "S-001");
+  assert.equal(
+    stop.reason,
+    `The unattended run relies on DOGGO Stack's hooks, and they are not all in place. ${unguarded}`,
+  );
+  assert.equal(stop.command, "doggo-stack loop pause");
+  // A limit that was reached first is the reason given.
+  const limit = route({ ...started(), loop: unattended(TIME_UP), unguarded }, { kind: "project" }, "unattended");
+  assert.match(limit.reason, /^The loop's run has reached a limit\./);
+  assert.notEqual(route({ ...started(), loop: armed(), unguarded }, { kind: "project" }, "hitl").action, "stop");
+  assert.notEqual(route({ ...started(), loop: unattended() }, { kind: "project" }, "unattended").action, "stop");
 });
 
 test("S-017: while a loop is armed, finished and stop carry the command that disarms it, in both modes", () => {

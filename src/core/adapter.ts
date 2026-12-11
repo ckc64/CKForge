@@ -5,6 +5,7 @@
 // It never writes, records or removes anything. Core applies the plan, records it and reverses it,
 // so install and uninstall behave the same for every agent.
 import type { ToolCall, Verdict } from "./guard.ts";
+import type { Finding } from "./health.ts";
 import type { FileClass } from "./manifest.ts";
 import type { MergeOp } from "./merge.ts";
 import type { Permissions } from "./policy.ts";
@@ -65,6 +66,9 @@ export interface Adapter {
   // What DOGGO Stack cannot count on with this agent, which doctor says (S-031).
   caveats: string[];
   render(bundle: Bundle): FileOp[];
+  // What in the agent's own settings files in the project turns every hook off, which an unattended run refuses
+  // (S-035). It only reads. Settings outside the project are not its to read.
+  hooksOff(root: string): Finding[];
   translate(agentEvent: string): NeutralEvent | null;
   // The tool call in what the agent passes its hook before tool use. Null for a call the guard does not judge.
   toolCall(input: Record<string, unknown>): ToolCall | null;

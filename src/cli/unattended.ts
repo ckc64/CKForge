@@ -1,9 +1,15 @@
 // The preconditions of an unattended run (S-034, TD-35 item 1). `story start --loop --mode unattended` arms nothing
 // while one of them fails, and `doctor --unattended` reports the same list (S-036). A loop armed in human in the loop
 // mode does not ask them: a person is there.
+//
+// The hooks an unattended run relies on are checked again at `next` and at `story done` while it is armed (S-035).
+import { RUNTIME_PATH } from "../core/bundle.ts";
 import { standing } from "../core/capabilities.ts";
-import { uncommitted } from "../core/detect.ts";
-import { adapters } from "./adapters.ts";
+import { installState, uncommitted } from "../core/detect.ts";
+import { checkInstall } from "../core/health.ts";
+import { MANIFEST_PATH, readManifest } from "../core/manifest.ts";
+import { type RouterState, readRouterState } from "../core/router.ts";
+import { adapters, agentSettings } from "./adapters.ts";
 
 // Why an unattended run cannot start, and what a person does about it.
 export interface Refusal {
@@ -69,10 +75,58 @@ export function agentReady(): Refusal[] {
   return refusals;
 }
 
+// DOGGO Stack's hook entries, its permission rules and its runtime, as `doctor` checks them (TD-50 item 43), so the two
+// never disagree, and any of the agent's settings files in the project that turns every hook off (S-035). The other
+// files of the install are doctor's to report: a run does not rely on them to be guarded.
+export function hookProblems(root: string): Refusal[] {
+  const install = installState(root);
+  if (install.state === "none")
+    return [{ reason: "DOGGO Stack is not installed here, so none of its hooks are", todo: 'Run "doggo-stack init".' }];
+  if (install.state === "newer")
+    return [{ reason: install.why.replace(/\.$/, ""), todo: "Use that newer DOGGO Stack here." }];
+  const manifest = install.state === "unreadable" ? null : readManifest(root);
+  if (!manifest)
+    return [
+      {
+        reason: `the manifest at ${MANIFEST_PATH} cannot be read, so DOGGO Stack's hooks cannot be checked`,
+        todo: 'Run "doggo-stack doctor --repair". It rebuilds the manifest.',
+      },
+    ];
+  const settings = new Set(agentSettings);
+  const relied = manifest.entries.filter(
+    (entry) => entry.path === RUNTIME_PATH || (entry.class === "merged" && settings.has(entry.path)),
+  );
+  const findings = [
+    ...checkInstall(root, { ...manifest, entries: relied }),
+    ...adapters.flatMap((adapter) => adapter.hooksOff(root)),
+  ];
+  return findings.map((finding) => ({ reason: finding.text, todo: finding.next }));
+}
+
 // Every precondition this module checks that fails, in the order a person would see to them.
 export function unattendedRefusals(root: string): Refusal[] {
   const tree = cleanTree(root);
-  return [...(tree ? [tree] : []), ...agentReady()];
+  return [...(tree ? [tree] : []), ...agentReady(), ...hookProblems(root)];
+}
+
+// The router's state, with the hook check while an unattended run is armed and still going (S-035): `next`, the
+// stop gate and `status` all answer from it, so they agree. Core reads no agent's settings, so the check is made here.
+export function routerState(root: string): RouterState {
+  const state = readRouterState(root, agentSettings);
+  if (state.loop.state !== "armed" || state.loop.mode !== "unattended" || state.loop.stopped) return state;
+  const problems = hookProblems(root);
+  return problems.length > 0 ? { ...state, unguarded: refusalText(problems) } : state;
+}
+
+// What `story start --loop` and `story done` print in human in the loop mode, where a person is watching and the
+// CLI checks Done whatever the hooks do, so the hooks' problems are a warning (TD-51 item 4).
+export function hookWarning(problems: Refusal[]): string[] {
+  if (problems.length === 0) return [];
+  return [
+    "Warning: DOGGO Stack's hooks are not all in place, so this run is not guarded as it should be:",
+    ...problems.map((problem) => `  - ${refusalText([problem])}`),
+    'Run "doggo-stack doctor" to see the install as a whole. An unattended run would refuse to start or go on.',
+  ];
 }
 
 export const refusalText = (refusals: Refusal[]) =>

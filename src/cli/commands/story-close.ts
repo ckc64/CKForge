@@ -32,6 +32,7 @@ import { checkpointOf, findStory, LedgerError, type StoryFile } from "../../core
 import { setRecord, setStatus, specHash } from "../../core/story.ts";
 import { agentSettings } from "../adapters.ts";
 import { EXIT, type Io, saidYes, UsageError } from "../io.ts";
+import { hookProblems, hookWarning, refusalText } from "../unattended.ts";
 import { doneInLoop, runGoesOn } from "./loop.ts";
 import { needsPerson, projectRoot, reportRecovery } from "./shared.ts";
 import { blockedWhy, requireApproval, storyArgs } from "./story-shared.ts";
@@ -336,13 +337,21 @@ export function storyDone(args: string[], io: Io): number {
       io.out(`${id} is Done already. Nothing to do.`);
       return EXIT.ok;
     }
-    runGoesOn(root, "story done");
+    const run = runGoesOn(root, "story done");
+    // While a loop is armed, the hooks it relies on are checked: an unattended run closes nothing without them, and
+    // in human in the loop mode a person is told (S-035).
+    const problems = run ? hookProblems(root) : [];
+    if (run?.mode === "unattended" && problems.length > 0)
+      throw new LedgerError(
+        `${id} is not closed: an unattended run is armed, and it relies on DOGGO Stack's hooks, which are not all in place. ${refusalText(problems)}`,
+      );
     const { file, checkpoint, gates } = inProgress(root, id, "be Done");
     if (checkpoint.blocked) throw new LedgerError(blockedWhy(id, checkpoint));
     const { input, now } = readDoneInput(root, file.story, checkpoint.start, gates, agentSettings, {
       useCache: false,
     });
     const verdict = judgeDone(input);
+    for (const line of hookWarning(problems)) io.err(line);
     if (verdict.problems.length > 0) {
       io.err(`doggo-stack story done: ${id} cannot be Done yet.`);
       for (const problem of verdict.problems) io.err(`  - ${problem.text}`);

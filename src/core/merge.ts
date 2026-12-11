@@ -109,7 +109,7 @@ function sameJson(a: unknown, b: unknown): boolean {
 }
 
 // The data in a JSON text, or undefined when it does not parse.
-function dataOf(text: string): unknown {
+export function dataOf(text: string): unknown {
   const root = parseJson(text);
   return root ? getNodeValue(root) : undefined;
 }

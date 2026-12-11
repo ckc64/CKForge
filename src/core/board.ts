@@ -6,15 +6,7 @@ import { judgeDone, STEPS, type Step } from "./closing.ts";
 import type { RunMode } from "./config.ts";
 import { bindingsNow, type EvidenceRead, readEvidence } from "./evidence.ts";
 import { takeFingerprint } from "./fingerprint.ts";
-import {
-  type Action,
-  type Goal,
-  type RouterState,
-  readRouterState,
-  route,
-  type StoryState,
-  sentence,
-} from "./router.ts";
+import { type Action, type Goal, type RouterState, route, type StoryState, sentence } from "./router.ts";
 import type { Story } from "./story.ts";
 
 // Where a story stands. A started story's phase is the step that stands first between it and Done, as the router
@@ -95,9 +87,9 @@ export interface BoardInput {
   projectGate: EvidenceRead;
 }
 
-// Reads what the board needs. Like `next`, it writes nothing and takes no lock (TD-47 item 76).
-export function readBoard(root: string, agentSettings: readonly string[]): BoardInput {
-  const state = readRouterState(root, agentSettings);
+// Reads what the board needs, beside the router's state, which the CLI reads as `next` does. Like `next`, it writes
+// nothing and takes no lock (TD-47 item 76).
+export function readBoard(root: string, state: RouterState): BoardInput {
   const quiet = state.interrupted !== null || state.started !== null || state.broken || state.damaged;
   const projectGate: EvidenceRead = quiet
     ? { state: "missing" }
