@@ -26,6 +26,7 @@ As a developer I want one command in Claude Code that takes a story or a feature
 - Milestone M3a.
 - TD-48 item 3, TD-34, TD-41 item 2, FR-501, FR-502, FR-512 and ARCHITECTURE section 6.
 - AC-6 was moved here from S-019 AC-5 on 2026-12-11, at the founder's request: the founder will use DOGGO Stack through its skills, not by typing CLI commands.
+- Built on 2026-12-11. What was settled while building it is in TD-50 items 27 to 30. For AC-5 the CLI's help now shows `--mode <mode>` without its values. AC-6 is signed off with the other manual criteria at the end of M3a (TD-49 item 8).
 
 <!-- doggo-stack:record:start -->
 <!-- written by the CLI at Done. Do not edit. -->

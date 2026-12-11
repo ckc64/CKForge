@@ -297,3 +297,43 @@ test("S-026 AC-4: a review of the started story is recorded with story review, f
   assert.match(WATCHDOG, /`doggo-stack story review <id> --clean`/);
   assert.match(WATCHDOG, /anything else is shown, and not recorded/i);
 });
+
+// ---------------------------------------------------------------- S-027: /unleash
+
+const UNLEASH = content["skills/unleash/SKILL.md"] ?? "";
+
+test("S-027 AC-1: /unleash arms a loop, then asks next, takes its one action, asks again, and ends saying how", () => {
+  assert.match(UNLEASH, /`doggo-stack story start <id> --loop`/);
+  assert.match(UNLEASH, /`doggo-stack next --json`/);
+  assert.match(UNLEASH, /the one action/i);
+  for (const end of ["Done", "Blocked", "Waiting", "Budget"]) assert.match(UNLEASH, new RegExp(`\\*\\*${end}:\\*\\*`));
+});
+
+test("S-027 AC-2: a person's commands appear only as commands for the person, who runs them", () => {
+  const personal = /doggo-stack (story (approve|signoff|unblock)|gate (approve|baseline))/;
+  for (const line of UNLEASH.split("\n")) if (personal.test(line)) assert.match(line, /person/i, line);
+  for (const action of ["approve-gates", "approve", "unblock", "signoff"])
+    assert.match(UNLEASH, new RegExp(`\\| [^|]*\`${action}\`[^|]*\\| Give the person`), action);
+  assert.match(UNLEASH, /Never run it yourself/);
+});
+
+test("S-027 AC-3: /unleash hands over to /chew, /dig, watchdog and /stay", () => {
+  assert.match(UNLEASH, /\| `plan` \| Hand over to `\/chew`/);
+  assert.match(UNLEASH, /\| `fix` \| After a failed gate, hand over to `\/dig`/);
+  assert.match(UNLEASH, /\| `review` \| [^|]*`watchdog` subagent/);
+  assert.match(UNLEASH, /hand over to `\/stay`/);
+  assert.match(UNLEASH, /100,000 tokens/);
+});
+
+test("S-027 AC-4: the story's tests are written and seen failing with gate --red before its code", () => {
+  assert.match(UNLEASH, /\| `red` \| Write the story's tests[^|]*`doggo-stack gate --red`[^|]*fail[^|]*before/);
+});
+
+test("S-027 AC-5: the mode is hitl by default, and no description, argument hint or help offers unattended mode", () => {
+  for (const key of Object.keys(content).filter((name) => /^(skills\/[^/]+\/SKILL|agents\/[^/]+)\.md$/.test(name))) {
+    const { data } = frontMatter(content[key] ?? "");
+    assert.doesNotMatch(`${data.description ?? ""} ${data["argument-hint"] ?? ""}`, /unattended/i, key);
+  }
+  assert.doesNotMatch(USAGE, /unattended/i);
+  assert.match(UNLEASH, /with none, it is `hitl`/);
+});

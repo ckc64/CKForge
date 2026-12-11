@@ -1486,6 +1486,10 @@ None ships in v0.1, and TD-16 stands: an integration is an optional descriptor. 
 24. **The reviewer finds a story's changes from the time it started,** `start.at` in its checkpoint, with `git log --since` for what was committed and `git diff` for what was not. No command was added for it.
 25. **`/watchdog` starts the subagent itself, and is not a forked skill.** A skill with `context: fork` hands its text to the subagent, which does not see the conversation, so nothing would be left in the main context to record the review through the CLI.
 26. **The skill and the subagent share the name `watchdog`.** Claude Code's documentation says nothing of a skill and a subagent with one name. Smoke scenario A (S-032) uses both, and if they clash the subagent is renamed, as the story's notes say.
+27. **The CLI's help shows `--mode <mode>` without listing its values,** so that no help offers unattended mode before M3b (TD-41 item 2, S-027 AC-5). The option is unchanged, and the smoke scenarios use it.
+28. **`/unleash` arms the loop at the first `start` that `next` names,** with `--loop`, and `--feature` or `--mode` as the goal and the mode need. Later starts in a feature run `next`'s own command, since the armed run moves on to the story it starts.
+29. **`/unleash` takes each action from a table keyed by `next`'s action names,** which are stable (TD-48 item 7). For a person's action it gives the person `next`'s own command, so the skill names none of those commands itself, and a content test checks that any it did name would be for the person.
+30. **A run ends in one of four words, Done, Blocked, Waiting or Budget,** which `/unleash` says with what is left. They come from `finished`, from `stop` or a blocked story, from a person's action or `wait`, and from `/stay` at the context budget.
 
 **Alternatives.**
 
