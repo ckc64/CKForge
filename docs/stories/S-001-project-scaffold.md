@@ -6,7 +6,7 @@ feature: installer
 after: []
 priority: 1
 tests: [test/unit/package.test.ts, test/e2e/build.test.ts]
-status: Approved
+status: Done
 ---
 
 ## Story
@@ -26,6 +26,7 @@ As the maintainer I want a repo that builds, tests and packs from the first comm
 - Type `chore`, so observed red is not required (TD-27).
 - The one lint and format tool is chosen here (TD-42).
 - Nothing is published. The package stays private until a release is approved.
+- AC-5 signed off by the founder on 2026-12-11, on the CI workflow and its run on main at 780235f: the four required jobs passed, and the Windows job failed without failing the run.
 
 <!-- doggo-stack:record:start -->
 <!-- written by the CLI at Done. Do not edit. -->

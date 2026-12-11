@@ -2,7 +2,7 @@
 
 | | |
 |---|---|
-| Status | Updated 2026-12-11. M1 is merged into `main`, and the founder approved M2's stories. On 2026-12-10 the founder renamed the product DOGGO Stack (TD-48). On 2026-12-11 the founder answered the check left from OQ-16: the reference loop's router cases are not ported. Waiting for the founder: three questions. None of them holds up M2. |
+| Status | Updated 2026-12-11. M1 and M2 are merged into `main`. On 2026-12-10 the founder renamed the product DOGGO Stack (TD-48). On 2026-12-11 the founder answered the check left from OQ-16: the reference loop's router cases are not ported, and M3a's skills are written fresh. On 2026-12-11 the founder also chose the licence's copyright holder (OQ-33) and when to secure the npm name (OQ-34). Waiting for the founder: one check, the trademark search (OQ-37), before the first publish. |
 | Related | [TECHNICAL_DECISIONS.md](TECHNICAL_DECISIONS.md), [ROADMAP.md](ROADMAP.md) |
 
 The rule for who decides what is at the top of [TECHNICAL_DECISIONS.md](TECHNICAL_DECISIONS.md). In short: the CTO decides technical questions and records them. The founder decides vision, scope, legal and financial matters, releases and destructive operations.
@@ -11,8 +11,8 @@ Where the 37 questions stand:
 
 | | Count | Where |
 |---|---|---|
-| Waiting for the founder | 3 | Section 1 |
-| Decided by the founder | 9, the go ahead for M1 and M2, and the name. OQ-16's last check was answered on 2026-12-11 | Section 2 |
+| Waiting for the founder | 1 | Section 1 |
+| Decided by the founder | 11, the go ahead for M1 and M2, and the name. OQ-16's last checks were answered on 2026-12-11 | Section 2 |
 | Decided by the CTO | 22 | Section 3 |
 | Turned into scheduled tests | 3 | Section 4 |
 
@@ -24,21 +24,7 @@ Question ids are stable and are never reused.
 
 | Item | Why it is yours | Needed by | Blocks |
 |---|---|---|---|
-| OQ-33. The name on the licence's copyright line | Legal | Before release, or before OQ-34's alpha | M5 |
-| OQ-34. Whether to secure the npm name before v0.1.0 | Publishing | Now | Nothing |
 | OQ-37. A trademark check on the name | Legal | Before the first publish | The first publish |
-
-### OQ-33. The name on the licence's copyright line
-
-The MIT licence names a copyright holder. I do not want to guess your legal name or choose a company name for you.
-
-**Recommendation.** The name on your GitHub account. Tell me if it should be your full name or a company.
-
-### OQ-34. Whether to secure the npm name before v0.1.0
-
-`doggo-stack` was free on the public registry on 2026-12-10, when the product took the name, but a free name is not a reserved one. Someone else could take it before the release. The shorter names are gone: `doggo` and `doggo-cli` both belong to unrelated packages, and both install a command called `doggo` (TD-48).
-
-**Recommendation.** Do not publish an empty placeholder, which the registry discourages. Publish a first alpha now that `init` and `uninstall` really work, as they have since M1. That is a publish, so it needs your approval at that point. The package carries the licence, so OQ-33 is needed first, and the name is best checked first too (OQ-37).
 
 ### OQ-37. A trademark check on the name
 
@@ -64,7 +50,7 @@ On 2026-12-10 the founder accepted the CTO's recommendation on each of these and
 |---|---|---|
 | OQ-14 | Approve the v0.1 scope | Approved, with one addition: skills can run unattended or with a human in the loop. The design is in TD-34. |
 | OQ-08 | The meaning of "Goal Loop" | Confirmed as defined in ARCHITECTURE.md section 6: one story is the goal, and the loop routes from disk, acts, records and routes again. Unattended running is wanted in v0.1. |
-| OQ-16 | Reuse of the reference loop's content | Yes, in generalised form. The project stays unnamed. If that project is client work, checking that its tooling may be reused remains with the founder. On 2026-12-11 the founder answered that check: its router tests are not ported. S-016's cases are written from DOGGO Stack's own design, and S-016 AC-2 and M2 exit criterion 2 say so. Whether the answer covers adapting its skills in M3a is asked before M3a's skills are written. |
+| OQ-16 | Reuse of the reference loop's content | Yes, in generalised form. The project stays unnamed. If that project is client work, checking that its tooling may be reused remains with the founder. On 2026-12-11 the founder answered that check: its router tests are not ported. S-016's cases are written from DOGGO Stack's own design, and S-016 AC-2 and M2 exit criterion 2 say so. Asked the same day about M3a, the founder chose that its skills are also written fresh from DOGGO Stack's own design, and are not adapted from that project's. Nothing more is taken from it. |
 | OQ-21 | Audience and business intent | Open source, solo builder first, no commercial plan in v0.1. |
 | OQ-02 | Licence and visibility | MIT. Public from v0.1.0. |
 | OQ-23 | Spend cap for scenario tests | A small fixed cap per run. The CTO set it at 3 US dollars per scenario, so at most 12 per release run. The founder can change the number at any time. |
@@ -73,6 +59,8 @@ On 2026-12-10 the founder accepted the CTO's recommendation on each of these and
 | OQ-36 | Should a goal be a group of stories again, as in the original brief? | Yes, in the light form recommended: optional `feature` and `points` on a story, a feature as the loop's goal, progress per feature (TD-43). |
 | The go ahead | Start of implementation | Given on 2026-12-10 by approving the nine M1 stories. The planning documents were committed first. Nothing is published. |
 | The go ahead for M2 | Start of M2 | Given on 2026-12-10 by approving the ten M2 stories, S-010 to S-019, after M1 was merged (TD-46). |
+| OQ-33 | The name on the licence's copyright line | CkC64, the name on the founder's GitHub account. Chosen on 2026-12-11. LICENSE carries it. |
+| OQ-34 | Whether to secure the npm name before v0.1.0 | After the trademark check (OQ-37): then the CTO prepares a first alpha, and the founder approves the publish itself. Chosen on 2026-12-11. Until then the name is not reserved, and the package stays private. |
 | The name | What the product is called | DOGGO Stack, with `doggo-stack` for the package, the command and the GitHub repository. Decided on 2026-12-10, after `doggo` alone turned out to be taken. The commands `/unleash` and `/doghouse` come from the founder's brief for the rename (TD-48). |
 
 ---
@@ -145,7 +133,7 @@ Other checks on the roadmap that are not open questions:
 - Done on 2026-12-10: the hands on check of GSD Core and `bmad-loop`. It also covered how GSD Core reads test reports and how its guards block. The result, and what is borrowed, is in TD-21.
 - In M3b: confirm by recorded runs which mechanism refuses approval class commands in each permission mode, and do not arm the loop where none does (TD-35).
 - In M4: review the default limits of an unattended run against real runs (TD-35).
-- Before M3a's skills are written: ask the founder whether the answer to OQ-16 on 2026-12-11, not to port the reference loop's router tests, also covers adapting its skills. Until then nothing more is taken from that project.
+- Done on 2026-12-11: the founder answered that M3a's skills are written fresh from DOGGO Stack's own design, not adapted from the reference loop's (OQ-16).
 - In M3a: the guard hook blocks the agent's edits to both of its settings files. Claude Code has git ignore `.claude/settings.local.json`, which leaves it outside the fingerprint, so `story done` cannot list a change to it (TD-47 item 64).
 - In M3a: decide whether the guard hook refuses an agent's `loop pause` and `story start --loop` while a run is armed. Without that, an agent that disarms and arms again gets a new clock and a new story count. The limits that block a story are not stepped over that way, since only a person unblocks (TD-47 item 80).
 - In M3a: the stop gate lets a session end on `stop` and `finished`, and the hooks check the loop's limits as the commands do (TD-47 items 83 and 84).

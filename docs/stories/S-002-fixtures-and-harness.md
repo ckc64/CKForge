@@ -6,7 +6,7 @@ feature: installer
 after: [S-001]
 priority: 1
 tests: [test/e2e/fixtures.test.ts]
-status: Approved
+status: Done
 ---
 
 ## Story
@@ -24,6 +24,7 @@ As the maintainer I want every kind of repo DOGGO Stack will meet as a fixture I
 ## Notes
 - Milestone M1. Serves exit criteria 2, 5, 7 and 12.
 - The fixture list is in TD-41.
+- AC-5 signed off by the founder on 2026-12-11, on a summary of the seven fixtures in test/helpers/fixtures.ts, and a search of test/, src/ and content/ that found no name of a real project.
 
 <!-- doggo-stack:record:start -->
 <!-- written by the CLI at Done. Do not edit. -->

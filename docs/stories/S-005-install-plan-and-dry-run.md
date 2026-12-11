@@ -6,7 +6,7 @@ feature: installer
 after: [S-004]
 priority: 1
 tests: [test/unit/detect.test.ts, test/unit/plan.test.ts, test/unit/boundaries.test.ts, test/e2e/init-dry-run.test.ts]
-status: Approved
+status: Done
 ---
 
 ## Story
@@ -25,6 +25,7 @@ As a developer I want to see exactly what DOGGO Stack would write before it writ
 ## Notes
 - Milestone M1. Covers exit criteria 1 and 16.
 - TD-20 (git is required) and TD-40 (the adapter contract).
+- AC-6 signed off by the founder on 2026-12-11, on the plan that `init --dry-run` printed for a project that already uses Claude Code, and its lines for a config of the user's own (skip) and a file of the user's own at a managed path (STOP).
 
 <!-- doggo-stack:record:start -->
 <!-- written by the CLI at Done. Do not edit. -->
