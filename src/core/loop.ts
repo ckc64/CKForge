@@ -59,7 +59,7 @@ export interface Loop {
   goal: LoopGoal;
   // When it was armed, as an ISO timestamp. The time limit counts from here.
   armedAt: string;
-  // The story the run works on, or the last one it worked on. Null until it starts one.
+  // The story the run works on. Null until it starts one, and again once that one is Done, until the next starts.
   story: string | null;
   // The hash of every file when the story's part of the run began, to count the files changed since. Null between
   // stories.

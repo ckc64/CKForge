@@ -127,6 +127,8 @@ test("AC-1: while a loop is armed, a story outside its goal does not start, and 
   assert.equal(done.status, 0, done.stderr);
   const between = loopFile(root) as Record<string, unknown>;
   assert.deepEqual(between.done, ["S-001"]);
+  // Between stories the run is on none, so nothing names the story that is Done as the one it is on.
+  assert.equal(between.story, null);
   assert.equal(between.base, null);
   assert.equal(between.ended, null);
   assert.equal(nextJson(root).action, "start");
