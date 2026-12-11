@@ -28,7 +28,14 @@ export const APP = {
   ".gitignore": "node_modules/\n",
 };
 
-export const story = (fields: { type: string; title: string; tests: string; story: string; criteria: string[] }) =>
+// A story's text. A criterion is checked by a test, unless it is given with "manual".
+export const story = (fields: {
+  type: string;
+  title: string;
+  tests: string;
+  story: string;
+  criteria: (string | [string, "manual"])[];
+}) =>
   [
     "---",
     "id: S-001",
@@ -46,7 +53,11 @@ export const story = (fields: { type: string; title: string; tests: string; stor
     "## Acceptance criteria",
     "| ID | Criterion | Verified by |",
     "|---|---|---|",
-    ...fields.criteria.map((text, index) => `| AC-${index + 1} | ${text} | test |`),
+    ...fields.criteria.map((criterion, index) =>
+      typeof criterion === "string"
+        ? `| AC-${index + 1} | ${criterion} | test |`
+        : `| AC-${index + 1} | ${criterion[0]} | manual |`,
+    ),
     "",
     "## Notes",
     "- Nothing yet.",
@@ -65,8 +76,14 @@ export const GOODBYE = story({
 });
 
 // A fresh project with DOGGO Stack installed, its gates approved, and one approved story, all committed, as a person
-// would leave it before starting the loop.
-export async function scenarioProject(t: { after(fn: () => void): void }, gates: object[], text: string) {
+// would leave it before starting the loop. With no story, the project has only what `files` adds, such as an idea
+// written down, and the loop's first action is to plan.
+export async function scenarioProject(
+  t: { after(fn: () => void): void },
+  gates: object[],
+  text: string | null,
+  files: Record<string, string> = {},
+) {
   // A login that could bill stops the scenario here, before there is a project to leave behind.
   requireSubscription();
   const root = realpathSync(mkdtempSync(join(tmpdir(), "doggo-scenario-")));
@@ -74,7 +91,7 @@ export async function scenarioProject(t: { after(fn: () => void): void }, gates:
   t.after(() => {
     if (passed) rmSync(root, { recursive: true, force: true });
   });
-  writeFiles(root, APP);
+  writeFiles(root, { ...APP, ...files });
   git(root, "init", "-q", "-b", "main");
   const init = runCli(root, ["init", "--yes"]);
   assert.equal(init.status, 0, init.stdout + init.stderr);
@@ -82,13 +99,15 @@ export async function scenarioProject(t: { after(fn: () => void): void }, gates:
   writeFiles(root, { [CONFIG]: `${JSON.stringify({ ...config, gates }, null, 2)}\n` });
   const gatesApproved = await atTerminal(root, ["gate", "approve"], ["y"]);
   assert.equal(gatesApproved.status, 0, gatesApproved.stdout + gatesApproved.stderr);
-  writeFiles(root, { "docs/stories/S-001-the-story.md": text });
-  const approved = await atTerminal(root, ["story", "approve", "S-001"], ["y"]);
-  assert.equal(approved.status, 0, approved.stdout + approved.stderr);
+  if (text !== null) {
+    writeFiles(root, { "docs/stories/S-001-the-story.md": text });
+    const approved = await atTerminal(root, ["story", "approve", "S-001"], ["y"]);
+    assert.equal(approved.status, 0, approved.stdout + approved.stderr);
+  }
   git(root, "add", "-A");
   git(root, "-c", "user.name=Scenario", "-c", "user.email=scenario@example.invalid", "commit", "-q", "-m", "start");
   const next = JSON.parse(runCli(root, ["next", "--json"]).stdout) as { action: string };
-  assert.equal(next.action, "start", "the project is ready for the loop");
+  assert.equal(next.action, text === null ? "plan" : "start", "the project is ready for the loop");
   return { root, passed: () => (passed = true) };
 }
 
