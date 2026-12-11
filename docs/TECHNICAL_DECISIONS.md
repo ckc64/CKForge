@@ -1507,6 +1507,10 @@ None ships in v0.1, and TD-16 stands: an integration is an optional descriptor. 
 45. **In human in the loop mode, a stop that asks the person something ends.** That is how `/unleash` asks before going on (TD-34), and in Claude Code a question in a message ends the turn. A stop whose last message ends with a question mark, or whose words are not known, is let through. A stop that just stops, with an action of the agent's left, is held, and told to ask before it goes on. In unattended mode a stop is held whenever the agent has an action left. Claude Code gives the last message as `last_assistant_message`.
 46. **A held stop's reason is 100 tokens at most:** the action and its story, its command, what to do, cut to fit, and how to end the run, `doggo-stack loop pause`. The agent's own limit on continuations in a row is left as it is, and `stop_hook_active` is not read, since that limit already counts them.
 47. **The stop gate fails open.** An error of its own, a loop record or config that cannot be read, or a goal the router refuses all let the session end. It runs in about 50 ms on a fixture.
+48. **The capability table comes from Claude Code's changelog.** Each capability has the earliest version whose changelog entry adds it, or shows it already there. Where no entry says, the version is left empty and `doctor` says it is not on record, rather than a guess that would warn people who are fine. The lines behind each, read on 2026-12-11: hooks, "Released hooks" (1.0.38). `$CLAUDE_PROJECT_DIR` in hook commands (1.0.58). A hook's permission decision, "Exposed PermissionDecision to hooks (including ask)" (1.0.59). The session start hook (1.0.62). Subagents (1.0.60). Skills (2.0.20). Rule files in `.claude/rules` (2.0.64). Hooks in a subagent's front matter (2.1.0). Permission rules: ask rules arrived in 1.0.72 and `*` anywhere in a rule in 2.1.0, which the policy's rules use, so 2.1.0. `last_assistant_message` (2.1.47). A stop hook that holds the stop back: no entry adds it, and the earliest that shows it is 2.1.78, "stop hooks that re-fed blocking errors to the model".
+49. **`doctor` asks the agent its version, and nothing else.** The adapter runs `claude --version` with a five second limit, through a shell only on Windows, where Claude Code may be a `.cmd` file. No feature is probed (TD-40 item 6). Only `doctor` asks, so init and the hooks pay nothing for it.
+50. **The table is printed on every `doctor` run, installed or not**, so it can be checked before init. A capability the version lacks is a warning line with what happens without it. It is never a finding and never changes the exit status, in any mode, until M3b refuses an unattended run that lacks one. When the version cannot be found, the table is printed with the versions needed.
+51. **What DOGGO Stack cannot count on with an agent is the adapter's to say,** as a list of caveats `doctor` prints. Claude Code's has one: in the bypass permission mode the hooks may not run, until S-033 shows otherwise (TD-33).
 
 **Alternatives.**
 
@@ -1521,6 +1525,8 @@ None ships in v0.1, and TD-16 stands: an integration is an optional descriptor. 
 | A reviewer with no Bash | It could not see what changed, unless the main context passed it the whole diff. |
 | The policy as raw permission rules in the config | Each rule would need the guard to understand it too. Names keep the two layers the same. |
 | One merged entry holding all the rules | A settings list holds strings, so an entry of ours cannot be one value. A new merge format would have to find, add and take out a set of strings, for no gain over one entry each. |
+| Probing Claude Code for each capability | Rejected in TD-40 item 6. A feature cannot be seen without starting a session. |
+| A version guessed for a capability with no changelog entry | A guess too high warns people who are fine, and one too low misses people who are not. Empty says what is known. |
 
 **Cost.** None beyond S-021.
 

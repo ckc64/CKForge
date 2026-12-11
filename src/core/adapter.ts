@@ -40,10 +40,17 @@ export interface AgentSetup {
   paths: string[];
 }
 
-// Something DOGGO Stack relies on, and the lowest agent version known to have it.
+// Something DOGGO Stack relies on, and the lowest agent version known to have it (TD-40 item 6).
 export interface Capability {
+  // A short, fixed name, for tests and for the checks an unattended run will make (M3b).
+  id: string;
+  // What the agent can do, in a few words.
   name: string;
-  since: string;
+  // The lowest version on record as having it. Null when no record says: never a guess.
+  since: string | null;
+  // What DOGGO Stack uses it for, and what happens without it.
+  use: string;
+  without: string;
 }
 
 export interface Adapter {
@@ -53,6 +60,10 @@ export interface Adapter {
   settings: string[];
   detect(root: string): AgentSetup;
   capabilities(): Capability[];
+  // The installed agent's version. Null when the agent cannot be found, or does not say.
+  version(): string | null;
+  // What DOGGO Stack cannot count on with this agent, which doctor says (S-031).
+  caveats: string[];
   render(bundle: Bundle): FileOp[];
   translate(agentEvent: string): NeutralEvent | null;
   // The tool call in what the agent passes its hook before tool use. Null for a call the guard does not judge.

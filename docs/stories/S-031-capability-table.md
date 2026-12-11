@@ -23,6 +23,7 @@ As a developer I want to know which of the features DOGGO Stack uses my version 
 ## Notes
 - Milestone M3a. Covers exit criterion 9.
 - TD-40 items 1 and 6, TD-30, TD-33 and FR-809.
+- Built on 2026-12-11. What was settled while building it is in TD-50 items 48 to 51. Every version in the table is from Claude Code's changelog.
 
 <!-- doggo-stack:record:start -->
 <!-- written by the CLI at Done. Do not edit. -->

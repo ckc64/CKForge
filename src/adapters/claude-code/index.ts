@@ -5,6 +5,7 @@ import { join } from "node:path";
 import type { Adapter, Bundle, FileOp, NeutralEvent } from "../../core/adapter.ts";
 import type { ToolCall } from "../../core/guard.ts";
 import type { Permission } from "../../core/policy.ts";
+import { CAPABILITIES, CAVEATS, installedVersion } from "./capabilities.ts";
 
 const ID = "claude-code";
 
@@ -65,10 +66,12 @@ export const claudeCode: Adapter = {
     return { found: paths.length > 0, paths };
   },
 
-  // Filled in M3a, when the real hooks and skills exist to be checked against agent versions.
   capabilities() {
-    return [];
+    return CAPABILITIES;
   },
+
+  version: installedVersion,
+  caveats: CAVEATS,
 
   render(bundle) {
     const ops: FileOp[] = [];
