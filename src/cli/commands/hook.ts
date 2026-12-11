@@ -13,7 +13,9 @@ import { HANDOFF_PATH } from "../../core/handoff.ts";
 import { readLoop } from "../../core/loop.ts";
 import { MANIFEST_PATH } from "../../core/manifest.ts";
 import { POLICY_DEFAULTS } from "../../core/policy.ts";
-import { adapters } from "../adapters.ts";
+import { readRouterState, route } from "../../core/router.ts";
+import { holdReason } from "../../core/stop.ts";
+import { adapters, agentSettings } from "../adapters.ts";
 import { EXIT, type Io } from "../io.ts";
 import { BRIEF_TOKENS, briefText, projectBoard } from "./status.ts";
 
@@ -131,6 +133,19 @@ function toolBefore(adapter: Adapter, io: Io): string[] {
   return verdict ? [adapter.answer(verdict)] : [];
 }
 
+// The stop gate (S-030): silent unless a loop is armed. Then the router decides, from the files, as `next` does, the
+// loop's limits included. A stop is held back only while it names an action the agent can take.
+function turnStop(adapter: Adapter, io: Io): string[] {
+  const input = eventInput();
+  const root = installedRoot(io.cwd);
+  if (!root || readLoop(root).state !== "armed") return [];
+  const state = readRouterState(root, agentSettings);
+  if (state.loop.state !== "armed") return [];
+  const action = route(state, state.loop.goal, state.loop.mode);
+  const reason = holdReason(action, state.loop.mode, adapter.lastMessage(input));
+  return reason ? [adapter.holdStop(reason)] : [];
+}
+
 export function hook(args: string[], io: Io): number {
   const [agent = "", agentEvent = "", role = ""] = args;
   if (role === "reviewer") return reviewerGuard(agent, agentEvent, io);
@@ -139,7 +154,13 @@ export function hook(args: string[], io: Io): number {
     const event = adapter?.translate(agentEvent) ?? null;
     // Everything is worked out before anything is printed, so an error prints nothing at all.
     const lines =
-      event === "session.start" ? sessionStart(io) : event === "tool.before" && adapter ? toolBefore(adapter, io) : [];
+      event === "session.start"
+        ? sessionStart(io)
+        : event === "tool.before" && adapter
+          ? toolBefore(adapter, io)
+          : event === "turn.stop" && adapter
+            ? turnStop(adapter, io)
+            : [];
     for (const line of lines) io.out(line);
   } catch {
     // Fail open.

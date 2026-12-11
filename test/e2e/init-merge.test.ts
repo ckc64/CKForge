@@ -40,7 +40,7 @@ test("a hook entry is added to the user's settings, and their hooks, key order a
 
   const settings = JSON.parse(text);
   assert.deepEqual(Object.keys(settings), ["permissions", "hooks"]);
-  assert.deepEqual(Object.keys(settings.hooks), ["PreToolUse", "SessionStart"], "ours come after theirs");
+  assert.deepEqual(Object.keys(settings.hooks), ["PreToolUse", "SessionStart", "Stop"], "ours come after theirs");
   assert.deepEqual(Object.keys(settings.permissions), ["allow", "deny", "ask"]);
   assert.equal(settings.permissions.allow[0], "Bash(npm test:*)", "their rule stays first");
   assert.equal(settings.hooks.PreToolUse[0].hooks[0].command, "echo user-hook");
@@ -81,7 +81,7 @@ test("when neither file exists, each is created with only DOGGO Stack's entry", 
   );
   const settings = JSON.parse(read(root, SETTINGS));
   assert.deepEqual(Object.keys(settings), ["hooks", "permissions"]);
-  assert.deepEqual(Object.keys(settings.hooks), ["SessionStart", "PreToolUse"]);
+  assert.deepEqual(Object.keys(settings.hooks), ["SessionStart", "PreToolUse", "Stop"]);
   assert.equal(merged(root, IGNORE).created, true);
   assert.equal(merged(root, SETTINGS).created, true);
 });

@@ -58,7 +58,7 @@ When the run ends, say which end it is, and what is left:
 
 | Point | hitl | unattended |
 |---|---|---|
-| Between phases | Ask before going on | Go on |
+| Between phases | Ask before going on, and end your message with the question | Go on |
 | A choice with a recommended answer | Ask | Take it, and note it under "Loop assumptions" in the story's notes |
 | A person's action | Give the command and wait | `next` says `wait`: end the run, Waiting |
 | A story is Done | Ask whether to go on | Go on, within the loop's limits |

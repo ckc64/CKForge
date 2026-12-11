@@ -53,8 +53,8 @@ export function withoutParts(text: string, parts: { id: string; text: string; re
   return rest;
 }
 
-// Where the runtime's path appears in the settings: the two hook entries and the rule that allows it (S-029).
-export const RUNTIME_IN_SETTINGS = 3;
+// Where the runtime's path appears in the settings: the three hook entries and the rule that allows it (S-029, S-030).
+export const RUNTIME_IN_SETTINGS = 4;
 export const readManifestFile = (root: string) => JSON.parse(read(root, MANIFEST)) as Manifest;
 
 // A fixture with DOGGO Stack installed in it.

@@ -169,6 +169,15 @@ export const claudeCode: Adapter = {
     }
   },
 
+  lastMessage(input) {
+    return text(input.last_assistant_message);
+  },
+
+  // Claude Code's own way to keep a turn going. Its limit on continuations in a row stays in force (TD-13).
+  holdStop(reason) {
+    return JSON.stringify({ decision: "block", reason });
+  },
+
   // A decision on standard output, with exit code 0. The tool's input is never rewritten (TD-33).
   answer(verdict) {
     return JSON.stringify({
