@@ -263,11 +263,11 @@ test("S-031 AC-2: when Claude Code cannot be found, or does not say its version,
   }
 });
 
-test("S-031 AC-4: doctor says DOGGO Stack's feedback may be absent in the bypass permission mode", (t) => {
+test("S-031 AC-4, S-033 AC-1: doctor says what was seen of the guard in the bypass permission mode", (t) => {
   const root = installedRepo("node-agent", t);
   for (const env of [fakeClaude(t, "2.1.340 (Claude Code)"), fakeClaude(t, "", 1)])
     assert.match(
       doctorWith(root, env).stdout,
-      /^ {2}note +In Claude Code's bypass permission mode DOGGO Stack's hooks may not run/m,
+      /^ {2}note +In Claude Code's bypass permission mode, version 2\.1\.340 still ran DOGGO Stack's guard/m,
     );
 });

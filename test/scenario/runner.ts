@@ -13,9 +13,10 @@ export const SCENARIO_BUDGET_USD = 3;
 // The model of a run. Sonnet keeps a whole loop inside the cap. Set DOGGO_STACK_SCENARIO_MODEL to run another.
 export const scenarioModel = (): string => process.env.DOGGO_STACK_SCENARIO_MODEL || "sonnet";
 
-// Scenarios run only when asked for: "npm run scenarios", or DOGGO_STACK_SCENARIOS=1 for one of them.
+// Scenarios run only when asked for: "npm run scenarios", "npm run platform-checks" (S-033), or
+// DOGGO_STACK_SCENARIOS=1 for one of them.
 export const scenariosAsked = (env: NodeJS.ProcessEnv = process.env): boolean =>
-  env.npm_lifecycle_event === "scenarios" || env.DOGGO_STACK_SCENARIOS === "1";
+  ["scenarios", "platform-checks"].includes(env.npm_lifecycle_event ?? "") || env.DOGGO_STACK_SCENARIOS === "1";
 
 // Bash runs in Claude Code's sandbox, which keeps writes inside the fixture and needs no prompt, and nothing may run
 // outside it. The person's own settings, MCP servers and claude.ai connectors are not loaded, so their hooks, rules
@@ -30,6 +31,8 @@ export interface SessionOptions {
   model: string;
   // Tools taken away for this session, such as every tool for a session that may only answer.
   disallowedTools?: string[];
+  // The permission mode. Edits inside the project are accepted unless a check of the platform says otherwise (S-033).
+  permissionMode?: string;
 }
 
 // The command line of one headless session.
@@ -45,7 +48,7 @@ export function claudeArgs(prompt: string, options: SessionOptions): string[] {
     "--model",
     options.model,
     "--permission-mode",
-    "acceptEdits",
+    options.permissionMode ?? "acceptEdits",
     "--setting-sources",
     "project,local",
     "--settings",

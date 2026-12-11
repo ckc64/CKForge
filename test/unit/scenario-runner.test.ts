@@ -44,9 +44,11 @@ test("AC-1: scenarios run only when asked for, never in the tests of every commi
   assert.equal(scenariosAsked({}), false);
   assert.equal(scenariosAsked({ npm_lifecycle_event: "test" }), false);
   assert.equal(scenariosAsked({ npm_lifecycle_event: "scenarios" }), true);
+  assert.equal(scenariosAsked({ npm_lifecycle_event: "platform-checks" }), true);
   assert.equal(scenariosAsked({ DOGGO_STACK_SCENARIOS: "1" }), true);
   const scripts = JSON.parse(readFileSync(new URL("../../package.json", import.meta.url), "utf8")).scripts;
   assert.match(scripts.scenarios, /test\/scenario\/scenarios\.test\.ts/);
+  assert.match(scripts["platform-checks"], /test\/scenario\/platform\.test\.ts/);
 });
 
 const STREAM = [
