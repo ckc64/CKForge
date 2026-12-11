@@ -44,9 +44,10 @@ export type LimitName = (typeof LIMITS)[number];
 const BLOCKING: readonly LimitName[] = ["gate-runs", "fix-attempts", "stall", "changed-files"];
 export const blocksStory = (end: EndName): end is LimitName => (BLOCKING as readonly string[]).includes(end);
 
-// Why a run ended: a limit, its goal met, or a story's work that a person has to commit (S-040).
-export type EndName = LimitName | "goal" | "commit";
-const END_NAMES: readonly string[] = [...LIMITS, "goal", "commit"];
+// Why a run ended: a limit, its goal met, a story's work that a person has to commit (S-040), or a commit that does
+// not hold what Done verified (S-041).
+export type EndName = LimitName | "goal" | "commit" | "commit-check";
+const END_NAMES: readonly string[] = [...LIMITS, "goal", "commit", "commit-check"];
 
 export interface Ended {
   why: EndName;
@@ -77,6 +78,15 @@ export interface Loop {
   // The most that one story of this run has used of each limit counted for a story, for the run's record (S-037).
   // The story the run is on is counted in as it goes.
   most: Most;
+  // In an unattended run with the commit authorisation, the story closed last, until the next one starts: the commit
+  // HEAD was on at Done, and the fingerprint Done recorded, so that the commit made after it can be checked (S-041).
+  commit: AwaitedCommit | null;
+}
+
+export interface AwaitedCommit {
+  story: string;
+  head: string;
+  fingerprint: string;
 }
 
 export interface Most {
@@ -161,8 +171,9 @@ export function readLoop(root: string): LoopRead {
       "lastFailure",
       "done",
       "ended",
-      // Optional: a record from before S-037 has none.
+      // Optional: a record from before S-037 has no "most", and one from before S-041 no "commit".
       ...(Object.hasOwn(data, "most") ? ["most"] : []),
+      ...(Object.hasOwn(data, "commit") ? ["commit"] : []),
     ]);
     if (data.mode !== "hitl" && data.mode !== "unattended") throw new Damaged("its mode is not hitl or unattended");
     if (!isTimestamp(data.armedAt)) throw new Damaged("it has no ISO timestamp for when it was armed");
@@ -192,10 +203,24 @@ export function readLoop(root: string): LoopRead {
       done: data.done as string[],
       ended: readEnded(data.ended),
       most: readMost(data.most),
+      commit: readCommit(data.commit),
     };
   });
   if (read.state === "missing") return { state: "none" };
   return read.state === "ok" ? { state: "armed", loop: read.data } : read;
+}
+
+function readCommit(value: unknown): AwaitedCommit | null {
+  if (value === undefined || value === null) return null;
+  if (!isObject(value)) throw new Damaged("its awaited commit is not a record");
+  onlyKeys(value, ["story", "head", "fingerprint"]);
+  if (typeof value.story !== "string" || !STORY_ID.test(value.story))
+    throw new Damaged("its awaited commit names no story");
+  if (typeof value.head !== "string" || !/^[0-9a-f]{40,64}$/.test(value.head))
+    throw new Damaged("its awaited commit names no commit");
+  if (typeof value.fingerprint !== "string" || !HASH.test(value.fingerprint))
+    throw new Damaged("its awaited commit has no fingerprint");
+  return { story: value.story, head: value.head, fingerprint: value.fingerprint };
 }
 
 // The change that records the loop, for the caller's transaction.
@@ -216,6 +241,7 @@ export function loopChange(loop: Loop): FileChange {
       done: loop.done,
       ended,
       most: loop.most,
+      commit: loop.commit,
     }),
   };
 }
@@ -245,11 +271,13 @@ const blankLoop = (mode: RunMode, goal: LoopGoal, armedAt: string): Loop => ({
   done: [],
   ended: null,
   most: { ...NO_USE },
+  commit: null,
 });
 
 // The run moves on to a story: what it counts for a story starts again.
 export const startIn = (loop: Loop, story: string, base: Map<string, string>): Loop => ({
   ...loop,
+  commit: null,
   story,
   base,
   gateRuns: 0,

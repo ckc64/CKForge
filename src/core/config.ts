@@ -51,6 +51,8 @@ export interface Config {
     tests: string[];
     // Changes a person must see before a story is Done (TD-37, item 3).
     sensitive: string[];
+    // Files that look like secrets, which an unattended run never commits (S-041).
+    secrets: string[];
   };
   loop: LoopSettings;
   // What the agent may never do, what needs a person's approval, and what is authorised standing (S-029).
@@ -67,6 +69,30 @@ export const DEFAULT_TEST_PATHS = [
   "*.spec.*",
   "*_test.*",
   "test_*.py",
+];
+
+// Files that look like secrets, when the config does not say (S-041): environment files, private keys and credential
+// files. A project whose .env.example holds no secret says so with a list of its own.
+export const DEFAULT_SECRET_PATHS = [
+  ".env",
+  ".env.*",
+  "*.pem",
+  "*.key",
+  "*.p12",
+  "*.pfx",
+  "*.jks",
+  "*.keystore",
+  "id_rsa",
+  "id_dsa",
+  "id_ecdsa",
+  "id_ed25519",
+  "credentials",
+  "credentials.json",
+  "*.credentials.json",
+  "service-account*.json",
+  ".netrc",
+  ".pgpass",
+  ".htpasswd",
 ];
 
 // Changes a person must see, when the config does not say: CI, and the files that decide what a gate command
@@ -213,9 +239,9 @@ function readPatterns(value: unknown, field: string, fallback: string[], bad: Ba
 
 function readPaths(value: unknown, bad: Bad): Config["paths"] {
   if (value !== undefined && !isObject(value))
-    bad("paths", `must be a set of settings: workspace, tests and sensitive. It is ${describe(value)}.`);
+    bad("paths", `must be a set of settings: workspace, tests, sensitive and secrets. It is ${describe(value)}.`);
   const paths = (value ?? {}) as Record<string, unknown>;
-  onlyKnown(paths, ["workspace", "tests", "sensitive"], "paths", bad);
+  onlyKnown(paths, ["workspace", "tests", "sensitive", "secrets"], "paths", bad);
   let workspace = DEFAULT_WORKSPACE;
   if (paths.workspace !== undefined) {
     const problem = pathProblem(paths.workspace);
@@ -228,6 +254,7 @@ function readPaths(value: unknown, bad: Bad): Config["paths"] {
     workspace,
     tests: readPatterns(paths.tests, "paths.tests", DEFAULT_TEST_PATHS, bad),
     sensitive: readPatterns(paths.sensitive, "paths.sensitive", DEFAULT_SENSITIVE_PATHS, bad),
+    secrets: readPatterns(paths.secrets, "paths.secrets", DEFAULT_SECRET_PATHS, bad),
   };
 }
 

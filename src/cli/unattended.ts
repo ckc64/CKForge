@@ -243,7 +243,7 @@ export function routerState(root: string): RouterState {
   const state = readRouterState(root, agentSettings);
   // A commit the run still has to make is checked too, since the guard is what holds the commit to the story's.
   if (state.loop.state !== "armed" || state.loop.mode !== "unattended") return state;
-  if (state.loop.stopped && !state.commitDue) return state;
+  if (state.loop.stopped && !state.commit) return state;
   const problems = hookProblems(root);
   return problems.length > 0 ? { ...state, unguarded: refusalText(problems) } : state;
 }

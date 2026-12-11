@@ -9,6 +9,7 @@ import { today } from "../../src/core/clock.ts";
 import {
   ConfigError,
   configSeed,
+  DEFAULT_SECRET_PATHS,
   DEFAULT_SENSITIVE_PATHS,
   DEFAULT_TEST_PATHS,
   type Gate,
@@ -40,7 +41,12 @@ const pkg = (fields: object) => ({ "package.json": JSON.stringify({ name: "fixtu
 test("AC-1: a config with only its schema has every default and no gates", () => {
   assert.deepEqual(parseConfig('{ "schema": 1 }'), {
     gates: [],
-    paths: { workspace: "docs", tests: DEFAULT_TEST_PATHS, sensitive: DEFAULT_SENSITIVE_PATHS },
+    paths: {
+      workspace: "docs",
+      tests: DEFAULT_TEST_PATHS,
+      sensitive: DEFAULT_SENSITIVE_PATHS,
+      secrets: DEFAULT_SECRET_PATHS,
+    },
     loop: LOOP_DEFAULTS,
     policy: POLICY_DEFAULTS,
   });
@@ -77,7 +83,12 @@ test("AC-1: every setting is read as written, and the gates keep their order", (
     // Left out, the time limit is 10 minutes. The command is trimmed.
     gates: [gate("types", "npx tsc --noEmit", 5), gate("unit-tests", "npm test"), gate("e2e", "npm run e2e", 1440)],
     // A pattern given twice is kept once. The lists replace the defaults: they are not added to them.
-    paths: { workspace: "notes/doggo-stack", tests: ["spec/**", "*.spec.ts"], sensitive: ["deploy/**"] },
+    paths: {
+      workspace: "notes/doggo-stack",
+      tests: ["spec/**", "*.spec.ts"],
+      sensitive: ["deploy/**"],
+      secrets: DEFAULT_SECRET_PATHS,
+    },
     loop: {
       mode: "unattended",
       maxStoriesPerRun: 3,
@@ -94,6 +105,7 @@ test("AC-1: every setting is read as written, and the gates keep their order", (
     workspace: "docs",
     tests: ["t/**"],
     sensitive: DEFAULT_SENSITIVE_PATHS,
+    secrets: DEFAULT_SECRET_PATHS,
   });
   // A byte order mark, which some editors add, is not a problem.
   assert.deepEqual(parseConfig(`﻿${config({})}`).gates, []);
@@ -168,11 +180,11 @@ test("AC-1: a wrong value is refused, with the setting and what is wrong", () =>
     [config({ gates: [{ ...ok, timeoutMinutes: 1441 }] }), /needs a "timeoutMinutes" .* It is 1441\.$/],
     [
       config({ paths: ["docs"] }),
-      /^"paths" in \.doggo-stack\/config\.json must be a set of settings: workspace, tests and sensitive\. It is a list\.$/,
+      /^"paths" in \.doggo-stack\/config\.json must be a set of settings: workspace, tests, sensitive and secrets\. It is a list\.$/,
     ],
     [
       config({ paths: { test: [] } }),
-      /^"paths\.test" in \.doggo-stack\/config\.json is not a setting\. The settings in "paths" are: workspace, tests, sensitive\.$/,
+      /^"paths\.test" in \.doggo-stack\/config\.json is not a setting\. The settings in "paths" are: workspace, tests, sensitive, secrets\.$/,
     ],
     [
       config({ paths: { workspace: "/home/docs" } }),
@@ -583,5 +595,34 @@ test("S-040 AC-1: the commit authorisation and its default branch setting are re
   assert.throws(
     () => parseConfig(config({ policy: { standing: [] } })),
     /"policy\.standing" .* must be a set of settings: commit and commitOnDefaultBranch\. It is a list\.$/,
+  );
+});
+
+test("S-041 AC-3: the patterns of files that look like secrets are a setting, whose defaults cover env files, private keys and credentials", () => {
+  const { secrets } = parseConfig(config({})).paths;
+  assert.deepEqual(secrets, DEFAULT_SECRET_PATHS);
+  for (const path of [
+    ".env",
+    "app/.env",
+    ".env.local",
+    "config/.env.production",
+    "certs/server.pem",
+    "tls/server.key",
+    "keys/store.p12",
+    "home/.ssh/id_rsa",
+    "id_ed25519",
+    ".aws/credentials",
+    "gcp/credentials.json",
+    "deploy/service-account-prod.json",
+    ".netrc",
+  ])
+    assert.ok(matchesAny(path, secrets), path);
+  for (const path of ["src/env.ts", "README.md", "docs/keys.md", "src/credentials.ts", "id_rsa.pub", "key.ts"])
+    assert.ok(!matchesAny(path, secrets), path);
+  // A list of its own replaces the defaults, and is checked like every list of patterns.
+  assert.deepEqual(parseConfig(config({ paths: { secrets: ["private/**"] } })).paths.secrets, ["private/**"]);
+  assert.throws(
+    () => parseConfig(config({ paths: { secrets: ["[ab].env"] } })),
+    /"paths\.secrets" .* holds "\[ab\]\.env", which cannot be used: only \*, \? and \*\* are understood in a pattern\.$/,
   );
 });

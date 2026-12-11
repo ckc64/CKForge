@@ -1,8 +1,9 @@
 // `doggo-stack loop pause` (S-017): disarms the armed loop and says how its run went. Also the check that each
 // command doing a story's work makes first while a loop is armed: the limits are counted by the CLI, on every call,
 // and not left to the model (TD-35 item 2).
+import { checkCommit, headCommit } from "../../core/commit.ts";
 import { readConfig } from "../../core/config.ts";
-import { checkpointChange } from "../../core/evidence.ts";
+import { BLOCKER_TEXT_MAX, checkpointChange } from "../../core/evidence.ts";
 import { takeFingerprint } from "../../core/fingerprint.ts";
 import { applyTransaction, type FileChange, withProject } from "../../core/fsx.ts";
 import { checkpointOf, LedgerError, readLedger, startedStory } from "../../core/ledger.ts";
@@ -22,7 +23,7 @@ import {
   type Reached,
   readLoop,
 } from "../../core/loop.ts";
-import { type Action, route } from "../../core/router.ts";
+import { type Action, route, sentence } from "../../core/router.ts";
 import { exitOf, RUN_PATH, type RunEnd, runChange, runRecord } from "../../core/run.ts";
 import { EXIT, type Io, parseFlags, UsageError } from "../io.ts";
 import { routerState } from "../unattended.ts";
@@ -74,6 +75,22 @@ export function endChanges(
   return { writes: [loopChange(ended), runChange(run), ...(blocker ? [blocker] : [])], blocked: blocker !== null };
 }
 
+// A text cut to the length a blocker and a run's end may have.
+const clip = (text: string) => (text.length > BLOCKER_TEXT_MAX ? `${text.slice(0, BLOCKER_TEXT_MAX - 3)}...` : text);
+
+// A commit that does not hold what Done verified (S-041): why, as the run's end gives it, and the blocker it leaves on
+// the story, which is Done, for a person to look. The first blocker is kept.
+function commitFailure(root: string, loop: Loop): { why: string; todo: string; blocker: FileChange | null } | null {
+  if (!loop.commit) return null;
+  const check = checkCommit(root, loop.commit, readConfig(root).paths.secrets);
+  if (check.state !== "failed") return null;
+  const why = clip(`${sentence(check.reason)}.`);
+  const todo = clip(check.todo);
+  const checkpoint = checkpointOf(root, loop.commit.story);
+  const blocked = { reason: why, do: todo, at: new Date().toISOString() };
+  return { why, todo, blocker: checkpoint.blocked ? null : checkpointChange({ ...checkpoint, blocked }) };
+}
+
 // Whether the run's story is blocked now, and what a person does then.
 function blockedNote(root: string, loop: Loop): string | null {
   if (!loop.story || startedStory(root)?.story.id !== loop.story) return null;
@@ -107,6 +124,23 @@ export function runGoesOn(root: string, label: string, options: { gateRun?: bool
     );
   const armed = read.loop;
   if (armed.ended) throw new LedgerError(endedWhy(root, armed, armed.ended.reason));
+  // The commit of the story closed last comes first: nothing else goes on until it is made, and made as it should be.
+  const failure = commitFailure(root, armed);
+  if (failure) {
+    const at = new Date().toISOString();
+    const ended = endLoop(armed, "commit-check", failure.why, at);
+    const run = runRecord(root, ended, { exit: exitOf("commit-check"), why: failure.why, at }, null, null);
+    applyTransaction(root, label, {
+      writes: [loopChange(ended), runChange(run), ...(failure.blocker ? [failure.blocker] : [])],
+    });
+    throw new LedgerError(
+      endedWhy(root, armed, `${failure.why} ${armed.commit?.story} is blocked for a person to look. ${failure.todo}`),
+    );
+  }
+  if (armed.commit && checkCommit(root, armed.commit, readConfig(root).paths.secrets).state === "due")
+    throw new LedgerError(
+      `${armed.commit.story} is Done, and its work is not committed yet, so nothing else goes on until it is: run the commit that "doggo-stack next" gives.`,
+    );
   const reached = limitReached(armed, readConfig(root).loop, Date.now(), filesNow(root, armed), options.gateRun);
   if (!reached) return armed;
   applyTransaction(root, label, { writes: endChanges(root, armed, reached.limit, reached.reason).writes });
@@ -119,10 +153,14 @@ export function doneInLoop(
   root: string,
   id: string,
   files: Map<string, string>,
+  fingerprint: string,
 ): { writes: FileChange[]; note: string | null } {
   const read = readLoop(root);
   if (read.state !== "armed" || read.loop.ended || read.loop.story !== id) return { writes: [], note: null };
   const changed = read.loop.base ? changedCount(read.loop.base, files) : 0;
+  const config = readConfig(root);
+  // With the commit authorisation, the run commits the story's work next, and checks that commit (S-040, S-041).
+  const head = read.loop.mode === "unattended" && config.policy.standing.commit ? headCommit(root) : null;
   const loop: Loop = {
     ...read.loop,
     most: { ...read.loop.most, changedFiles: Math.max(read.loop.most.changedFiles, changed) },
@@ -132,6 +170,7 @@ export function doneInLoop(
     failing: new Map(),
     lastFailure: null,
     done: [...read.loop.done, id],
+    commit: head ? { story: id, head, fingerprint } : null,
   };
   const goal = loop.goal;
   const ledger = readLedger(root);
@@ -147,7 +186,6 @@ export function doneInLoop(
     const ended = endLoop(loop, why, reason, at);
     return [loopChange(ended), runChange(runRecord(root, ended, { exit: exitOf(why), why: reason, at }, null, null))];
   };
-  const config = readConfig(root);
   // Without the commit authorisation, an unattended run leaves each story's work for a person to commit, so it ends
   // at each Done: the next story would start on a tree that is not clean (S-040).
   const commitNote =
@@ -229,18 +267,29 @@ function loopPause(args: string[], io: Io): number {
     const armed = read.loop;
     const files = filesNow(root, armed);
     const at = new Date().toISOString();
-    const reached = armed.ended ? null : limitReached(armed, readConfig(root).loop, Date.now(), files);
-    const blocker = reached && blockerChange(root, armed, reached.limit, reached.reason, at);
-    const end: RunEnd = armed.ended
-      ? { exit: exitOf(armed.ended.why), why: armed.ended.reason, at: armed.ended.at }
-      : reached
-        ? { exit: exitOf(reached.limit), why: reached.reason, at }
-        : pausedEnd(root, armed, at);
+    // A commit that does not hold what Done verified ends the run Blocked, whatever else it reached (S-041).
+    const failure = commitFailure(root, armed);
+    const reached = armed.ended || failure ? null : limitReached(armed, readConfig(root).loop, Date.now(), files);
+    const blocker = failure
+      ? failure.blocker
+      : reached && blockerChange(root, armed, reached.limit, reached.reason, at);
+    const end: RunEnd = failure
+      ? {
+          exit: exitOf("commit-check"),
+          why: failure.why,
+          at: armed.ended?.why === "commit-check" ? armed.ended.at : at,
+        }
+      : armed.ended
+        ? { exit: exitOf(armed.ended.why), why: armed.ended.reason, at: armed.ended.at }
+        : reached
+          ? { exit: exitOf(reached.limit), why: reached.reason, at }
+          : pausedEnd(root, armed, at);
     const run = runChange(runRecord(root, armed, end, at, files));
     applyTransaction(root, "loop pause", { writes: [...(blocker ? [blocker] : []), run], removes: [LOOP_PATH] });
     for (const line of summary(armed, reached)) io.out(line);
     const blocked = blockedNote(root, armed);
     if (blocked) io.out(blocked);
+    if (failure) io.out(`${failure.why} ${armed.commit?.story} is blocked for a person to look. ${failure.todo}`);
     io.out(`The run ended ${end.exit}. Its record is in ${RUN_PATH}, until the next run is armed.`);
     return EXIT.ok;
   });

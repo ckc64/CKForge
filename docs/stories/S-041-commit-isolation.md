@@ -25,6 +25,7 @@ As a developer I want an unattended commit to hold exactly what the gate verifie
 - TD-35 item 6, TD-36 and FR-606.
 - The clean tree that S-034 requires makes what changed since the run started the same as the run's own work.
 - The CLI only reads git (TD-28), so it never rewrites a commit itself.
+- Built on 2026-12-12. TD-52 items 38 to 42.
 
 <!-- doggo-stack:record:start -->
 <!-- written by the CLI at Done. Do not edit. -->

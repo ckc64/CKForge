@@ -32,7 +32,7 @@ export interface Detection {
 }
 
 // Runs a git command that only reads. Returns null when git says no, and throws when git is not there at all.
-function git(cwd: string, args: string[]): string | null {
+export function gitRead(cwd: string, args: string[]): string | null {
   try {
     return execFileSync("git", args, {
       cwd,
@@ -67,7 +67,7 @@ export function installState(root: string): InstallState {
 // The files with changes that are not committed, untracked ones included and those git ignores left out, as git
 // names them from the root. Empty when the tree is clean. Null when git cannot say.
 export function uncommitted(root: string): string[] | null {
-  const out = git(root, ["-c", "core.quotepath=false", "status", "--porcelain", "-z", "--untracked-files=all"]);
+  const out = gitRead(root, ["-c", "core.quotepath=false", "status", "--porcelain", "-z", "--untracked-files=all"]);
   if (out === null) return null;
   const paths: string[] = [];
   const entries = out.split("\0");
@@ -86,9 +86,9 @@ export function detect(cwd: string, adapters: Adapter[], nodeVersion: string = p
   let gitState: Detection["git"] = "ok";
   let dirty = false;
   try {
-    root = git(cwd, ["rev-parse", "--show-toplevel"]);
+    root = gitRead(cwd, ["rev-parse", "--show-toplevel"]);
     if (root === null) gitState = "not-a-repo";
-    else dirty = (git(root, ["status", "--porcelain"]) ?? "") !== "";
+    else dirty = (gitRead(root, ["status", "--porcelain"]) ?? "") !== "";
   } catch {
     gitState = "not-installed";
   }

@@ -51,7 +51,7 @@ function state(stories: StoryState[], extra: Partial<RouterState> = {}): RouterS
     started: null,
     fixesLeft: null,
     unguarded: null,
-    commitDue: null,
+    commit: null,
     ...extra,
   };
 }
@@ -125,7 +125,7 @@ const CASES: Case[] = [
         story: null,
         stopped: { why: "goal", reason: "The goal is met." },
       },
-      commitDue: { story: "S-001", title: "Reset a password" },
+      commit: { story: "S-001", title: "Reset a password", failed: null },
     }),
     expect: { action: "commit", story: "S-001", reason: /^S-001 is Done, and the commit authorisation, / },
   },
@@ -554,7 +554,10 @@ test("S-040 AC-2: the commit action is the agent's, with the git command that co
     stopped,
   });
   const due = (title: string) =>
-    state([s("S-001", { status: "Done" }), s("S-002")], { loop: loop(null), commitDue: { story: "S-001", title } });
+    state([s("S-001", { status: "Done" }), s("S-002")], {
+      loop: loop(null),
+      commit: { story: "S-001", title, failed: null },
+    });
   const commit = route(due("Reset a password"), FEATURE("accounts"), "unattended");
   assert.equal(commit.action, "commit");
   assert.equal(commit.who, "agent");
@@ -582,7 +585,7 @@ test("S-040 AC-2: the commit action is the agent's, with the git command that co
   assert.match(unguarded.do, /^End the run without committing: .*S-001 is Done and its work is not committed/);
   // Once it is committed, the run goes on as before.
   assert.notEqual(
-    route({ ...due("Reset a password"), commitDue: null }, FEATURE("accounts"), "unattended").action,
+    route({ ...due("Reset a password"), commit: null }, FEATURE("accounts"), "unattended").action,
     "commit",
   );
 });

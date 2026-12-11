@@ -4,7 +4,7 @@
 import { existsSync, readFileSync } from "node:fs";
 import { dirname, join } from "node:path";
 import type { Adapter } from "../../core/adapter.ts";
-import { DEFAULT_WORKSPACE, type RunMode, readConfig } from "../../core/config.ts";
+import { DEFAULT_SECRET_PATHS, DEFAULT_WORKSPACE, type RunMode, readConfig } from "../../core/config.ts";
 import { detect } from "../../core/detect.ts";
 import {
   applyTransaction,
@@ -154,11 +154,13 @@ function toolBefore(adapter: Adapter, io: Io): string[] {
   let policy = POLICY_DEFAULTS;
   let workspace = DEFAULT_WORKSPACE;
   let loopMode: RunMode = "hitl";
+  let secrets = DEFAULT_SECRET_PATHS;
   try {
     const config = readConfig(root);
     policy = config.policy;
     workspace = config.paths.workspace;
     loopMode = config.loop.mode;
+    secrets = config.paths.secrets;
   } catch {
     // A config that cannot be read leaves the defaults in force. Every command that needs it says what is wrong.
   }
@@ -171,6 +173,7 @@ function toolBefore(adapter: Adapter, io: Io): string[] {
     settings: adapter.settings,
     mode: loop.state === "armed" ? loop.loop.mode : loop.state === "none" ? "hitl" : "unknown",
     story: loop.state === "armed" ? loop.loop.story : null,
+    secrets,
     run: {
       permissionMode: adapter.permissionMode(input),
       refusingModes: adapter.refusingModes,

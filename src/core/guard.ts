@@ -7,7 +7,9 @@
 import { spawnSync } from "node:child_process";
 import { readFileSync } from "node:fs";
 import { isAbsolute, relative, resolve, sep } from "node:path";
-import type { RunMode } from "./config.ts";
+import { secretsAmong } from "./commit.ts";
+import { DEFAULT_SECRET_PATHS, type RunMode } from "./config.ts";
+import { uncommitted } from "./detect.ts";
 import { matchesGlob } from "./glob.ts";
 import { type Policy, RECORDS, RULES, type RuleId } from "./policy.ts";
 import { flagsOf, gitCommand, programName, type SimpleCommand, simpleCommands, unwrap } from "./shell.ts";
@@ -41,6 +43,9 @@ export interface GuardContext {
   branches?: (remote: string) => { current: string | null; defaults: string[] };
   // What an unattended run is held to (S-038). Each is left out where it is not known, as in a test of other rules.
   run?: RunContext;
+  // The patterns of files that look like secrets, which an unattended run never commits (S-041). The defaults when
+  // left out.
+  secrets?: readonly string[];
 }
 
 export interface RunContext {
@@ -532,6 +537,12 @@ function commitHits(sub: string, short: Set<string>, long: Set<string>, context:
     );
   const why = commitBranchProblem(standing, (context.branches ?? gitBranches(context.root))("origin"));
   if (why) return deny(`${sentence(why)}. Leave the work in the tree, and report that a commit is needed.`);
+  // What `git add -A` would put in the commit: every change in the tree (S-041).
+  const secret = secretsAmong(uncommitted(context.root) ?? [], context.secrets ?? DEFAULT_SECRET_PATHS);
+  if (secret.length > 0)
+    return deny(
+      `The work holds ${secret.slice(0, 10).join(", ")}, which ${secret.length === 1 ? "matches" : "match"} paths.secrets, so it is not committed. \`doggo-stack next\` says stop: disarm the loop, which blocks the story for a person, and report it.`,
+    );
   const next = context.run?.next() ?? null;
   if (next !== "commit")
     return deny(

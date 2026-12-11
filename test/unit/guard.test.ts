@@ -9,7 +9,7 @@ import { armsLoop, callText, type GuardContext, judge, type RunContext, type Too
 import { POLICY_DEFAULTS, RULES } from "../../src/core/policy.ts";
 import { simpleCommands, unwrap } from "../../src/core/shell.ts";
 import { setApproval, setRecord, setStatus } from "../../src/core/story.ts";
-import { writeFiles } from "../helpers/fixtures.ts";
+import { git, writeFiles } from "../helpers/fixtures.ts";
 import { storyText } from "../helpers/stories.ts";
 
 type T = { after(fn: () => void): void };
@@ -503,4 +503,28 @@ test("S-040 AC-3: in an unattended run the guard denies any other commit", (t) =
   // None of these is a commit.
   for (const command of ["git add -A", "git status", "git log -1", "git diff --stat"])
     assert.equal(decided(shell(command), context(t, { mode: "unattended", run: run() })), null, command);
+});
+
+// ---------------------------------------------------------------- S-041: commit isolation
+
+test("S-041 AC-2: the guard denies a commit that would hold a file that looks like a secret, and names it", (t) => {
+  const at = context(
+    t,
+    { mode: "unattended", policy: authorised(), run: run({ next: () => "commit" }) },
+    { ".env": "TOKEN=x\n", "keys/deploy.pem": "-\n", "src/a.js": "x\n" },
+  );
+  git(at.root, "init", "-q");
+  const verdict = judge(shell(COMMIT), at);
+  assert.equal(verdict?.decision, "deny");
+  assert.match(
+    verdict?.reason ?? "",
+    /\. The work holds \.env, keys\/deploy\.pem, which match paths\.secrets, so it is not committed\. `doggo-stack next` says stop: disarm the loop, which blocks the story for a person, and report it\.$/,
+  );
+  // The project's own patterns, in place of the defaults.
+  assert.equal(decided(shell(COMMIT), { ...at, secrets: ["private/**"] }), null);
+  writeFiles(at.root, { "private/token.txt": "x\n" });
+  assert.match(
+    judge(shell(COMMIT), { ...at, secrets: ["private/**"] })?.reason ?? "",
+    /holds private\/token\.txt, which matches/,
+  );
 });
