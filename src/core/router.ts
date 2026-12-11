@@ -17,14 +17,23 @@
 import { gatesHash, readApprovals } from "./approvals.ts";
 import { CONFIG_PATH } from "./bundle.ts";
 import { type DoneInput, judgeDone, STEPS, type Step } from "./closing.ts";
+import { checkCommit } from "./commit.ts";
 import { type RunMode, readConfig } from "./config.ts";
-import { uncommitted } from "./detect.ts";
 import { readDoneInput } from "./done-input.ts";
 import type { Blocker, Checkpoint } from "./evidence.ts";
 import { takeFingerprint } from "./fingerprint.ts";
 import { pendingRecovery } from "./fsx.ts";
 import { checkpointOf, LedgerError, readLedger, type StoryFile, startedStory } from "./ledger.ts";
-import { type EndName, fixesUsed, LOOP_PATH, type LoopGoal, limitReached, PAUSE_COMMAND, readLoop } from "./loop.ts";
+import {
+  type AwaitedCommit,
+  type EndName,
+  fixesUsed,
+  LOOP_PATH,
+  type LoopGoal,
+  limitReached,
+  PAUSE_COMMAND,
+  readLoop,
+} from "./loop.ts";
 import { type ApprovalCheck, checkApproval, type Story, staleWhy } from "./story.ts";
 
 // Every action `next` can return. The names are stable: skills and the JSON read them (TD-48 item 7).
@@ -137,19 +146,22 @@ export interface RouterState {
   // While an unattended run is armed, what is wrong with the hooks it relies on, and what puts each right (S-035).
   // The CLI fills it in, since the check reads the agents' settings. Null when nothing is wrong, or not checked.
   unguarded: string | null;
-  // While an unattended run with the commit authorisation is armed, the story it closed last, when its work is not
-  // committed yet and no other story is started (S-040). The tree was clean when the run was armed (S-034), so
-  // what is in it now is the run's work. Null otherwise.
-  commitDue: { story: string; title: string } | null;
+  // While an unattended run with the commit authorisation is armed, the story it closed last, until the next starts,
+  // when its commit is not made yet (S-040), or was made and does not hold what Done verified (S-041). Null when
+  // there is none, or it was made as it should be.
+  commit: { story: string; title: string; failed: { reason: string; todo: string } | null } | null;
 }
 
 // ---------------------------------------------------------------- reading
 
 // The armed loop, whether its run has stopped, and the fix attempts it still allows. The time limit is counted to
 // `nowMs`. A check that has failed n gate runs in a row has used n - 1 fix attempts.
-function readLoopState(root: string, nowMs: number): { loop: LoopState; fixesLeft: number | null; done: string[] } {
+function readLoopState(
+  root: string,
+  nowMs: number,
+): { loop: LoopState; fixesLeft: number | null; awaited: AwaitedCommit | null } {
   const read = readLoop(root);
-  if (read.state !== "armed") return { loop: read, fixesLeft: null, done: [] };
+  if (read.state !== "armed") return { loop: read, fixesLeft: null, awaited: null };
   const { loop } = read;
   const settings = readConfig(root).loop;
   const files = loop.base ? takeFingerprint(root).files : null;
@@ -165,7 +177,7 @@ function readLoopState(root: string, nowMs: number): { loop: LoopState; fixesLef
       stopped: stopped && { why: stopped.why, reason: stopped.reason },
     },
     fixesLeft: Math.max(0, settings.maxFixAttempts - used),
-    done: loop.done,
+    awaited: loop.commit,
   };
 }
 
@@ -182,14 +194,14 @@ export function readRouterState(root: string, agentSettings: readonly string[], 
     started: null,
     fixesLeft: null,
     unguarded: null,
-    commitDue: null,
+    commit: null,
   };
   const recovery = pendingRecovery(root);
   if (recovery) return { ...empty, interrupted: recovery.command };
   const config = readConfig(root);
   const gates = gatesHash(config.gates);
   const ledger = readLedger(root);
-  const { done, ...loopState } = readLoopState(root, nowMs);
+  const { awaited, ...loopState } = readLoopState(root, nowMs);
   const state: RouterState = {
     ...empty,
     ...loopState,
@@ -226,17 +238,18 @@ export function readRouterState(root: string, agentSettings: readonly string[], 
     const { input } = readDoneInput(root, started.story, start, gates, agentSettings);
     state.started = { id: started.story.id, done: input };
   }
-  const last = done.at(-1);
-  const closed = last ? ledger.stories.find((file) => file.story.id === last) : undefined;
-  if (
-    !started &&
-    closed &&
-    state.loop.state === "armed" &&
-    state.loop.mode === "unattended" &&
-    config.policy.standing.commit &&
-    (uncommitted(root)?.length ?? 0) > 0
-  )
-    state.commitDue = { story: closed.story.id, title: closed.story.title };
+  // The commit of the story the run closed last, checked until the next story starts (S-041). The tree was clean
+  // when the run was armed (S-034), so what is in it is the run's own work.
+  if (!started && awaited) {
+    const check = checkCommit(root, awaited, config.paths.secrets);
+    const title = ledger.stories.find((file) => file.story.id === awaited.story)?.story.title ?? awaited.story;
+    if (check.state !== "made")
+      state.commit = {
+        story: awaited.story,
+        title,
+        failed: check.state === "failed" ? { reason: check.reason, todo: check.todo } : null,
+      };
+  }
   return state;
 }
 
@@ -296,8 +309,16 @@ function decide(state: RouterState, goal: Goal): Action {
       "A person looks at what the run did, then removes the record, which disarms the loop.",
       PAUSE_COMMAND,
     );
-  if (loop.state === "armed" && state.commitDue) {
-    const { story, title } = state.commitDue;
+  if (loop.state === "armed" && state.commit) {
+    const { story, title, failed } = state.commit;
+    if (failed)
+      return make(
+        "stop",
+        story,
+        `${sentence(failed.reason)}.`,
+        `End the run: disarm the loop, which blocks ${story} for a person, and report it. ${failed.todo}`,
+        PAUSE_COMMAND,
+      );
     if (state.unguarded)
       return make(
         "stop",

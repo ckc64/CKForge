@@ -667,3 +667,109 @@ test("S-040 AC-4: with the authorisation off, an unattended run ends after each 
   ok(runCli(hitl, ["story", "done", "S-001"]));
   assert.equal(nextJson(hitl).action, "start");
 });
+
+// ---------------------------------------------------------------- S-041: commit isolation
+
+// A run of two stories of the feature auth, with the commit authorisation on, on a branch of its own, at S-001's Done.
+async function atCommit(t: Parameters<typeof loopProject>[0], before: (root: string) => void = () => {}) {
+  const root = await loopProject(t, { loop: { maxStoriesPerRun: 5 }, stories: [testsOf("S-001"), testsOf("S-002")] });
+  setStanding(root, { commit: true });
+  git(root, "switch", "-q", "-c", "story/auth");
+  ok(arm(root, "S-001", "--mode", "unattended", "--feature", "auth"));
+  before(root);
+  closeReady(root, "S-001");
+  ok(runCli(root, ["story", "done", "S-001"]));
+  const next = nextJson(root);
+  return { root, next };
+}
+
+// What the run's end and S-001's blocker say, once the loop is disarmed.
+function endedBlocked(root: string): { why: string; blocker: { reason: string; do: string } } {
+  ok(pause(root));
+  const run = JSON.parse(read(root, ".doggo-stack/local/run.json"));
+  assert.equal(run.exit, "Blocked");
+  const checkpoint = JSON.parse(read(root, checkpointPath("S-001")));
+  assert.equal(checkpoint.blocked?.reason, run.why, "the story is blocked with the run's reason");
+  return { why: run.why, blocker: checkpoint.blocked };
+}
+
+test("S-041 AC-1: after the commit the tree is clean and holds what Done verified, and the run goes on to the next story", async (t) => {
+  const { root, next } = await atCommit(t);
+  assert.equal(next.action, "commit");
+  shellIn(root, String(next.command));
+  assert.equal(nextJson(root).action, "start");
+  ok(runCli(root, ["story", "start", "S-002"]));
+  assert.equal(loopFile(root)?.commit, null, "the check is over once the next story starts");
+});
+
+test("S-041 AC-1: a commit that leaves changes, or holds content Done did not verify, ends the run, and starts no further story", async (t) => {
+  // Part of the work, committed.
+  const part = await atCommit(t);
+  shellIn(part.root, 'git add test && git commit -qm "S-001: part"');
+  const left = nextJson(part.root);
+  assert.equal(left.action, "stop");
+  assert.match(
+    String(left.reason),
+    /^After the commit of S-001 the working tree still has changes, so the commit does not hold all that Done verified: .*S-001/,
+  );
+  const refused = runCli(part.root, ["story", "start", "S-002"]);
+  assert.equal(refused.status, 1);
+  assert.match(
+    refused.stderr,
+    /the loop's run has ended\. After the commit of S-001 the working tree still has changes/,
+  );
+  assert.match(
+    refused.stderr,
+    /S-001 is blocked for a person to look\. Nothing was pushed\. A person can undo the commit with "git reset --soft [0-9a-f]{12}"/,
+  );
+  assert.match(endedBlocked(part.root).why, /^After the commit of S-001 the working tree still has changes/);
+
+  // A change made after Done, committed with the rest.
+  const changed = await atCommit(t);
+  writeFiles(changed.root, { "src/extra.js": "export const extra = 1;\n" });
+  shellIn(changed.root, String(changed.next.command));
+  const after = nextJson(changed.root);
+  assert.equal(after.action, "stop");
+  assert.match(
+    String(after.reason),
+    /^The content after the commit of S-001 is not the content its Done record verified: the fingerprint is sha256:[0-9a-f]{64}, and Done recorded sha256:[0-9a-f]{64}\.$/,
+  );
+  const { blocker } = endedBlocked(changed.root);
+  assert.match(
+    blocker.do,
+    /A person can undo the commit with "git reset --soft [0-9a-f]{12}", which keeps the work in the tree\./,
+  );
+});
+
+test("S-041 AC-2: a file that looks like a secret is never committed: the guard denies the commit, and the story is blocked naming it", async (t) => {
+  const { root, next } = await atCommit(t, (at) => writeFiles(at, { ".env": "TOKEN=x\n" }));
+  assert.equal(next.action, "stop");
+  assert.equal(next.reason, "S-001's work holds .env, which matches paths.secrets, so the run does not commit it.");
+  assert.equal(guardOn(root, 'git add -A && git commit -m "S-001: Sign in with email"'), "deny");
+  const { why, blocker } = endedBlocked(root);
+  assert.equal(why, next.reason);
+  assert.match(
+    blocker.do,
+    /^A person takes it out of the work, or out of paths\.secrets in \.doggo-stack\/config\.json when it holds no secret, and commits the work\. Then unblock S-001 /,
+  );
+  assert.equal(git(root, "log", "-1", "--format=%s").trim(), "Ready for an unattended run", "nothing was committed");
+});
+
+test("S-041 AC-4: a secret that reached a commit anyway is found afterwards: the run ends, the story is blocked, and the message says how to undo it", async (t) => {
+  const { root } = await atCommit(t, (at) => writeFiles(at, { "certs/dev.pem": "-----BEGIN PRIVATE KEY-----\n" }));
+  // Committed where the guard was not asked, as a hook that is off would let it.
+  shellIn(root, 'git add -A && git commit -qm "S-001: with a key"');
+  const next = nextJson(root);
+  assert.equal(next.action, "stop");
+  assert.equal(next.reason, "The commit of S-001 holds certs/dev.pem, which matches paths.secrets.");
+  assert.match(
+    String(next.do),
+    /Nothing was pushed\. A person can undo the commit with "git reset --soft [0-9a-f]{12}", which keeps the work in the tree, then take it out, and commit again\./,
+  );
+  assert.equal(guardOn(root, "git push origin story/auth"), "deny", "nothing is pushed");
+  const refused = runCli(root, ["story", "start", "S-002"]);
+  assert.equal(refused.status, 1);
+  const { blocker } = endedBlocked(root);
+  assert.match(blocker.reason, /^The commit of S-001 holds certs\/dev\.pem/);
+  assert.match(blocker.do, /git reset --soft [0-9a-f]{12}/);
+});
