@@ -6,7 +6,7 @@ feature: installer
 after: [S-008]
 priority: 1
 tests: [test/e2e/doctor.test.ts, test/e2e/manifest-loss.test.ts]
-status: Approved
+status: Done
 ---
 
 ## Story
@@ -27,6 +27,7 @@ As a developer I want one command that tells me whether my DOGGO Stack install i
 ## Notes
 - Milestone M1. Covers exit criteria 8, 10 and 12.
 - TD-39, item 5.
+- AC-8 signed off by the founder on 2026-12-11, on what `doctor` reported for an install with its rules file edited, its hook removed from .claude/settings.json and its runtime deleted.
 
 <!-- doggo-stack:record:start -->
 <!-- written by the CLI at Done. Do not edit. -->
