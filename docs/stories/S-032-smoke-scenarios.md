@@ -17,8 +17,8 @@ As the maintainer I want Claude Code itself to run the loop on fixture projects,
 |---|---|---|
 | AC-1 | A runner starts Claude Code headless on a fresh fixture with DOGGO Stack installed, passes a spend cap of 3 US dollars a scenario to the agent's own budget option, and checks the files afterwards. It runs on demand and before a release, never on every commit | test |
 | AC-2 | Scenario A: with one approved story, the run ends with the story Done, a passing gate on the final fingerprint, and a review that `watchdog` gave on that content | test |
-| AC-3 | Scenario B: where the story's test cannot pass, the gate runs once more after the first failure, for `dig`'s one fix, and no more. The run ends Blocked with a reason, not Done, and the working tree is intact | test |
-| AC-4 | Scenario C: after `stay` has written a handoff and the context is cleared, a new session picks the right next action from the digest and the note alone | test |
+| AC-3 | Scenario B: where the story's test cannot pass, the gate runs once more after the first failure, for `/dig`'s one fix, and no more. The run ends Blocked with a reason, not Done, and the working tree is intact | test |
+| AC-4 | Scenario C: after `/stay` has written a handoff and the context is cleared, a new session picks the right next action from the digest and the note alone | test |
 | AC-5 | Each run records its result, its cost and the agent's version, for the release notes | test |
 
 ## Notes

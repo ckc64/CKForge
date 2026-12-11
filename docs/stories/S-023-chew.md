@@ -1,6 +1,6 @@
 ---
 id: S-023
-title: "`chew`: an idea into stories"
+title: "`/chew`: an idea into stories"
 type: feature
 feature: skills
 after: [S-021]
@@ -15,9 +15,9 @@ As a developer I want an idea or a PRD turned into small stories with criteria t
 ## Acceptance criteria
 | ID | Criterion | Verified by |
 |---|---|---|
-| AC-1 | `chew` takes an idea or an existing PRD and drafts small stories, each with acceptance criteria that a test or a person can check, and the kind of each criterion. In human in the loop mode it asks when the idea leaves open a choice that changes what gets built, rather than assuming, and proposes `feature` and `after` where stories hang together | manual |
+| AC-1 | `/chew` takes an idea or an existing PRD and drafts small stories, each with acceptance criteria that a test or a person can check, and the kind of each criterion. In human in the loop mode it asks when the idea leaves open a choice that changes what gets built, rather than assuming, and proposes `feature` and `after` where stories hang together | manual |
 | AC-2 | It creates each story with `doggo-stack story new` and leaves it in Draft. It never approves one: it ends by giving the person the terminal command for each, `doggo-stack story approve <id>`. A content test checks this | test |
-| AC-3 | Its description says the job plainly, since `chew` is the hardest of the five names to guess. A content test checks that it names stories and criteria | test |
+| AC-3 | Its description says the job plainly, since `/chew` is the hardest of the five names to guess. A content test checks that it names stories and criteria | test |
 | AC-4 | `next` gives its Plan action a command that a person can run too, `doggo-stack story new "<title>"`, so that the step can be taken without the skill | test |
 
 ## Notes

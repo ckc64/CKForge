@@ -177,7 +177,7 @@ Not a target: developers who want a fully autonomous agent with no review, and o
 | ID | Requirement | Pri |
 |---|---|---|
 | FR-701 | A constitution of 400 tokens or less, loaded every session, with only the rules that must always hold. | M |
-| FR-702 | Five skills in v0.1: `/unleash` (build, review, and where things stand), `/doghouse` (setup and care), `chew` (plan), `dig` (debug) and `stay` (handoff). Each within a size budget, with deeper reference in separate files. Names follow TD-48. | M |
+| FR-702 | Five skills in v0.1: `/unleash` (build, review, and where things stand), `/doghouse` (setup and care), `/chew` (plan), `/dig` (debug) and `/stay` (handoff). Each within a size budget, with deeper reference in separate files. Names follow TD-48. | M |
 | FR-703 | One subagent in v0.1: an independent, read only reviewer with a fresh context, called `watchdog`. | M |
 | FR-704 | Three hooks in v0.1: session start digest, pre tool guard, stop gate when a loop is armed. | M |
 | FR-705 | DOGGO Stack content never replaces the project's own skills, agents or rules. Its names are words a project is unlikely to use, and a name the project already uses stops the install with a report (TD-48). | M |
