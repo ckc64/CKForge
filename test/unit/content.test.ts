@@ -142,7 +142,7 @@ test("AC-6: a command, subcommand or option that the CLI does not have is caught
 test("AC-6: the CLI's list comes from its help, and has each command with its subcommands and options", () => {
   assert.deepEqual(
     [...surface.commands.keys()],
-    ["init", "uninstall", "doctor", "story", "gate", "next", "status", "loop"],
+    ["init", "uninstall", "doctor", "story", "gate", "next", "status", "loop", "handoff"],
   );
   assert.ok(surface.commands.get("story")?.subcommands.has("signoff"));
   assert.ok(surface.commands.get("gate")?.options.has("--red"));
@@ -242,4 +242,21 @@ test("S-024 AC-3: /dig takes the number of attempts from next, and states none o
   assert.match(DIG, /maxFixAttempts|attempts? the run allows|allows another/i);
   const prose = frontMatter(DIG).body.replace(/^\s*\d+\.\s/gm, "");
   assert.doesNotMatch(prose, /\d|\b(once|twice|one|two|three|single)\b/i);
+});
+
+// ---------------------------------------------------------------- S-025: /stay
+
+const STAY = content["skills/stay/SKILL.md"] ?? "";
+
+test("S-025 AC-1: /stay saves the note with handoff, in its three parts, pointing to files rather than copying them", () => {
+  assert.match(STAY, /doggo-stack handoff --step "[^"]+" --learned "[^"]+" --first "[^"]+"/);
+  assert.match(STAY, /only what the files do not say/i);
+  assert.match(STAY, /point to files/i);
+});
+
+test("S-025 AC-3: /stay keeps lasting lessons in LEARNINGS.md within its budget, and asks before a clear in hitl", () => {
+  assert.match(STAY, /`LEARNINGS\.md`/);
+  assert.match(STAY, /60 lines/);
+  assert.match(STAY, /\| The note is saved \| Ask[^|]*clear[^|]*\|/);
+  assert.match(STAY, /`\/clear`[^.]*`\/unleash`/);
 });
