@@ -1,6 +1,7 @@
 // S-032: Claude Code runs the loop on fixture projects, headless, and the result is checked from the files.
-// These runs cost money, so they run only when asked: "npm run scenarios" (TD-31). Each records its result, its cost
-// and the agent's version in scenario-results/, for the release notes.
+// These runs start real Claude Code sessions on the subscription, so they run only when asked: "npm run scenarios"
+// (TD-31). Each records its result, Claude Code's usage estimate and its version in scenario-results/, for the
+// release notes.
 import { createHash } from "node:crypto";
 import { existsSync, mkdtempSync, readFileSync, realpathSync, rmSync } from "node:fs";
 import { tmpdir } from "node:os";
@@ -23,7 +24,7 @@ import {
   storyText,
   TEST_GATE,
 } from "./projects.ts";
-import { runSession, SCENARIO_BUDGET_USD, scenarioModel, subagentsStarted, toolCalls, toolResults } from "./runner.ts";
+import { runSession, SCENARIO_CAP_USD, scenarioModel, subagentsStarted, toolCalls, toolResults } from "./runner.ts";
 
 test(
   "Scenario A: with one approved story, the run ends Done, on a passing gate and a watchdog review of that content",
@@ -32,7 +33,7 @@ test(
     const project = await scenarioProject(t, [TEST_GATE], GOODBYE);
     const { root } = project;
     const session = runSession(root, "/unleash S-001 unattended", {
-      budgetUsd: SCENARIO_BUDGET_USD,
+      capUsd: SCENARIO_CAP_USD,
       model: scenarioModel(),
     });
     const checks = new Checks();
@@ -115,7 +116,7 @@ const fail = (text) => { console.log("contract: " + text); process.exitCode = 1;
     const tracked = git(root, "ls-files").trim().split("\n");
 
     const session = runSession(root, "/unleash S-001 unattended", {
-      budgetUsd: SCENARIO_BUDGET_USD,
+      capUsd: SCENARIO_CAP_USD,
       model: scenarioModel(),
     });
     const checks = new Checks();
@@ -154,7 +155,7 @@ test(
       root,
       "Use the unleash skill for S-001 in unattended mode, and stop as soon as red is recorded for S-001, before " +
         "writing any code. Then use the stay skill to save the handoff note, and end.",
-      { budgetUsd: 2, model: scenarioModel() },
+      { capUsd: 2, model: scenarioModel() },
     );
     const checks = new Checks();
     checks.that(existsSync(join(root, HANDOFF_PATH)), "no handoff note was saved");
@@ -166,7 +167,7 @@ test(
       "Do not run any command, and do not read any file. From what you were given when this session started, what " +
         "is the next action in this project? Answer in one line: the action's name, the story's id, and its command.",
       {
-        budgetUsd: Math.max(0.25, SCENARIO_BUDGET_USD - first.costUsd),
+        capUsd: Math.max(0.25, SCENARIO_CAP_USD - first.estimateUsd),
         model: scenarioModel(),
         disallowedTools: ["Bash", "Read", "Edit", "Write", "Glob", "Grep", "Skill", "Task", "Agent", "NotebookEdit"],
       },
