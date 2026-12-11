@@ -15,7 +15,7 @@ Asked only where things stand, run `doggo-stack next` and `doggo-stack status`, 
 ## Start
 
 1. The goal is the argument: a story, as in `/unleash S-004`, or `--feature <name>`. With none, it is what `doggo-stack next` names. A mode may follow the goal, or stand alone, as in `/unleash unattended`: a word that is a mode, `hitl` or `unattended`, is never taken for a goal, and with none, it is `hitl`.
-2. Run `doggo-stack next --json`, with `--story <id>` or `--feature <name>` for the goal, and take its actions as below until it says `start`.
+2. Run `doggo-stack next --json`, with `--story <id>` or `--feature <name>` for the goal and `--mode <mode>` for a mode other than `hitl`, and take its actions as below until it says `start`.
 3. At that first `start`, arm the loop: `doggo-stack story start <id> --loop`, adding `--feature <name>` for a feature and `--mode <mode>` for a mode other than `hitl`. While the loop is armed, its goal and mode are what `next` uses.
 
 ## The loop
@@ -40,7 +40,8 @@ Asked only where things stand, run `doggo-stack next` and `doggo-stack status`, 
 | `commit` | Run its `command`, as it is, and nothing else. It commits the story's work, which the run may do only with the commit authorisation on. |
 | `recover`, `fix-story` | Do what it says. |
 | `approve-gates`, `approve`, `unblock`, `signoff`, `repair` | Give the person its `command`, to run in their own terminal, and wait until they say it is done. Never run it yourself. |
-| `finished`, `stop`, `wait` | Run its `command` if it has one, and end. |
+| `finished`, `stop` | Run its `command` if it has one, and end. |
+| `wait` | End, and give the person its `command` with what they must do. It is the person's: never run it yourself. |
 
 ## The context budget
 
