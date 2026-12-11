@@ -6,7 +6,7 @@ feature: hooks
 after: []
 priority: 2
 tests: [test/e2e/hooks.test.ts]
-status: Draft
+status: Approved
 ---
 
 ## Story

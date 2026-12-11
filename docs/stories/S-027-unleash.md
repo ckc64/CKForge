@@ -6,7 +6,7 @@ feature: skills
 after: [S-022, S-023, S-024, S-025, S-026]
 priority: 1
 tests: [test/unit/content.test.ts]
-status: Draft
+status: Approved
 ---
 
 ## Story

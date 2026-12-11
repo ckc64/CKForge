@@ -6,7 +6,7 @@ feature: platform
 after: [S-027, S-028, S-030]
 priority: 3
 tests: [test/scenario/scenarios.test.ts]
-status: Draft
+status: Approved
 ---
 
 ## Story

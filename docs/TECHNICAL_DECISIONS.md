@@ -75,7 +75,7 @@ Status values used below:
 | TD-46 | M2 as ten stories. Gates proposed and approved at `init`, their approval kept in its own file, the baseline per check, a review recorded through the CLI. | Decided |
 | TD-47 | Details settled while building M2: the YAML library and the rule for bundled libraries, their licences in the bundle, the story file's rules, writes that say what they expect to find, the project config, the gates `init` proposes and how they are approved, and the workspace. | Decided |
 | TD-48 | The rename to DOGGO Stack: `doggo-stack` everywhere a name is typed, five skills with no prefix led by `/unleash` and `/doghouse`, a versioned read format for a future dashboard, and an earlier install pointed to its own uninstall. | Decided. The name and the two commands are the founder's. |
-| TD-49 | M3a as thirteen stories: skills and hooks call the pinned runtime, the handoff note goes through a new `handoff` command, the policy joins the config, and the agent's `loop pause` is an M3b matter. | Decided. The stories wait for the founder's approval. |
+| TD-49 | M3a as thirteen stories: skills and hooks call the pinned runtime, the handoff note goes through a new `handoff` command, the policy joins the config, and the agent's `loop pause` is an M3b matter. | Decided. The founder approved the stories on 2026-12-11. |
 
 ---
 
@@ -1426,7 +1426,7 @@ None ships in v0.1, and TD-16 stands: an integration is an optional descriptor. 
 
 **Decision.**
 
-1. **Thirteen stories, S-021 to S-033,** in three features: `skills` (the constitution, `/doghouse` and the memory files, `/chew`, `/dig`, `/stay`, `watchdog` with `/watchdog`, and `/unleash`), `hooks` (the session start digest, the guard with the permission rules, and the stop gate) and `platform` (the capability table, the three smoke scenarios and the scheduled checks of the platform). Together they cover all nine exit criteria of M3a. Approving them is the go ahead for M3a, as it was for M1 and M2.
+1. **Thirteen stories, S-021 to S-033,** in three features: `skills` (the constitution, `/doghouse` and the memory files, `/chew`, `/dig`, `/stay`, `watchdog` with `/watchdog`, and `/unleash`), `hooks` (the session start digest, the guard with the permission rules, and the stop gate) and `platform` (the capability table, the three smoke scenarios and the scheduled checks of the platform). Together they cover all nine exit criteria of M3a. Approving them is the go ahead for M3a, as it was for M1 and M2. The founder approved them on 2026-12-11.
 2. **Skills and hooks call the pinned runtime,** `node .doggo-stack/bin/doggo-stack.mjs`, never `npx` (TD-06). The constitution says that `doggo-stack` in the CLI's output means it, and the rendered permission rules allow it, so that the loop's own commands do not prompt (TD-34 item 8). The CLI still refuses approve, sign off and unblock without a terminal (T9).
 3. **The handoff note is written through a new command, `doggo-stack handoff`.** The note lives in the local state, which the guard keeps out of the agent's reach, and the command bounds its size. The CLI then has nine commands, inside the budget of about ten. The digest shows the note once and deletes it under the project's lock (TD-45).
 4. **The policy joins the project config,** with the defaults of ARCHITECTURE section 10, and is rendered into Claude Code's ask and deny rules as merged entries (S-029). An edit to either of the agent's settings files is in the approval class, so the guard asks, which also covers `.claude/settings.local.json`, the file that git ignores and `story done` cannot list (TD-47 item 64).
@@ -1516,5 +1516,7 @@ Product owner decisions are the founder's. They are listed here so that the tech
 | 2026-12-11 | The licence names CkC64. The npm name is secured with a first alpha after the trademark check, and the publish needs the founder's approval. | OQ-33, OQ-34 |
 | 2026-12-11 | DOGGO Stack is the founder's own open source kit, not a company's product. The "-stack" suffix stays, and the trademark check is closed on a first search. | OQ-37, TD-48 |
 | 2026-12-11 | The founder will use DOGGO Stack through its skills. S-019's manual criterion moves to `/unleash` in M3a, and M3a's stories are drafted. | TD-49 |
+| 2026-12-11 | Every skill is written with its slash, and `/watchdog` is added as a sixth skill, for a review on request. | TD-49 |
+| 2026-12-11 | The thirteen M3a stories, S-021 to S-033, are approved. This is the go ahead for M3a. Nothing is published. | TD-49 |
 
 Still the founder's, every time: each publish or release, any change of vision or large change of scope, and any destructive operation.
