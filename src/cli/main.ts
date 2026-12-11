@@ -33,12 +33,15 @@ Commands:
                 --purge     also delete DOGGO Stack files that you edited to hold your own settings
   doctor      Check that the install is healthy, and say what to do about each problem
                 --repair    put right an interrupted run, and rebuild a lost manifest
+                --unattended   say whether an unattended run could start here, and what it would still ask
   story       Work with the project's stories
                 new "<title>"   start a story, in Draft, at the next free number
                 approve <id>    show a story's criteria by kind, and approve them, in a terminal
                 start <id>      start an approved story, recording the content it starts from
                 start <id> --loop [--mode <mode>] [--feature <name>]
-                                also arm a loop, which works towards the story or the feature inside limits
+                                also arm a loop, which works towards the story or the feature inside limits.
+                                The mode is hitl, with a person in the loop, by default, or unattended, with
+                                nobody at it: see docs/UNATTENDED.md before a first unattended run
                 block <id> --reason "<why>" --do "<what a person should do>"
                                 record why a story cannot go on
                 unblock <id>    clear a story's blocker, in a terminal
@@ -55,7 +58,7 @@ Commands:
                 approve     show how the gates differ from the approved ones, and approve them, in a terminal
   next        Say the one next action, who takes it and why, worked out from the files alone
                 --json      as JSON, with a schema number
-                --mode <mode>   the run mode, hitl by default
+                --mode <mode>   the run mode: hitl, by default, or unattended
                 --feature <name> | --story <id>   work towards one feature, or one story
                 While a loop is armed, its mode and its goal are the default.
   status      Show every story, its phase, what blocks it and what needs you, and progress per feature

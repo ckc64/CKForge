@@ -1,7 +1,7 @@
 ---
 name: unleash
-description: Takes a story or a feature through the whole workflow with you, from its approval to Done, one step at a time, asking before each. Use it to build with DOGGO Stack, or to ask where things stand.
-argument-hint: "[<story id> | --feature <name>]"
+description: Takes a story or a feature through the whole workflow, from its approval to Done, one step at a time, asking you before each, or unattended, stopping at each step that is a person's. Use it to build with DOGGO Stack, or to ask where things stand.
+argument-hint: "[<story id> | --feature <name>] [hitl | unattended]"
 metadata:
   modes: hitl, unattended
 ---

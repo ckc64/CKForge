@@ -26,6 +26,7 @@ As a developer I want to be told that `/unleash` can run unattended, and how to 
 - TD-41 item 2, TD-50 item 27 and PRD journey J6.
 - It is built last. The mode is offered only once the other M3b stories are Done, so their exit criteria pass first.
 - AC-5 is manual because how the guide reads takes a person's judgement. The founder signs it off at the end of M3b. The README of M4 points to the guide.
+- Built on 2026-12-12. TD-52 items 51 to 55. Before the founder's reading, a fresh agent that knew nothing of DOGGO Stack read the guide once and named what was unclear: words used before they were explained, how to stop a run part way, the gates' approval, and a time limit on macOS. Each was put right. AC-5 waits for the founder's sign off.
 
 <!-- doggo-stack:record:start -->
 <!-- written by the CLI at Done. Do not edit. -->
