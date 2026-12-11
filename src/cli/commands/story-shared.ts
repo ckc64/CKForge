@@ -1,7 +1,7 @@
 // What the `story` subcommands share: reading their arguments, and the checks that a story is approved and started.
 import type { Checkpoint } from "../../core/evidence.ts";
 import { LedgerError } from "../../core/ledger.ts";
-import { type ApprovalCheck, checkApproval, type Story } from "../../core/story.ts";
+import { checkApproval, type Story, staleWhy } from "../../core/story.ts";
 import { UsageError } from "../io.ts";
 
 export const STORY_ID = /^S-\d{3,}$/;
@@ -65,14 +65,6 @@ export function storyArgs(command: string, args: string[], spec: ArgSpec = {}): 
   if (!STORY_ID.test(id))
     throw new UsageError(`${label}: "${id}" is not a story id. A story id is S- and a number, such as S-001.`);
   return { id, values, flags, extras };
-}
-
-// Why an approval no longer holds, in words.
-export function staleWhy(check: ApprovalCheck & { state: "stale" }): string {
-  const parts = check.changed.map((part) =>
-    part === "spec" ? "its criteria, their kinds or its type changed" : "the gate settings changed",
-  );
-  return `${parts.join(", and ")} after it was approved on ${check.approval.date}`;
 }
 
 // Refuses a story that a person has not approved as it reads now, with what to do. `doing` names what needs it.

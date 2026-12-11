@@ -55,9 +55,9 @@ export function cannotRun(command: string, found: Detection): string | null {
   return null;
 }
 
-// The project root, once it is known that DOGGO Stack is set up here and an interrupted run has been put right.
+// The project, once it is known that DOGGO Stack is set up here, read only: an interrupted run is not put right.
 // Null, with the reason already said, when the command cannot run here.
-export function projectRoot(io: Io, label: string): string | null {
+export function findProject(io: Io, label: string): { root: string; interrupted: boolean } | null {
   const found = detect(io.cwd, adapters, io.nodeVersion);
   const problem = cannotRun(label, found);
   if (problem) {
@@ -73,7 +73,15 @@ export function projectRoot(io: Io, label: string): string | null {
     io.err(`doggo-stack ${label}: ${install.why}`);
     return null;
   }
-  const root = found.root as string;
+  return { root: found.root as string, interrupted: found.interrupted !== null };
+}
+
+// The project root, once it is known that DOGGO Stack is set up here and an interrupted run has been put right.
+// Null, with the reason already said, when the command cannot run here.
+export function projectRoot(io: Io, label: string): string | null {
+  const found = findProject(io, label);
+  if (!found) return null;
+  const root = found.root;
   if (found.interrupted)
     reportRecovery(
       io,

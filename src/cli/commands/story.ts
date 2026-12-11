@@ -29,11 +29,12 @@ import {
   setStatus,
   slugify,
   specHash,
+  staleWhy,
 } from "../../core/story.ts";
 import { EXIT, type Io, saidYes, UsageError } from "../io.ts";
 import { isExpected, needsPerson, projectRoot, reportRecovery } from "./shared.ts";
 import { storyDone, storyReview, storySignoff, storyVerify } from "./story-close.ts";
-import { blockedWhy, requireApproval, staleWhy, storyArgs } from "./story-shared.ts";
+import { blockedWhy, requireApproval, storyArgs } from "./story-shared.ts";
 
 type Subcommand = (args: string[], io: Io) => number;
 

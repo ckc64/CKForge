@@ -93,7 +93,7 @@ The order follows risk, not the lifecycle in the brief.
 **Exit criteria**
 
 1. The five "cannot reach Done" cases in the release criteria each have a failing then passing test.
-2. `next` gives the same answer for the same files, covered by a table of cases ported from the reference loop's router tests.
+2. `next` gives the same answer for the same files, covered by a table of cases written from DOGGO Stack's own design, with a case for every action it can return. (Reworded on 2026-12-11, when the founder chose not to port the reference loop's router tests, OQ-16.)
 3. `gate` output to the terminal stays inside its token budget on a fixture with 500 failing lines. The full log is on disk.
 4. `approve` exits with an error when standard input is not a terminal.
 5. A whole story can be driven by hand through every phase using only the CLI.

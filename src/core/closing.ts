@@ -179,9 +179,30 @@ export interface CriterionResult {
   says: string;
 }
 
+// What stands between a story and Done, by the step that puts it right. The router turns each into an action (S-016).
+export const STEPS = [
+  "red",
+  "gate-unapproved",
+  "gate-not-run",
+  "gate-missing",
+  "gate-stale",
+  "gate-failed",
+  "verify",
+  "review",
+  "review-findings",
+  "signoff",
+] as const;
+export type Step = (typeof STEPS)[number];
+
+export interface Problem {
+  step: Step;
+  // The reason, in words that say what to do.
+  text: string;
+}
+
 export interface DoneVerdict {
-  // Each reason Done is refused, in words that say what to do. Empty when Done can be written.
-  problems: string[];
+  // Each reason Done is refused. Empty when Done can be written.
+  problems: Problem[];
   checks: CheckLine[];
   criteria: CriterionResult[];
   findings: Finding[];
@@ -208,40 +229,44 @@ function staleSays(read: EvidenceRead & { state: "stale" }, ignored: readonly Bi
 export function judgeDone(input: DoneInput): DoneVerdict {
   const { story, files } = input;
   const id = story.id;
-  const problems: string[] = [];
-  const unreadable = (what: string, read: EvidenceRead & { state: "unreadable" }) =>
-    problems.push(`The record of ${what} cannot be read (${read.why}). Record it again.`);
+  const problems: Problem[] = [];
+  const add = (step: Step, text: string) => problems.push({ step, text });
+  const unreadable = (step: Step, what: string, read: EvidenceRead & { state: "unreadable" }) =>
+    add(step, `The record of ${what} cannot be read (${read.why}). Record it again.`);
 
   // The gate: run, passed, on this content, with these criteria and approved settings (T2, T3, T7).
   let checks: CheckLine[] = [];
   let storyTests: string[] = [];
   const gate = input.gate;
   const runGate = 'Run "doggo-stack gate".';
-  if (gate.state === "missing") problems.push(`The gate was not run for ${id}. ${runGate}`);
-  else if (gate.state === "unreadable") unreadable("the gate", gate);
+  if (gate.state === "missing") add("gate-missing", `The gate was not run for ${id}. ${runGate}`);
+  else if (gate.state === "unreadable") unreadable("gate-stale", "the gate", gate);
   else if (gate.state === "stale")
-    problems.push(`The gate's result is out of date: ${staleSays(gate, [], "it ran")}. ${runGate}`);
+    add("gate-stale", `The gate's result is out of date: ${staleSays(gate, [], "it ran")}. ${runGate}`);
   else {
     const detail = gate.evidence.detail;
     checks = gateChecks(detail) ?? [];
     storyTests = isStrings(detail.storyTests) ? detail.storyTests : [];
     if (gate.evidence.outcome === "not-run")
-      problems.push(
+      add(
+        "gate-not-run",
         "The gate ran no checks, since none are set in the config. Nothing that ran no check can close a story.",
       );
     else if (gate.evidence.outcome === "fail") {
       const failed = checks.filter((check) => check.result === "fail").map((check) => check.name);
-      problems.push(
+      add(
+        "gate-failed",
         `The gate failed${failed.length > 0 ? `: ${failed.join(", ")}` : ""}. Fix the cause, then ${runGate.toLowerCase()}`,
       );
     }
     if (gate.evidence.bindings.gates !== input.approvedGates)
-      problems.push(
+      add(
+        "gate-unapproved",
         'The gate ran with settings that are not approved, so its result cannot close a story. Approve them in a terminal with "doggo-stack gate approve".',
       );
     const missed = story.tests.filter((test) => !storyTests.includes(test));
     if (gate.evidence.outcome === "pass" && missed.length > 0)
-      problems.push(`The gate did not run ${missed.join(", ")}, which ${id} lists now. ${runGate}`);
+      add("gate-stale", `The gate did not run ${missed.join(", ")}, which ${id} lists now. ${runGate}`);
   }
 
   // Red, where the type needs it: the story's tests were seen failing before the code was written (T5).
@@ -250,24 +275,24 @@ export function judgeDone(input: DoneInput): DoneVerdict {
   if (needsRed) {
     const red = input.red;
     const why = `A ${story.type} must show its tests failing before its code is written (TD-27).`;
-    if (red.state === "missing") problems.push(`Red was never seen for ${id}. ${why}`);
-    else if (red.state === "unreadable") unreadable("red", red);
+    if (red.state === "missing") add("red", `Red was never seen for ${id}. ${why}`);
+    else if (red.state === "unreadable") unreadable("red", "red", red);
     else if (!holds(red, ["fingerprint"]))
-      problems.push(
+      add(
+        "red",
         `Red is out of date: ${staleSays(red as EvidenceRead & { state: "stale" }, ["fingerprint"], "it was seen")}. ${why}`,
       );
-    else if (red.evidence.outcome !== "pass")
-      problems.push(`Red was not seen for ${id}: its tests did not fail. ${why}`);
+    else if (red.evidence.outcome !== "pass") add("red", `Red was not seen for ${id}: its tests did not fail. ${why}`);
     else redFiles = isStrings(red.evidence.detail.files) ? red.evidence.detail.files : [];
   }
 
   // Each criterion, by its kind (T6).
   const map = input.verify.state === "unreadable" ? null : readable(input.verify, ["fingerprint", "gates"], verifyMap);
-  if (input.verify.state === "unreadable") unreadable("the mapping of criteria to tests", input.verify);
+  if (input.verify.state === "unreadable") unreadable("verify", "the mapping of criteria to tests", input.verify);
   const signoff = input.signoff;
   const signed = signoff.state === "unreadable" ? null : readable(signoff, ["gates"], signedCriteria);
   const confirmed = signoff.state === "unreadable" ? null : readable(signoff, ["gates"], confirmedChanges);
-  if (signoff.state === "unreadable") unreadable("the sign off", signoff);
+  if (signoff.state === "unreadable") unreadable("signoff", "the sign off", signoff);
   const signoffStale =
     signoff.state === "stale" && !holds(signoff, ["gates"])
       ? ` A sign off was given, and ${staleSays(signoff, ["gates"], "it")}, so it no longer counts.`
@@ -283,11 +308,11 @@ export function judgeDone(input: DoneInput): DoneVerdict {
         unmapped.push(criterion.id);
         continue;
       }
-      if (!files.has(file)) problems.push(`${criterion.id} is shown by ${file}, which is not there any more.`);
+      if (!files.has(file)) add("verify", `${criterion.id} is shown by ${file}, which is not there any more.`);
       else if (!story.tests.includes(file))
-        problems.push(`${criterion.id} is shown by ${file}, which ${id} no longer lists in "tests".`);
+        add("verify", `${criterion.id} is shown by ${file}, which ${id} no longer lists in "tests".`);
       else if (needsRed && redFiles.length > 0 && !redFiles.includes(file))
-        problems.push(`${criterion.id} is shown by ${file}, which was not among the tests seen failing.`);
+        add("verify", `${criterion.id} is shown by ${file}, which was not among the tests seen failing.`);
       criteria.push({
         id: criterion.id,
         kind: "test",
@@ -304,12 +329,14 @@ export function judgeDone(input: DoneInput): DoneVerdict {
     }
   }
   if (unmapped.length > 0)
-    problems.push(
+    add(
+      "verify",
       `${listed(unmapped)} ${unmapped.length === 1 ? "has" : "have"} no test named for ${unmapped.length === 1 ? "it" : "them"}. ` +
         `Map each to one of ${id}'s tests with "doggo-stack story verify ${id} ${unmapped[0]}=<test file>".`,
     );
   if (unsigned.length > 0)
-    problems.push(
+    add(
+      "signoff",
       `${listed(unsigned)} ${unsigned.length === 1 ? "is" : "are"} not signed off.${signoffStale} ` +
         `A person signs off in a terminal with "doggo-stack story signoff ${id}".`,
     );
@@ -318,7 +345,8 @@ export function judgeDone(input: DoneInput): DoneVerdict {
   if (input.changes.length > 0 && !(confirmed && sameChanges(confirmed, input.changes))) {
     const shown = input.changes.slice(0, 5).map((change) => `${change.path} (${change.change})`);
     const more = input.changes.length > 5 ? ` and ${input.changes.length - 5} more` : "";
-    problems.push(
+    add(
+      "signoff",
       `${id} changed files that a person must see: ${shown.join(", ")}${more}.${signoffStale} ` +
         `A person confirms them in a terminal with "doggo-stack story signoff ${id}".`,
     );
@@ -328,17 +356,19 @@ export function judgeDone(input: DoneInput): DoneVerdict {
   let findings: Finding[] = [];
   const review = input.review;
   const again = `Record a review of the current code with "doggo-stack story review ${id}".`;
-  if (review.state === "missing") problems.push(`No review of ${id} is recorded. ${again}`);
-  else if (review.state === "unreadable") unreadable("the review", review);
+  if (review.state === "missing") add("review", `No review of ${id} is recorded. ${again}`);
+  else if (review.state === "unreadable") unreadable("review", "the review", review);
   else if (!holds(review, ["gates"]))
-    problems.push(
+    add(
+      "review",
       `The review is out of date: ${staleSays(review as EvidenceRead & { state: "stale" }, ["gates"], "it")}. ${again}`,
     );
   else {
     findings = reviewFindings(review.evidence.detail) ?? [];
     const open = findings.filter((finding) => BLOCKING.includes(finding.severity));
     if (open.length > 0)
-      problems.push(
+      add(
+        "review-findings",
         `The review has ${open.length} open ${open.length === 1 ? "finding" : "findings"} at critical or high: ${open.map((finding) => finding.text).join(" ")} Fix ${open.length === 1 ? "it" : "them"}, run the gate, and record a new review.`,
       );
   }
