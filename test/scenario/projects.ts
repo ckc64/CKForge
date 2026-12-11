@@ -8,11 +8,12 @@ import { runCli } from "../helpers/cli.ts";
 import { git, writeFiles } from "../helpers/fixtures.ts";
 import { CONFIG } from "../helpers/install.ts";
 import { atTerminal } from "../helpers/terminal.ts";
-import { recordRun, type Session, scenarioModel, scenariosAsked } from "./runner.ts";
+import { recordRun, requireSubscription, type Session, scenarioModel, scenariosAsked } from "./runner.ts";
 
-// Skipped unless asked for, since each run costs money. A scenario may take many minutes.
+// Skipped unless asked for, since each run starts real Claude Code sessions on the subscription and uses its usage.
+// A scenario may take many minutes.
 export const options = {
-  skip: scenariosAsked() ? false : 'costs money: run with "npm run scenarios"',
+  skip: scenariosAsked() ? false : 'starts real Claude Code sessions: run with "npm run scenarios"',
   timeout: 60 * 60_000,
 };
 
@@ -66,6 +67,8 @@ export const GOODBYE = story({
 // A fresh project with DOGGO Stack installed, its gates approved, and one approved story, all committed, as a person
 // would leave it before starting the loop.
 export async function scenarioProject(t: { after(fn: () => void): void }, gates: object[], text: string) {
+  // A login that could bill stops the scenario here, before there is a project to leave behind.
+  requireSubscription();
   const root = realpathSync(mkdtempSync(join(tmpdir(), "doggo-scenario-")));
   let passed = false;
   t.after(() => {

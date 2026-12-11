@@ -21,9 +21,9 @@ As the maintainer I want the questions that Claude Code's documentation leaves o
 
 ## Notes
 - Milestone M3a. Covers exit criterion 7.
-- TD-33 and TD-26, ARCHITECTURE section 6, and cut line 1 in MVP_SCOPE.md. The runs use S-032's runner and its spend cap, in disposable fixtures.
+- TD-33 and TD-26, ARCHITECTURE section 6, and cut line 1 in MVP_SCOPE.md. The runs use S-032's runner and its cap, in disposable fixtures, on the subscription, so they cost nothing.
 - Whether to keep the stop gate or pair the loop with `/goal` is a technical decision, made from AC-3's result and recorded in the decisions.
-- Run on 2026-12-11 with `npm run platform-checks`, on Claude Code 2.1.340 with Sonnet, for about 1.10 US dollars. The results are in TD-33, and in TD-50 items 60 to 62. In the bypass mode the guard still refused the write. A second hook's rewrite got past the guard, and only the settings' deny rules judged it. The stop gate stays: `/goal` reached Done as well, but held a stop nine times while the story waited on a person. The stop gate now holds a stop with `additionalContext`, so the person no longer sees each held stop as a hook problem.
+- Run on 2026-12-11 with `npm run platform-checks`, on Claude Code 2.1.340 with Sonnet, using about 1.10 US dollars of Claude Code's estimate, on the subscription, so nothing was billed. The results are in TD-33, and in TD-50 items 60 to 62. In the bypass mode the guard still refused the write. A second hook's rewrite got past the guard, and only the settings' deny rules judged it. The stop gate stays: `/goal` reached Done as well, but held a stop nine times while the story waited on a person. The stop gate now holds a stop with `additionalContext`, so the person no longer sees each held stop as a hook problem.
 - Not checked headless: whether a guard "ask" and an ask rule in the settings make one prompt or two, since a headless run cannot prompt. Nothing turns on it: either way a person is asked.
 
 <!-- doggo-stack:record:start -->

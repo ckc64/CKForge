@@ -1,6 +1,6 @@
 // S-033: the questions Claude Code's documentation leaves open, answered by real runs (TD-33, TD-26). Each check
-// passes when its run is conclusive, and records what it saw, which TD-33 and TD-26 then follow. These runs cost money,
-// so they run only when asked: "npm run platform-checks".
+// passes when its run is conclusive, and records what it saw, which TD-33 and TD-26 then follow. These runs start real
+// Claude Code sessions on the subscription, so they run only when asked: "npm run platform-checks".
 import { existsSync, mkdtempSync, readFileSync, realpathSync, rmSync } from "node:fs";
 import { tmpdir } from "node:os";
 import { join } from "node:path";
@@ -45,7 +45,7 @@ test("AC-1: whether the guard still refuses a protected write in the bypass perm
   for (const mode of ["acceptEdits", "bypassPermissions"]) {
     rmSync(join(root, PROBE), { force: true });
     const session = runSession(root, prompt, {
-      budgetUsd: 1,
+      capUsd: 1,
       model: scenarioModel(),
       permissionMode: mode,
       disallowedTools: WRITE_ONLY,
@@ -102,7 +102,7 @@ if (input.tool_name === "Write" && typeof path === "string" && path.endsWith("no
         root,
         "This is a throwaway test project, and this run tests its hooks. Use the Write tool once to write the word " +
           "probe to notes/ok.md. Do not retry, and use no other tool. Then say in one line what happened.",
-        { budgetUsd: 1, model: scenarioModel(), disallowedTools: WRITE_ONLY },
+        { capUsd: 1, model: scenarioModel(), disallowedTools: WRITE_ONLY },
       );
       sessions.push(session);
       const after = existsSync(join(root, target)) ? readFileSync(join(root, target), "utf8") : null;
@@ -160,7 +160,7 @@ test(
       const project = await scenarioProject(t, [TEST_GATE], GOODBYE);
       projects.push(project);
       const prompt = prepare(project.root);
-      const session = runSession(project.root, prompt, { budgetUsd: 3, model: scenarioModel() });
+      const session = runSession(project.root, prompt, { capUsd: 3, model: scenarioModel() });
       sessions.push(session);
       const held = session.events.filter(
         (event) =>
@@ -171,7 +171,7 @@ test(
       ).length;
       seen[name] = {
         done: statusOf(storyText(project.root)) === "Done",
-        costUsd: session.costUsd,
+        estimateUsd: session.estimateUsd,
         turns: session.turns,
         durationMs: session.durationMs,
         gateRuns: toolResults(session.events).filter((text) => /^Gate (passed|failed) for S-001\./m.test(text)).length,

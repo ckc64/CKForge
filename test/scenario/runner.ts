@@ -1,14 +1,17 @@
-// The scenario runner (S-032, TD-31): starts Claude Code headless on a fixture project, with a spend cap passed to
-// its own budget option, and keeps what it did, so that a scenario can check the files afterwards. It runs on demand
-// and before a release, through "npm run scenarios", never on every commit: each run costs money.
+// The scenario runner (S-032, TD-31): starts Claude Code headless on a fixture project, with a cap passed to its own
+// budget option, and keeps what it did, so that a scenario can check the files afterwards. It runs on demand and
+// before a release, through "npm run scenarios", never on every commit. A run costs no money: it starts only on a
+// Claude subscription login, never on an API key or a cloud provider, so it uses the plan's usage and bills nothing.
 import { spawnSync } from "node:child_process";
 import { mkdirSync, writeFileSync } from "node:fs";
 import { join } from "node:path";
 import { fileURLToPath } from "node:url";
 import { version } from "../../src/core/version.ts";
 
-// The cap the founder accepted for one scenario, in US dollars (TD-31). A scenario of two sessions shares it.
-export const SCENARIO_BUDGET_USD = 3;
+// The most one scenario may use, in Claude Code's estimate of what the run would cost at API prices (TD-31). Nothing
+// is billed, since the run is on the subscription, but a run that goes round in circles stops here and does not use
+// up the plan. A scenario of two sessions shares it.
+export const SCENARIO_CAP_USD = 3;
 
 // The model of a run. Sonnet keeps a whole loop inside the cap. Set DOGGO_STACK_SCENARIO_MODEL to run another.
 export const scenarioModel = (): string => process.env.DOGGO_STACK_SCENARIO_MODEL || "sonnet";
@@ -26,8 +29,65 @@ const SETTINGS = {
   disableClaudeAiConnectors: true,
 };
 
+// The variables that would have Claude Code log in some other way than the stored claude.ai login: an API key, a
+// token, a gateway or a cloud provider. Most of them bill per use, and Claude Code does not say which plan a token
+// belongs to, so a session never gets them and uses the stored login, whose plan Claude Code does say.
+export const LOGIN_ENV = [
+  "ANTHROPIC_API_KEY",
+  "ANTHROPIC_AUTH_TOKEN",
+  "CLAUDE_CODE_OAUTH_TOKEN",
+  "ANTHROPIC_BASE_URL",
+  "CLAUDE_CODE_USE_BEDROCK",
+  "CLAUDE_CODE_USE_VERTEX",
+  "CLAUDE_CODE_USE_FOUNDRY",
+];
+
+// The environment of a session: the person's own, without another login, and without the account's connectors.
+export function sessionEnv(env: NodeJS.ProcessEnv = process.env): NodeJS.ProcessEnv {
+  const clean: NodeJS.ProcessEnv = { ...env, ENABLE_CLAUDEAI_MCP_SERVERS: "false" };
+  for (const name of LOGIN_ENV) delete clean[name];
+  return clean;
+}
+
+// Why a run may not start on this login, from what "claude auth status" prints, or null when it may: logged in to
+// claude.ai with a subscription, on Anthropic's own service, with no API key from anywhere.
+export function loginRefusal(status: unknown): string | null {
+  const login = (status && typeof status === "object" ? status : {}) as Record<string, unknown>;
+  if (login.loggedIn !== true) return "Claude Code is not logged in.";
+  if (login.apiProvider !== "firstParty")
+    return `Claude Code goes through ${String(login.apiProvider)}, which bills per use.`;
+  if (login.authMethod !== "claude.ai")
+    return `Claude Code is logged in with ${login.authMethod === "oauth_token" ? "a token" : String(login.authMethod)}, which may bill per use.`;
+  if (login.apiKeySource)
+    return `Claude Code would use an API key, from ${String(login.apiKeySource)}, which bills per use.`;
+  if (typeof login.subscriptionType !== "string" || login.subscriptionType === "")
+    return "Claude Code's claude.ai login has no subscription.";
+  return null;
+}
+
+let refusal: string | null | undefined;
+
+// Asks Claude Code once how a session would log in, with the session's environment.
+function checkLogin(): string | null {
+  if (refusal !== undefined) return refusal;
+  const run = spawnSync("claude", ["auth", "status", "--json"], {
+    env: sessionEnv(),
+    encoding: "utf8",
+    timeout: 30_000,
+    shell: process.platform === "win32",
+  });
+  let status: unknown = null;
+  try {
+    status = JSON.parse(run.stdout ?? "");
+  } catch {
+    // Not JSON: an older Claude Code, or none at all. Refused below, as not logged in.
+  }
+  refusal = loginRefusal(status);
+  return refusal;
+}
+
 export interface SessionOptions {
-  budgetUsd: number;
+  capUsd: number;
   model: string;
   // Tools taken away for this session, such as every tool for a session that may only answer.
   disallowedTools?: string[];
@@ -44,7 +104,7 @@ export function claudeArgs(prompt: string, options: SessionOptions): string[] {
     "stream-json",
     "--verbose",
     "--max-budget-usd",
-    options.budgetUsd.toFixed(2),
+    options.capUsd.toFixed(2),
     "--model",
     options.model,
     "--permission-mode",
@@ -70,7 +130,8 @@ export interface Session {
   events: StreamEvent[];
   // The final result event, or null when the run ended without one.
   result: StreamEvent | null;
-  costUsd: number;
+  // Claude Code's estimate of what the session would cost at API prices. On the subscription nothing is billed.
+  estimateUsd: number;
   turns: number | null;
   subtype: string | null;
   // What the session said last.
@@ -93,24 +154,37 @@ export function parseStream(stdout: string): StreamEvent[] {
   return events;
 }
 
-export function summarise(events: StreamEvent[]): Pick<Session, "result" | "costUsd" | "turns" | "subtype" | "answer"> {
+export function summarise(
+  events: StreamEvent[],
+): Pick<Session, "result" | "estimateUsd" | "turns" | "subtype" | "answer"> {
   const result = [...events].reverse().find((event) => event.type === "result") ?? null;
   const number = (value: unknown) => (typeof value === "number" ? value : null);
   return {
     result,
-    costUsd: number(result?.total_cost_usd) ?? 0,
+    estimateUsd: number(result?.total_cost_usd) ?? 0,
     turns: number(result?.num_turns),
     subtype: typeof result?.subtype === "string" ? result.subtype : null,
     answer: typeof result?.result === "string" ? result.result : "",
   };
 }
 
-// Runs one headless session in the project, and waits for it, for at most 25 minutes.
+// Throws, before anything is made or started, when this login could bill.
+export function requireSubscription(): void {
+  const refused = checkLogin();
+  if (refused)
+    throw new Error(
+      `The scenarios run only on a Claude subscription, logged in with "claude /login", so that they cost nothing. ${refused}`,
+    );
+}
+
+// Runs one headless session in the project, and waits for it, for at most 25 minutes. It refuses to start on a login
+// that could bill.
 export function runSession(root: string, prompt: string, options: SessionOptions): Session {
+  requireSubscription();
   const started = Date.now();
   const run = spawnSync("claude", claudeArgs(prompt, options), {
     cwd: root,
-    env: { ...process.env, ENABLE_CLAUDEAI_MCP_SERVERS: "false" },
+    env: sessionEnv(),
     encoding: "utf8",
     timeout: 25 * 60_000,
     maxBuffer: 512 * 1024 * 1024,
@@ -192,16 +266,16 @@ export function recordRun(run: RunRecord, dir = RESULTS_DIR, now = new Date()): 
   mkdirSync(dir, { recursive: true });
   const stamp = now.toISOString().replace(/[:.]/g, "-");
   const name = `${stamp}-${run.scenario}`;
-  const costUsd = run.sessions.reduce((sum, session) => sum + session.costUsd, 0);
+  const estimateUsd = run.sessions.reduce((sum, session) => sum + session.estimateUsd, 0);
   const record = {
-    schema: 1,
+    schema: 2,
     scenario: run.scenario,
     title: run.title,
     at: now.toISOString(),
     result: run.passed ? "pass" : "fail",
     failures: run.failures,
-    costUsd: Math.round(costUsd * 10_000) / 10_000,
-    budgetUsd: SCENARIO_BUDGET_USD,
+    estimateUsd: Math.round(estimateUsd * 10_000) / 10_000,
+    capUsd: SCENARIO_CAP_USD,
     agent: "Claude Code",
     agentVersion: run.agentVersion,
     model: run.model,
@@ -212,7 +286,7 @@ export function recordRun(run: RunRecord, dir = RESULTS_DIR, now = new Date()): 
       subtype: session.subtype,
       exitCode: session.exitCode,
       turns: session.turns,
-      costUsd: session.costUsd,
+      estimateUsd: session.estimateUsd,
       durationMs: session.durationMs,
     })),
     project: run.project,
