@@ -10,6 +10,7 @@ import type { MergedEntry } from "../../src/core/manifest.ts";
 import { bundle, runCli } from "../helpers/cli.ts";
 import { fixtureNames, git, makeRepo, writeFiles } from "../helpers/fixtures.ts";
 import {
+  AGENTS,
   CONFIG,
   expectedAdditions,
   IGNORE,
@@ -70,9 +71,9 @@ test("the manifest lists every file with its ownership class and the adapter tha
   assert.deepEqual(
     manifest.entries.map((entry) => [entry.path, entry.class, entry.adapter]),
     [
-      [RULE, "managed", "claude-code"],
-      [SETTINGS, "merged", "claude-code"],
-      ...SKILLS.map((path) => [path, "managed", "claude-code"]),
+      ...[RULE, SETTINGS, ...SKILLS, ...AGENTS]
+        .sort()
+        .map((path) => [path, path === SETTINGS ? "merged" : "managed", "claude-code"]),
       [RUNTIME, "managed", "core"],
       [CONFIG, "seeded", "core"],
       [IGNORE, "merged", "core"],

@@ -16,6 +16,8 @@ export interface Bundle {
   runtime: string;
   rules: { name: string; content: string }[];
   skills: { name: string; files: { path: string; content: string }[] }[];
+  // Subagents, one Markdown file each, such as the reviewer (S-026).
+  agents: { name: string; content: string }[];
   // The events DOGGO Stack wants to be called for.
   hooks: NeutralEvent[];
 }

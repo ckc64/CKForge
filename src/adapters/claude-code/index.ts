@@ -52,6 +52,15 @@ export const claudeCode: Adapter = {
         });
       }
     }
+    for (const agent of bundle.agents) {
+      ops.push({
+        kind: "file",
+        path: `.claude/agents/${agent.name}.md`,
+        class: "managed",
+        content: agent.content,
+        note: `the ${agent.name} subagent`,
+      });
+    }
     for (const event of bundle.hooks) {
       const name = EVENTS[event];
       // The project folder comes from the agent, so the entry holds no path that exists on one machine only.

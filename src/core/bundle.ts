@@ -21,13 +21,16 @@ const MEMORY_NOTES: Record<string, string> = {
   "LEARNINGS.md": "lessons learned on this project, kept short",
 };
 
-// Sorts shipped content into rules and skills. Keys look like "rules/<name>.md" and "skills/<name>/<file>".
+// Sorts shipped content into rules, skills and subagents. Keys look like "rules/<name>.md", "skills/<name>/<file>"
+// and "agents/<name>.md". The memory templates are core's, and seeded by `memoryOps`.
 export function buildBundle(content: Record<string, string>): Bundle {
-  const bundle: Bundle = { runtime: RUNTIME_PATH, rules: [], skills: [], hooks: ["session.start"] };
+  const bundle: Bundle = { runtime: RUNTIME_PATH, rules: [], skills: [], agents: [], hooks: ["session.start"] };
   for (const key of Object.keys(content).sort()) {
     const text = content[key] ?? "";
     const [kind, name = "", ...rest] = key.split("/");
     if (kind === "rules" && rest.length === 0) bundle.rules.push({ name: name.replace(/\.md$/, ""), content: text });
+    else if (kind === "agents" && rest.length === 0)
+      bundle.agents.push({ name: name.replace(/\.md$/, ""), content: text });
     else if (kind === "skills" && rest.length > 0) {
       let skill = bundle.skills.find((item) => item.name === name);
       if (!skill) {

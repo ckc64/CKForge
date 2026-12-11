@@ -1481,6 +1481,11 @@ None ships in v0.1, and TD-16 stands: an integration is an optional descriptor. 
 19. **`doggo-stack handoff --step "<what is in progress>" --first "<the first thing to do>"`, with `--learned "<what was learned>"` when there is something,** writes the note in three labelled parts rather than free text, so that the CLI holds its shape (S-025). Its limit is 1,200 characters, its first line included, about 400 tokens, read once beside the digest's 300. A longer note is refused rather than cut, since the CLI cannot choose what to drop. It is written under the project's lock, a new note replaces the last, and `uninstall` takes it out with the other local records.
 20. **The story subcommands' option reader is shared as `readOptions`,** so that `handoff` reads its options the same way: an unknown option, or one given twice, is a usage error.
 21. **`/stay`'s unattended column ends the run with the note saved** (TD-34 item 6), offered and tested in M3b. To resume, the person types `/clear`, then `/unleash`.
+22. **Subagents ship as `content/agents/<name>.md`** (S-026). The bundle carries them, and the Claude Code adapter writes each to `.claude/agents/<name>.md` as a managed file.
+23. **The reviewer's tools are Read, Grep, Glob and Bash, and its Bash goes through a guard of its own.** A subagent's `tools` field in Claude Code takes tool names only, so Bash cannot be narrowed there (Claude Code's subagent documentation, checked on 2026-12-11). A PreToolUse entry in the subagent's own front matter, matched on Bash, calls `doggo-stack hook claude-code PreToolUse reviewer`. It lets through `git diff`, `git log`, `git show` and `git status`, alone, with no shell operator or substitution and no `--output`, `--ext-diff` or `--textconv`, and refuses anything else with exit code 2 and its reason. Unlike the hooks of TD-02 it fails closed, since a refusal costs the reviewer one command and never the session.
+24. **The reviewer finds a story's changes from the time it started,** `start.at` in its checkpoint, with `git log --since` for what was committed and `git diff` for what was not. No command was added for it.
+25. **`/watchdog` starts the subagent itself, and is not a forked skill.** A skill with `context: fork` hands its text to the subagent, which does not see the conversation, so nothing would be left in the main context to record the review through the CLI.
+26. **The skill and the subagent share the name `watchdog`.** Claude Code's documentation says nothing of a skill and a subagent with one name. Smoke scenario A (S-032) uses both, and if they clash the subagent is renamed, as the story's notes say.
 
 **Alternatives.**
 
@@ -1491,6 +1496,8 @@ None ships in v0.1, and TD-16 stands: an integration is an optional descriptor. 
 | Leave the digest out of the count | It is loaded in every session, so the total would be wrong. |
 | Show uninstall's list by running it with nobody to answer | It rests on the agent's shell giving no answer, which holds in Claude Code today and nothing promises. |
 | Keep the memory files on uninstall even when unchanged | The round trip of S-008 would leave three templates behind. |
+| Deny rules in the settings for the reviewer | They apply to the main session as well, which needs Bash. |
+| A reviewer with no Bash | It could not see what changed, unless the main context passed it the whole diff. |
 
 **Cost.** None beyond S-021.
 

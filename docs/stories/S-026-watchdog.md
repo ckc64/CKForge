@@ -25,6 +25,7 @@ As a developer I want code read against what it should do by a reviewer that did
 - TD-12, FR-703 and trust layer T10. Its verdict is advisory judgement. The subagent's description stays within 50 tokens, and the skill's shares the skills' budget (S-021).
 - AC-2 was added on 2026-12-11 at the founder's request: a person types `/watchdog` to have something reviewed (TD-49 item 12).
 - The skill and the subagent share the name `watchdog`. If Claude Code confuses the two, the subagent is renamed while building, and the skill keeps the name a person types.
+- Built on 2026-12-11. What was settled while building it is in TD-50 items 22 to 26, among them the reviewer's own guard, since a subagent's tools cannot narrow Bash to `git diff`. AC-3 is signed off with the other manual criteria at the end of M3a (TD-49 item 8).
 
 <!-- doggo-stack:record:start -->
 <!-- written by the CLI at Done. Do not edit. -->
