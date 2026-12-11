@@ -165,6 +165,8 @@ Each action says who takes it. In unattended mode a person's action comes back a
 
 For a started story, the action is the first thing that stands between it and Done, as `story done` judges it, in the order red, gate, verify, review, sign off. So `next` says `done` exactly when `story done` would close the story.
 
+`doggo-stack status` shows the board: every story with its phase, what blocks it and what needs a person, and progress for each feature and for the project, by points only when every story in scope has them. `status --brief` is the session digest, within 300 tokens, and `status --json` the board in the versioned shape a dashboard reads. Like `next`, it only reads, and keeps nothing (TD-47 items 89 to 94).
+
 ## 6. The Goal Loop
 
 **Definition used here.** The goal is a story's approved acceptance criteria. The loop is: ask the router, do the one action it names, let the CLI record the result, ask again. It ends in one of four ways.

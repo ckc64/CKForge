@@ -182,6 +182,8 @@ export function readRouterState(root: string, agentSettings: readonly string[], 
     } catch (error) {
       if (!(error instanceof LedgerError)) throw error;
       state.damaged ??= error.message;
+      // Still a story of the project: the board lists it and counts it, and the router repairs first.
+      state.stories.push({ story: file.story, approval: checkApproval(file.story, gates), blocker: null });
     }
   }
   if (state.broken || state.damaged) return state;
@@ -212,7 +214,7 @@ const make = (
   command: string | null = null,
 ): Action => ({ action, who: WHO[action], story, reason, do: todo, command, waitingFor: null });
 
-const sentence = (text: string) => `${text.charAt(0).toUpperCase()}${text.slice(1)}`;
+export const sentence = (text: string) => `${text.charAt(0).toUpperCase()}${text.slice(1)}`;
 
 // The next action for this goal. In unattended mode an action that needs a person is never returned: the run
 // waits, and says what the person must do (TD-34 item 5).

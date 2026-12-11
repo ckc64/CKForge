@@ -108,6 +108,7 @@ export function doneInLoop(root: string, id: string): { writes: FileChange[]; no
   if (read.state !== "armed" || read.loop.ended || read.loop.story !== id) return { writes: [], note: null };
   const loop: Loop = {
     ...read.loop,
+    story: null,
     base: null,
     gateRuns: 0,
     failing: new Map(),

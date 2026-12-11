@@ -26,6 +26,7 @@ As a developer I want one board that shows every story, what blocks it and what 
 - Milestone M2. Covers the second half of exit criterion 13.
 - TD-14 and TD-43 item 6. The hook that gives the digest to the agent at session start comes in M3a.
 - AC-6 was added on 2026-12-10 with the rename. It is the format a future dashboard reads (TD-48 item 7).
+- Built on 2026-12-11. What was settled while building it is in TD-47 items 89 to 94, and item 79 was revised: the loop's record is on no story between stories, so the board does not name a story that is Done as the one the run is on. It stays Approved until the founder signs off AC-5, that the board reads easily.
 
 <!-- doggo-stack:record:start -->
 <!-- written by the CLI at Done. Do not edit. -->

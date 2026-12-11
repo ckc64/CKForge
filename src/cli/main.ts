@@ -6,6 +6,7 @@ import { init } from "./commands/init.ts";
 import { loop } from "./commands/loop.ts";
 import { next } from "./commands/next.ts";
 import { isExpected } from "./commands/shared.ts";
+import { status } from "./commands/status.ts";
 import { story } from "./commands/story.ts";
 import { uninstall } from "./commands/uninstall.ts";
 import { EXIT, type Io, stdio, UsageError } from "./io.ts";
@@ -14,7 +15,7 @@ export type Command = (args: string[], io: Io) => number | Promise<number>;
 
 // One entry per command. Each lives in its own file under ./commands.
 // `hook` is not in the help: agents call it, people do not.
-const commands: Record<string, Command> = { init, uninstall, doctor, story, gate, next, loop, hook };
+const commands: Record<string, Command> = { init, uninstall, doctor, story, gate, next, status, loop, hook };
 
 const USAGE = `doggo-stack ${version()}
 
@@ -54,6 +55,9 @@ Commands:
                 --mode unattended   never name an action a person must take: say what the run waits for
                 --feature <name> | --story <id>   work towards one feature, or one story
                 While a loop is armed, its mode and its goal are the default.
+  status      Show every story, its phase, what blocks it and what needs you, and progress per feature
+                --brief     the session digest: the active story, the last gate and the next action
+                --json      as JSON, with a schema number
   loop        Work with the armed loop
                 pause       disarm it, and say how its run went
 
