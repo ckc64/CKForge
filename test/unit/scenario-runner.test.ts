@@ -8,6 +8,7 @@ import {
   claudeArgs,
   LOGIN_ENV,
   loginRefusal,
+  modesOffered,
   parseStream,
   recordRun,
   SCENARIO_CAP_USD,
@@ -164,4 +165,16 @@ test("AC-5: each run records its result, Claude Code's usage estimate and its ve
     "2026-12-11T10-00-00-000Z-C.json",
   ]);
   assert.equal(readFileSync(join(dir, record.sessions[0].events), "utf8").trim().split("\n").length, 5);
+});
+
+test("S-039 AC-1: the platform check reads the permission modes the installed version offers from its help", () => {
+  const help = `Options:
+  --permission-mode <mode>              Permission mode to use for the session
+                                        (choices: "acceptEdits", "auto",
+                                        "bypassPermissions", "manual",
+                                        "dontAsk", "plan")
+  --plugin-dir <path>                   Load plugins (choices: "not", "these")
+`;
+  assert.deepEqual(modesOffered(help), ["acceptEdits", "auto", "bypassPermissions", "manual", "dontAsk", "plan"]);
+  assert.deepEqual(modesOffered("Options:\n  --model <model>  The model\n"), []);
 });

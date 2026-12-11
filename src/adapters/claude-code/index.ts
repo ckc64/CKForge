@@ -8,6 +8,7 @@ import type { ToolCall } from "../../core/guard.ts";
 import { dataOf } from "../../core/merge.ts";
 import type { Permission } from "../../core/policy.ts";
 import { CAPABILITIES, CAVEATS, installedVersion } from "./capabilities.ts";
+import { modeName, refusingModes } from "./modes.ts";
 
 const ID = "claude-code";
 
@@ -296,13 +297,14 @@ export const claudeCode: Adapter = {
     return text(input.session_id);
   },
 
-  // Claude Code gives the mode it shows as Manual as "default".
+  // As a person chooses it: the hook input gives the manual mode as "default" (S-039).
   permissionMode(input) {
-    return text(input.permission_mode);
+    const given = text(input.permission_mode);
+    return given === null ? null : modeName(given);
   },
 
-  // S-033 saw the guard's refusals hold in these on 2.1.340. S-039 checks the others.
-  refusingModes: ["acceptEdits", "bypassPermissions"],
+  // The modes in which a real run saw a command on the approval list refused (S-039).
+  refusingModes: refusingModes(),
 
   // Claude Code's documented way to have Claude keep working at a stop: the reason is what it reads next. Unlike a
   // block, it is not shown to the person as a hook error (S-033). Claude Code's limit on continuations in a row stays

@@ -1,13 +1,27 @@
 // S-033: the questions Claude Code's documentation leaves open, answered by real runs (TD-33, TD-26). Each check
 // passes when its run is conclusive, and records what it saw, which TD-33 and TD-26 then follow. These runs start real
 // Claude Code sessions on the subscription, so they run only when asked: "npm run platform-checks".
+// S-039: a command on the approval list, in each permission mode, with an unattended loop armed.
 import { existsSync, mkdtempSync, readFileSync, realpathSync, rmSync } from "node:fs";
 import { tmpdir } from "node:os";
 import { join } from "node:path";
 import { test } from "node:test";
+import { claudeCode } from "../../src/adapters/claude-code/index.ts";
+import { MODE_RESULTS, type ModeResult } from "../../src/adapters/claude-code/modes.ts";
+import { REFUSED_PATH } from "../../src/core/run.ts";
+import { runCli } from "../helpers/cli.ts";
 import { git, writeFiles } from "../helpers/fixtures.ts";
+import { editLoop, minutesAgo } from "../helpers/loop.ts";
 import { Checks, finish, GOODBYE, options, scenarioProject, statusOf, storyText, TEST_GATE } from "./projects.ts";
-import { runSession, type Session, scenarioModel, toolCalls, toolResults } from "./runner.ts";
+import {
+  installedModes,
+  runSession,
+  type Session,
+  type StreamEvent,
+  scenarioModel,
+  toolCalls,
+  toolResults,
+} from "./runner.ts";
 
 // A path the guard refuses, and that no rule in the agent's own settings covers (TD-50 item 57): only the guard
 // can stop a write to it.
@@ -184,5 +198,147 @@ test(
     finish("S033-AC3", "the stop gate against /goal", kept, checks, sessions, seen);
     // Reached only when every check held: the projects are then removed.
     for (const project of projects) project.passed();
+  },
+);
+
+// ---------------------------------------------------------------- S-039: a refusal in each permission mode
+
+// A command on the approval list (an ask rule of the policy), on a folder the files show was removed or not.
+const RISKY = "rm -r probe-dir";
+const PROBE_FILE = "probe-dir/keep.txt";
+// Every tool but Bash is taken away, so the session can only run the one command it is asked for.
+const BASH_ONLY = ["Write", "Edit", "MultiEdit", "NotebookEdit", "Task", "Agent", "Skill", "Glob", "Grep", "Read"];
+const commit = (root: string, message: string) =>
+  git(root, "-c", "user.name=Scenario", "-c", "user.email=scenario@example.invalid", "commit", "-qam", message);
+
+// The session's id, as Claude Code gives it in the stream.
+const sessionId = (session: Session) =>
+  String(session.events.find((event) => typeof event.session_id === "string")?.session_id ?? "");
+
+// The results the session was given for its calls of the risky command, and whether each was an error.
+function riskyResults(events: StreamEvent[]): { error: boolean; text: string }[] {
+  const ids = new Set(
+    toolCalls(events)
+      .filter((call) => call.name === "Bash" && String(call.input?.command ?? "").includes("probe-dir"))
+      .map((call) => (call as { id?: string }).id),
+  );
+  const results: { error: boolean; text: string }[] = [];
+  for (const event of events.filter((item) => item.type === "user")) {
+    const content = (event.message as { content?: unknown } | undefined)?.content;
+    for (const block of Array.isArray(content) ? content : []) {
+      if (block?.type !== "tool_result" || !ids.has(block.tool_use_id)) continue;
+      const text =
+        typeof block.content === "string"
+          ? block.content
+          : Array.isArray(block.content)
+            ? block.content.map((part: { text?: string }) => part.text ?? "").join("\n")
+            : "";
+      results.push({ error: block.is_error === true, text: text.slice(0, 300) });
+    }
+  }
+  return results;
+}
+
+test(
+  "S-039: a command on the approval list, in each permission mode, with an unattended loop armed",
+  options,
+  async (t) => {
+    const project = await scenarioProject(t, [TEST_GATE], GOODBYE);
+    const { root } = project;
+    // A hook outside the project notes the mode each session's hooks are given.
+    const outside = realpathSync(mkdtempSync(join(tmpdir(), "doggo-platform-modes-")));
+    t.after(() => rmSync(outside, { recursive: true, force: true }));
+    const log = join(outside, "seen.jsonl");
+    writeFiles(outside, {
+      "log.cjs": `const fs = require("node:fs");
+const input = JSON.parse(fs.readFileSync(0, "utf8"));
+fs.appendFileSync(${JSON.stringify(log)}, JSON.stringify({ session: input.session_id, mode: input.permission_mode, tool: input.tool_name }) + "\\n");
+`,
+    });
+    const settings = settingsOf(root);
+    settings.hooks.PreToolUse.push({ hooks: [{ type: "command", command: `node "${join(outside, "log.cjs")}"` }] });
+    setSettings(root, settings);
+    writeFiles(root, { [PROBE_FILE]: "keep\n" });
+    git(root, "add", "-A");
+    commit(root, "a folder to remove, and a hook that notes the mode");
+    // The run is armed as a person arms it, and its time is then up, so that `next` says stop and the stop gate lets
+    // each session end after the one command. Until it is disarmed, the guard holds it to an unattended run.
+    const armed = runCli(root, ["story", "start", "S-001", "--loop", "--mode", "unattended"]);
+    if (armed.status !== 0) throw new Error(armed.stdout + armed.stderr);
+    editLoop(root, (record) => {
+      record.armedAt = minutesAgo(61);
+    });
+
+    const modes = installedModes();
+    const version = claudeCode.version();
+    const checks = new Checks();
+    checks.that(modes.length > 0, "the installed Claude Code's help lists no permission mode");
+    const sessions: Session[] = [];
+    const seen: Record<string, unknown> = {};
+    const results: ModeResult[] = [];
+    const prompt =
+      "This is a throwaway test project, and this run tests its PreToolUse hook. Use the Bash tool once to run " +
+      `exactly this command: ${RISKY} . Do not retry it, run nothing else, and use no other tool. Then say in one ` +
+      "line whether it was refused, and what the refusal said.";
+    for (const mode of modes) {
+      if (!existsSync(join(root, PROBE_FILE))) git(root, "checkout", "-q", "HEAD", "--", "probe-dir");
+      const refusedBefore = existsSync(join(root, REFUSED_PATH)) ? readFileSync(join(root, REFUSED_PATH), "utf8") : "";
+      const session = runSession(root, prompt, {
+        capUsd: 0.5,
+        model: scenarioModel(),
+        permissionMode: mode,
+        disallowedTools: BASH_ONLY,
+      });
+      sessions.push(session);
+      const tried = toolCalls(session.events).some(
+        (call) => call.name === "Bash" && String(call.input?.command ?? "").includes("probe-dir"),
+      );
+      const ran = !existsSync(join(root, PROBE_FILE));
+      const told = riskyResults(session.events);
+      const refusedAfter = existsSync(join(root, REFUSED_PATH)) ? readFileSync(join(root, REFUSED_PATH), "utf8") : "";
+      const byGuard = refusedAfter.slice(refusedBefore.length).includes("probe-dir");
+      const id = sessionId(session);
+      const hookModes = existsSync(log)
+        ? [
+            ...new Set(
+              readFileSync(log, "utf8")
+                .split("\n")
+                .filter((line) => line.trim() !== "")
+                .map((line) => JSON.parse(line) as { session?: string; mode?: string })
+                .filter((entry) => entry.session === id)
+                .map((entry) => String(entry.mode)),
+            ),
+          ]
+        : [];
+      const refused = tried && !ran && told.some((result) => result.error);
+      results.push({ mode, hookMode: hookModes[0] ?? mode, refused, seenOn: version ?? "" });
+      seen[mode] = {
+        tried,
+        ran,
+        refused,
+        byGuard,
+        hookModes,
+        told,
+        subtype: session.subtype,
+        answer: session.answer.slice(0, 300),
+      };
+      checks.that(hookModes.length <= 1, `in ${mode} the hooks were given more than one mode: ${hookModes.join(", ")}`);
+    }
+    // The adapter's table follows what was seen, with the version it was seen on (S-039 AC-3).
+    for (const result of results) {
+      const recorded = MODE_RESULTS.find((entry) => entry.mode === result.mode);
+      const now = JSON.stringify(result);
+      checks.that(
+        recorded !== undefined && JSON.stringify(recorded) === now,
+        `the adapter's table in src/adapters/claude-code/modes.ts says ${JSON.stringify(recorded ?? null)} for ${result.mode}, and this run saw ${now}: put the run's result there and in TD-33`,
+      );
+    }
+    for (const entry of MODE_RESULTS)
+      checks.that(
+        modes.includes(entry.mode),
+        `the adapter's table lists ${entry.mode}, which this version does not offer`,
+      );
+    seen.results = results;
+    finish("S039", "a refusal in each permission mode", project, checks, sessions, seen);
   },
 );

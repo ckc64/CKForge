@@ -86,6 +86,22 @@ function checkLogin(): string | null {
   return refusal;
 }
 
+// The permission modes the installed Claude Code offers, as its help lists them (S-039).
+export function modesOffered(help: string): string[] {
+  const choices = /--permission-mode <mode>[^(]*\(choices:([^)]*)\)/.exec(help)?.[1] ?? "";
+  return [...choices.matchAll(/"([^"]+)"/g)].map((match) => match[1] as string);
+}
+
+export function installedModes(): string[] {
+  const run = spawnSync("claude", ["--help"], {
+    env: sessionEnv(),
+    encoding: "utf8",
+    timeout: 30_000,
+    shell: process.platform === "win32",
+  });
+  return modesOffered(run.stdout ?? "");
+}
+
 export interface SessionOptions {
   capUsd: number;
   model: string;

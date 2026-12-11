@@ -2,6 +2,7 @@
 import assert from "node:assert/strict";
 import { test } from "node:test";
 import { claudeCode } from "../../src/adapters/claude-code/index.ts";
+import { MODE_RESULTS, modeName, refusingModes } from "../../src/adapters/claude-code/modes.ts";
 import type { Capability } from "../../src/core/adapter.ts";
 import { standing } from "../../src/core/capabilities.ts";
 
@@ -54,7 +55,32 @@ test("S-038 AC-4: the adapter reads the session and its permission mode from the
   assert.equal(claudeCode.permissionMode(input), "acceptEdits");
   assert.equal(claudeCode.session({}), null);
   assert.equal(claudeCode.permissionMode({ permission_mode: 3 }), null);
-  assert.deepEqual(claudeCode.refusingModes, ["acceptEdits", "bypassPermissions"]);
+  assert.deepEqual(claudeCode.refusingModes, ["acceptEdits", "auto", "bypassPermissions", "manual", "dontAsk"]);
   const mode = claudeCode.capabilities().find((capability) => capability.id === "hook-permission-mode");
   assert.equal(mode?.since, "2.1.340");
+});
+
+test("S-039 AC-3: the adapter's list of modes follows the results, with the version each was seen on", () => {
+  // Each mode Claude Code 2.1.340 offers has a result, seen on a version that has the mode in its hook input.
+  assert.deepEqual(
+    MODE_RESULTS.map((result) => result.mode),
+    ["acceptEdits", "auto", "bypassPermissions", "manual", "dontAsk", "plan"],
+  );
+  const since = claudeCode.capabilities().find((capability) => capability.id === "hook-permission-mode")?.since;
+  for (const result of MODE_RESULTS) assert.equal(result.seenOn, since, result.mode);
+  // The list is the modes in which the refusal was seen, and nothing else.
+  assert.deepEqual(claudeCode.refusingModes, refusingModes());
+  assert.deepEqual(
+    refusingModes([
+      { mode: "a", hookMode: "a", refused: true, seenOn: "1.0.0" },
+      { mode: "b", hookMode: "b", refused: false, seenOn: "1.0.0" },
+    ]),
+    ["a"],
+  );
+  // The guard reads the mode as a person chooses it: the hook input gives the manual mode as "default".
+  assert.equal(modeName("default"), "manual");
+  assert.equal(modeName("aNewMode"), "aNewMode");
+  assert.equal(claudeCode.permissionMode({ permission_mode: "default" }), "manual");
+  assert.equal(claudeCode.permissionMode({ permission_mode: "plan" }), "plan");
+  assert.ok(!claudeCode.refusingModes.includes("plan"));
 });
