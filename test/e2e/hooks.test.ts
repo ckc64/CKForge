@@ -451,15 +451,18 @@ test("S-038 AC-3: every git push is denied in an unattended run, whatever the br
 
 test("S-038 AC-4: an unattended loop is armed only in a permission mode in which the refusals were seen to hold", async (t) => {
   const root = await loopProject(t);
-  for (const mode of ["default", "plan", "auto", "dontAsk"])
+  // The modes are named as a person chooses them. S-039 saw no refusal in plan mode, and a mode it has not seen is
+  // not on the list either.
+  for (const mode of ["plan", "aNewMode"])
     assert.match(
       deniedWith(root, inSession(unattendedArming(), `in-${mode}`, mode)),
       new RegExp(
-        `: acceptEdits, bypassPermissions\\. This session is in ${mode}\\. A person starts the session in one of those modes\\.$`,
+        `: acceptEdits, auto, bypassPermissions, manual, dontAsk\\. This session is in ${mode}\\. A person starts the session in one of those modes\\.$`,
       ),
     );
   assert.match(deniedWith(root, inSession(unattendedArming(), "no-mode", null)), /The agent did not say which mode/);
-  for (const mode of ["acceptEdits", "bypassPermissions"])
+  // Claude Code gives the manual mode to its hooks as "default".
+  for (const mode of ["acceptEdits", "auto", "bypassPermissions", "default", "dontAsk"])
     silent(root, inSession(unattendedArming(), `in-${mode}`, mode));
   silent(root, inSession(bash(`${RUNTIME_CALL} story start S-001 --loop`), "hitl-in-plan", "plan"));
 });

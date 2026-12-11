@@ -5,7 +5,7 @@ type: chore
 feature: platform
 after: [S-038]
 priority: 2
-tests: [test/scenario/platform.test.ts, test/unit/adapter.test.ts]
+tests: [test/scenario/platform.test.ts, test/unit/adapter.test.ts, test/unit/scenario-runner.test.ts]
 status: Approved
 ---
 
@@ -26,6 +26,7 @@ As the maintainer I want to see, in real runs, that a command on the approval li
 - Claude Code 2.1.340 offers `manual`, `acceptEdits`, `auto`, `dontAsk`, `plan` and `bypassPermissions`.
 - A mode where nothing refuses stays off the list, so an unattended loop is not armed in it (S-038 AC-4), and the guide of S-044 says so.
 - Where the hooks do not run at all, nothing of DOGGO Stack's can refuse, the arming included. That limit is recorded in TD-51 item 5, and `doctor --unattended` says it.
+- Built on 2026-12-11. The results are in TD-33, and the details in TD-52 items 27 to 31. The check passed on its second run, once the table held the results of the first.
 
 <!-- doggo-stack:record:start -->
 <!-- written by the CLI at Done. Do not edit. -->

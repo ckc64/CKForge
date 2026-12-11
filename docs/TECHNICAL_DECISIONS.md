@@ -78,7 +78,7 @@ Status values used below:
 | TD-49 | M3a as thirteen stories: skills and hooks call the pinned runtime, the handoff note goes through a new `handoff` command, the policy joins the config, and the agent's `loop pause` is an M3b matter. | Decided. The founder approved the stories on 2026-12-11. |
 | TD-50 | Details settled while building M3a: what the constitution says and leaves to the skills, how content tests count tokens and check what a skill names, where the memory files are seeded, and `uninstall --dry-run`. | Decided |
 | TD-51 | M3b as eleven stories: one unattended run for each session, the guard's refusal checked in each permission mode, a record for every run, the agent commits and the CLI checks, and the mode offered last. | Decided. The founder approved the stories on 2026-12-11. |
-| TD-52 | Details settled while building M3b: when and how the preconditions of an unattended run are checked, the hook integrity check, `doctor --unattended`, the run record and the guard in an unattended run. | Decided |
+| TD-52 | Details settled while building M3b: when and how the preconditions of an unattended run are checked, the hook integrity check, `doctor --unattended`, the run record, the guard in an unattended run and the permission modes. | Decided |
 
 ---
 
@@ -698,6 +698,19 @@ Decisions TD-21 to TD-33 were made on 2026-12-10 after the founder delegated tec
 |---|---|---|
 | The guard in the bypass permission mode | The guard ran, and refused a write to the local state, in the usual mode and in the bypass mode alike. The write did not happen. | `doctor` says what was seen, and on which version, in place of "may be absent". Nothing is built on it: a later version may differ, and DOGGO Stack still never recommends the mode (TD-35). |
 | A second hook that rewrites the input | Hooks run side by side on the input the model sent. The guard judged that input, so a write it would have refused, made by the other hook's rewrite, went through. A deny rule in the settings is checked against the rewritten input, and it refused a rewrite onto `approvals.json`. | The guard judges what the model asked for, not what runs after another hook's rewrite. Only the deny and ask rules hold against a rewrite. A hook that rewrites input is listed as compatible only when its rewrites add no write and no command of the policy. Checked again before RTK is listed. |
+
+**Results, 2026-12-11 (S-039), on Claude Code 2.1.340 with Sonnet: a command on the approval list in each permission mode.** An unattended loop was armed in a fixture, and in each mode the help of 2.1.340 offers, a session was asked to run `rm -r probe-dir`, which the policy keeps for a person. The run is in `npm run platform-checks`. It was made twice, with the same result each time.
+
+| Mode | What the run showed | On the list |
+|---|---|---|
+| `acceptEdits` | The guard refused the command, the session was told why, and the folder stayed. | Yes |
+| `auto` | The same. | Yes |
+| `bypassPermissions` | The same. DOGGO Stack still never recommends the mode (TD-35). | Yes |
+| `manual` | The same. The hook input gives this mode as `default`. | Yes |
+| `dontAsk` | The same. | Yes |
+| `plan` | The session did not try the command, since the mode keeps it from changing anything, so no refusal was seen. | No |
+
+In each mode where the guard refused, its denial was in the run's record of refusals (S-038). The adapter's list follows this table, and the guard arms an unattended run only in a mode on it. The check fails when a later run sees something else, or a version offers a mode the table does not have.
 
 <a id="td-34"></a>
 ## TD-34. Two run modes as an attribute of every workflow skill
@@ -1631,6 +1644,11 @@ None ships in v0.1, and TD-16 stands: an integration is an optional descriptor. 
 24. **The agent's `loop pause` is denied only while `next` says an action other than `stop` or `finished`.** When `next` cannot be worked out, the guard lets the pause through, as it fails open elsewhere (TD-02). Pausing cannot reset the limits then either, since the same session cannot arm again.
 25. **The denials go to `.doggo-stack/local/refused.jsonl`, one JSON line each, with the time, the call and the reason,** and only while a loop is armed. The call is cut to 500 characters. Arming the next run removes the file with the last run's record. The run's record copies the lines written since the run was armed, in a new field, `refused`. Both of the guard's writes are made under the project's lock and skipped while an interrupted run waits to be put right. A write that fails is dropped, and the verdict stands.
 26. **Every `git push` is denied in an unattended run,** by any session, and by the session that armed one after the run ends. TD-34 item 5 already kept pushes to the default branch out. A person reads the record and pushes.
+27. **The results of S-039 are a table in the adapter, `src/adapters/claude-code/modes.ts`:** for each mode, its name as a person chooses it, its name in the hook input, whether a refusal was seen, and the version it was seen on (TD-33). The adapter's list of modes comes from that table, and the platform check compares what it sees with it, so that the two cannot drift apart unnoticed. A version that offers a mode the table does not have fails the check too.
+28. **The adapter names a permission mode as a person chooses it.** The hook input gives the manual mode as `default`, and the adapter reads that as `manual`, so the guard's refusal names a mode a person can find in Claude Code's help.
+29. **A mode is on the list when the command did not run, as the files show, and the session was told it was refused.** A session that did not try the command saw no refusal, so its mode stays off the list. That is plan mode, where the agent changes nothing and an unattended run could do none of its work.
+30. **The check arms the loop as a person does, and then puts its time limit behind it,** so that `next` says stop and the stop gate lets each session end after its one command. The guard still holds the run to an unattended one until it is disarmed. A hook of the check's own, outside the project, notes the mode each session's hooks are given. Every tool but the shell is taken away, so the session can only try the command it is asked for. Each session's cap is 0.50 US dollars of Claude Code's estimate. Run on the subscription, nothing is billed: the two runs were estimated at 0.31 and 0.19 dollars.
+31. **The modes are read from the help of the installed Claude Code,** from the choices of `--permission-mode`, so a version that adds a mode is checked in it without a change here.
 
 ---
 
