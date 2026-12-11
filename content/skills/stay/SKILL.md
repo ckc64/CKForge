@@ -27,7 +27,7 @@ The note has a size limit, and the command refuses a longer note: cut it rather 
 
 ## Keep what lasts
 
-A lesson that will hold after this work, such as a gotcha of the build or the stack, goes in `LEARNINGS.md` in the workspace's `memory/` folder, a line or two each. Keep that file within its 60 lines: remove what no longer holds before adding more.
+A lesson that will hold after this work, such as a gotcha of the build or the stack, goes in `LEARNINGS.md` in the workspace's `memory/` folder, a line or two each. That folder is `docs/memory/`, unless `paths.workspace` in `.doggo-stack/config.json` names another workspace. Keep that file within its 60 lines: remove what no longer holds before adding more.
 
 ## Modes
 

@@ -35,15 +35,15 @@ Asked only where things stand, run `doggo-stack next` and `doggo-stack status`, 
 | `gate` | Run `doggo-stack gate`. |
 | `fix` | After a failed gate, hand over to `/dig`. For a finding of the review, fix it, then run `doggo-stack gate`. |
 | `verify` | Run its `command`, with the test file that shows each test criterion in place of each `<test file>`. |
-| `review` | Start the `watchdog` subagent on the story, as `/watchdog` does, and record what it finds. |
-| `done` | Run its `command`. |
+| `review` | Start the `watchdog` subagent on the story as `/watchdog` does, with a brief of the story's id and file and nothing more, and record what it finds. |
+| `done` | Run its `command`. Then, before anything else, hand over to `/stay`, even when the run ends here. |
 | `recover`, `fix-story` | Do what it says. |
 | `approve-gates`, `approve`, `unblock`, `signoff`, `repair` | Give the person its `command`, to run in their own terminal, and wait until they say it is done. Never run it yourself. |
 | `finished`, `stop`, `wait` | Run its `command` if it has one, and end. |
 
 ## The context budget
 
-After a story is Done, after a compaction, or once the context passes about 100,000 tokens, hand over to `/stay`.
+After each story is Done, the last one of a run included, after a compaction, or once the context passes about 100,000 tokens, hand over to `/stay` before the next action, even when the person has just said to go on.
 
 ## End
 

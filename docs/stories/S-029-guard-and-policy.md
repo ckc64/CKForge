@@ -6,7 +6,7 @@ feature: hooks
 after: [S-021]
 priority: 2
 tests: [test/unit/guard.test.ts, test/e2e/hooks.test.ts, test/unit/config.test.ts]
-status: Approved
+status: Done
 ---
 
 ## Story

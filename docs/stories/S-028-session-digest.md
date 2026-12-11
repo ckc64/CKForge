@@ -6,7 +6,7 @@ feature: hooks
 after: [S-025]
 priority: 2
 tests: [test/e2e/hooks.test.ts]
-status: Approved
+status: Done
 ---
 
 ## Story
@@ -26,6 +26,7 @@ As a developer I want each new session to start knowing where the work stands, f
 - TD-13, TD-02, FR-206 and FR-208. A hook that writes state takes the lock and waits at most half a second for it (TD-45).
 - The hook entry has been installed since M1, calling `doggo-stack hook claude-code SessionStart`, which did nothing until now.
 - Built on 2026-12-11. What was settled while building it is in TD-50 items 31 to 33.
+- After the M3a sign-off runs (TD-50 items 67 and 68): with a loop armed, the word after a compaction says to hand over to `/stay` before the next action, and the note is not shown to a session that is resumed or compacted.
 
 <!-- doggo-stack:record:start -->
 <!-- written by the CLI at Done. Do not edit. -->
