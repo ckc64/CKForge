@@ -2,7 +2,7 @@
 
 | | |
 |---|---|
-| Status | Updated 2026-12-11. M1 and M2 are merged into `main`. On 2026-12-10 the founder renamed the product DOGGO Stack (TD-48). On 2026-12-11 the founder answered the check left from OQ-16: the reference loop's router cases are not ported, and M3a's skills are written fresh. On 2026-12-11 the founder also chose the licence's copyright holder (OQ-33) and when to secure the npm name (OQ-34). Waiting for the founder: one check, the trademark search (OQ-37), before the first publish. |
+| Status | Updated 2026-12-11. M1 and M2 are merged into `main`. On 2026-12-10 the founder renamed the product DOGGO Stack (TD-48). On 2026-12-11 the founder answered the check left from OQ-16: the reference loop's router cases are not ported, and M3a's skills are written fresh. On 2026-12-11 the founder also chose the licence's copyright holder (OQ-33) and when to secure the npm name (OQ-34). The founder then closed the trademark check (OQ-37) and kept the name's "-stack" suffix: DOGGO Stack is the founder's own open source kit, not a company's product. Nothing is waiting for the founder. |
 | Related | [TECHNICAL_DECISIONS.md](TECHNICAL_DECISIONS.md), [ROADMAP.md](ROADMAP.md) |
 
 The rule for who decides what is at the top of [TECHNICAL_DECISIONS.md](TECHNICAL_DECISIONS.md). In short: the CTO decides technical questions and records them. The founder decides vision, scope, legal and financial matters, releases and destructive operations.
@@ -11,8 +11,8 @@ Where the 37 questions stand:
 
 | | Count | Where |
 |---|---|---|
-| Waiting for the founder | 1 | Section 1 |
-| Decided by the founder | 11, the go ahead for M1 and M2, and the name. OQ-16's last checks were answered on 2026-12-11 | Section 2 |
+| Waiting for the founder | 0 | Section 1 |
+| Decided by the founder | 12, the go ahead for M1 and M2, and the name. OQ-16's last checks were answered on 2026-12-11 | Section 2 |
 | Decided by the CTO | 22 | Section 3 |
 | Turned into scheduled tests | 3 | Section 4 |
 
@@ -24,13 +24,7 @@ Question ids are stable and are never reused.
 
 | Item | Why it is yours | Needed by | Blocks |
 |---|---|---|---|
-| OQ-37. A trademark check on the name | Legal | Before the first publish | The first publish |
-
-### OQ-37. A trademark check on the name
-
-Searches of npm and GitHub on 2026-12-10 found no other project called DOGGO Stack or `doggo-stack`. That is not a trademark search, which is a legal check and yours. Close by are `doggo`, a well known DNS client on GitHub (`mr-karan/doggo`), and the npm packages `doggo` and `doggo-cli`, which belong to other people. None of them is the same name, and none showed a trademark claim.
-
-**Recommendation.** Before the first publish, search the trademark registers where you expect people to use it, at least the United States and the European Union, for DOGGO in the software classes. If something close turns up, a rename before any publish costs about a day. After a publish it costs much more.
+| Nothing at the moment | | | |
 
 ### Standing approvals
 
@@ -60,7 +54,8 @@ On 2026-12-10 the founder accepted the CTO's recommendation on each of these and
 | The go ahead | Start of implementation | Given on 2026-12-10 by approving the nine M1 stories. The planning documents were committed first. Nothing is published. |
 | The go ahead for M2 | Start of M2 | Given on 2026-12-10 by approving the ten M2 stories, S-010 to S-019, after M1 was merged (TD-46). |
 | OQ-33 | The name on the licence's copyright line | CkC64, the name on the founder's GitHub account. Chosen on 2026-12-11. LICENSE carries it. |
-| OQ-34 | Whether to secure the npm name before v0.1.0 | After the trademark check (OQ-37): then the CTO prepares a first alpha, and the founder approves the publish itself. Chosen on 2026-12-11. Until then the name is not reserved, and the package stays private. |
+| OQ-34 | Whether to secure the npm name before v0.1.0 | After the trademark check (OQ-37): then the CTO prepares a first alpha, and the founder approves the publish itself. Chosen on 2026-12-11. The check was closed the same day, so the alpha is the next step. Until it is published the name is not reserved, and the package stays private. |
+| OQ-37 | A trademark check on the name | Closed on 2026-12-11. DOGGO Stack is the founder's own open source kit for agent work, in the way of other people's personal skill collections and stacks, and no company stands behind it. A first search that day, of third party copies of the US and EU registers, found no live DOGGO mark for software: the one live US registration is for insurance brokerage, the two US filings for software are dead, and none was found in the EU. The founder judged that enough, and no formal search is made. |
 | The name | What the product is called | DOGGO Stack, with `doggo-stack` for the package, the command and the GitHub repository. Decided on 2026-12-10, after `doggo` alone turned out to be taken. The commands `/unleash` and `/doghouse` come from the founder's brief for the rename (TD-48). |
 
 ---
