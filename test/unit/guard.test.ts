@@ -5,7 +5,7 @@ import { tmpdir } from "node:os";
 import { join } from "node:path";
 import { test } from "node:test";
 import { claudeCode } from "../../src/adapters/claude-code/index.ts";
-import { type GuardContext, judge, type ToolCall } from "../../src/core/guard.ts";
+import { armsLoop, callText, type GuardContext, judge, type RunContext, type ToolCall } from "../../src/core/guard.ts";
 import { POLICY_DEFAULTS, RULES } from "../../src/core/policy.ts";
 import { simpleCommands, unwrap } from "../../src/core/shell.ts";
 import { setApproval, setRecord, setStatus } from "../../src/core/story.ts";
@@ -350,4 +350,100 @@ test("the adapter reads Claude Code's tool calls, and leaves the rest alone", ()
   assert.equal(call("Read", { file_path: "/p/a" }), null);
   assert.equal(call("Bash", {}), null);
   assert.equal(claudeCode.toolCall({ tool_name: "Bash" }), null);
+});
+
+// ---------------------------------------------------------------- S-038: the guard in an unattended run
+
+const RUNTIME = "node .doggo-stack/bin/doggo-stack.mjs";
+
+function run(extra: Partial<RunContext> = {}): RunContext {
+  return {
+    permissionMode: "acceptEdits",
+    refusingModes: ["acceptEdits", "bypassPermissions"],
+    loopMode: "hitl",
+    next: () => "implement",
+    armedFromSession: () => null,
+    ...extra,
+  };
+}
+
+test("S-038 AC-1: in an unattended run the agent's loop pause is denied unless next says stop or finished", (t) => {
+  for (const command of [`${RUNTIME} loop pause`, "doggo-stack loop pause"]) {
+    const going = judge(shell(command), context(t, { mode: "unattended", run: run() }));
+    assert.equal(going?.decision, "deny");
+    assert.match(
+      going?.reason ?? "",
+      /^In an unattended run the agent disarms the loop only when `doggo-stack next` says stop or finished, .* It says implement now: do that\.$/,
+    );
+    for (const next of ["stop", "finished"])
+      assert.equal(decided(shell(command), context(t, { mode: "unattended", run: run({ next: () => next }) })), null);
+  }
+  // A person is there in human in the loop mode, and what next says cannot always be worked out.
+  assert.equal(decided(shell(`${RUNTIME} loop pause`), context(t, { mode: "hitl", run: run() })), null);
+  assert.equal(
+    decided(shell(`${RUNTIME} loop pause`), context(t, { mode: "unattended", run: run({ next: () => null }) })),
+    null,
+  );
+});
+
+test("S-038 AC-2: a second arming from the session that armed an unattended run is denied", (t) => {
+  const armed = run({ armedFromSession: () => "2026-12-11T09:00:00.000Z" });
+  for (const command of [`${RUNTIME} story start S-002 --loop`, `${RUNTIME} story start S-002 --loop --mode hitl`]) {
+    const verdict = judge(shell(command), context(t, { run: armed }));
+    assert.equal(verdict?.decision, "deny");
+    assert.match(verdict?.reason ?? "", /^This session armed an unattended run at 2026-12-11T09:00:00\.000Z, /);
+  }
+  assert.equal(decided(shell(`${RUNTIME} story start S-002 --loop`), context(t, { run: run() })), null);
+  // Starting a story that a loop moves on to is not an arming.
+  assert.equal(decided(shell(`${RUNTIME} story start S-002`), context(t, { mode: "unattended", run: armed })), null);
+  assert.ok(armsLoop(shell(`cd sub && ${RUNTIME} story start S-002 --loop --mode=unattended`)));
+  assert.ok(!armsLoop(shell(`${RUNTIME} story start S-002`)));
+  assert.ok(!armsLoop(write("notes.md", "doggo-stack story start S-002 --loop")));
+});
+
+test("S-038 AC-3: every git push is denied in an unattended run, and from the session that armed one", (t) => {
+  for (const command of ["git push", "git push origin feature", "git push -u origin HEAD:feature", "git push --tags"]) {
+    const verdict = judge(shell(command), context(t, { mode: "unattended", run: run() }));
+    assert.equal(verdict?.decision, "deny", command);
+    assert.match(verdict?.reason ?? "", /^Nothing is pushed in an unattended run, to any branch/);
+    const after = run({ armedFromSession: () => "2026-12-11T09:00:00.000Z" });
+    assert.equal(decided(shell(command), context(t, { mode: "hitl", run: after })), "deny", command);
+  }
+  assert.equal(decided(shell("git push origin feature"), context(t, { mode: "hitl", run: run() })), null);
+});
+
+test("S-038 AC-4: an unattended loop is armed only in a permission mode in which the refusals were seen to hold", (t) => {
+  const arming = shell(`${RUNTIME} story start S-001 --loop --mode unattended`);
+  for (const permissionMode of ["acceptEdits", "bypassPermissions"])
+    assert.equal(decided(arming, context(t, { run: run({ permissionMode }) })), null, permissionMode);
+  for (const permissionMode of ["default", "plan", "auto", "dontAsk"]) {
+    const verdict = judge(arming, context(t, { run: run({ permissionMode }) }));
+    assert.equal(verdict?.decision, "deny", permissionMode);
+    assert.equal(
+      verdict?.reason,
+      "An unattended run is armed only in a permission mode in which DOGGO Stack's refusals were seen to hold: " +
+        `acceptEdits, bypassPermissions. This session is in ${permissionMode}. A person starts the session in one of those modes.`,
+    );
+  }
+  assert.match(
+    judge(arming, context(t, { run: run({ permissionMode: null }) }))?.reason ?? "",
+    /The agent did not say which mode this session is in\./,
+  );
+  // The config's mode is the arming's when it names none, and a loop with a person in it may start in any mode.
+  const plain = shell(`${RUNTIME} story start S-001 --loop`);
+  assert.equal(decided(plain, context(t, { run: run({ permissionMode: "default", loopMode: "unattended" }) })), "deny");
+  assert.equal(decided(plain, context(t, { run: run({ permissionMode: "default" }) })), null);
+  assert.equal(
+    decided(
+      shell(`${RUNTIME} story start S-001 --loop --mode=hitl`),
+      context(t, { run: run({ permissionMode: "plan" }) }),
+    ),
+    null,
+  );
+});
+
+test("S-038 AC-5: a denied call is given as the command, or the kind of change and its path", () => {
+  assert.equal(callText(shell("git push origin main")), "git push origin main");
+  assert.equal(callText(write("src/a.ts")), "write src/a.ts");
+  assert.equal(callText(shell(`echo ${"x".repeat(600)}`)).length, 500);
 });

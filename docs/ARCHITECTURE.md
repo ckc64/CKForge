@@ -251,7 +251,9 @@ No single mechanism does this. Each layer closes a different way of being wrong.
     evidence/project/          evidence about the whole project, such as the baseline
     fingerprint.json           each file's hash and times, so that only what changed is read again
     loop.json                  the armed loop: mode, goal, what its run has counted, why it ended
-    run.json                   the last run's record: its end and why, limits used, assumptions
+    run.json                   the last run's record: its end and why, limits used, assumptions, denials
+    armed-by.json              the session that last armed a loop, written by the guard
+    refused.jsonl              the guard's denials while a loop is armed, one a line
     HANDOFF.md                 read once on resume, then deleted
 
 docs/                          visible Markdown (folder is configurable)

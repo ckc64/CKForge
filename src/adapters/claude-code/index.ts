@@ -292,6 +292,18 @@ export const claudeCode: Adapter = {
     return text(input.last_assistant_message);
   },
 
+  session(input) {
+    return text(input.session_id);
+  },
+
+  // Claude Code gives the mode it shows as Manual as "default".
+  permissionMode(input) {
+    return text(input.permission_mode);
+  },
+
+  // S-033 saw the guard's refusals hold in these on 2.1.340. S-039 checks the others.
+  refusingModes: ["acceptEdits", "bypassPermissions"],
+
   // Claude Code's documented way to have Claude keep working at a stop: the reason is what it reads next. Unlike a
   // block, it is not shown to the person as a hook error (S-033). Claude Code's limit on continuations in a row stays
   // in force (TD-13).

@@ -2,15 +2,18 @@
 // S-030: the stop gate. Like every hook, both fail open: on an error of their own they print nothing and exit 0.
 import assert from "node:assert/strict";
 import { spawnSync } from "node:child_process";
+import { existsSync, mkdirSync, rmSync } from "node:fs";
+import { join } from "node:path";
 import { test } from "node:test";
 import { estimateTokens } from "../../src/core/gates.ts";
 import { POLICY_DEFAULTS } from "../../src/core/policy.ts";
 import { ACTIONS, type Action, WHO } from "../../src/core/router.ts";
 import { asksPerson, holdReason, STOP_REASON_TOKENS } from "../../src/core/stop.ts";
+import { currentClaude } from "../helpers/agent.ts";
 import { runCli } from "../helpers/cli.ts";
 import { makeRepo, writeFiles } from "../helpers/fixtures.ts";
 import { CONFIG, installedRepo, MANIFEST, read, SETTINGS } from "../helpers/install.ts";
-import { arm, editLoop, loopProject, minutesAgo, nextJson, ok, pause } from "../helpers/loop.ts";
+import { arm, commitAll, editLoop, loopProject, minutesAgo, nextJson, ok, pause } from "../helpers/loop.ts";
 import { snapshot } from "../helpers/snapshot.ts";
 import { storyPath, writeStory } from "../helpers/stories.ts";
 
@@ -368,4 +371,139 @@ test("S-030 AC-6: it returns in 200 ms or less on the fixtures", async (t) => {
     times.push(performance.now() - began);
   }
   assert.ok(Math.min(...times) <= 200, `${times.map((ms) => Math.round(ms)).join(", ")} ms`);
+});
+
+// ---------------------------------------------------------------- S-038: the guard in an unattended run
+
+const RUNTIME_CALL = "node .doggo-stack/bin/doggo-stack.mjs";
+const REFUSED = ".doggo-stack/local/refused.jsonl";
+// A tool call as Claude Code passes it, with the session and its permission mode.
+const inSession = (call: object, session = "session-1", mode: string | null = "acceptEdits") => ({
+  ...call,
+  session_id: session,
+  ...(mode === null ? {} : { permission_mode: mode }),
+});
+const deniedWith = (root: string, call: object) => {
+  const result = guard(root, call);
+  const said = decision(result.stdout);
+  assert.equal(said?.permissionDecision, "deny", result.stdout + result.stderr);
+  return said?.permissionDecisionReason ?? "";
+};
+const silent = (root: string, call: object) => assert.equal(guard(root, call).stdout, "");
+const unattendedArming = (id = "S-001") => bash(`${RUNTIME_CALL} story start ${id} --loop --mode unattended`);
+const armUnattended = (root: string, id = "S-001") =>
+  runCli(root, ["story", "start", id, "--loop", "--mode", "unattended"], { env: currentClaude() });
+
+test("S-038 AC-1: in an unattended run the agent's loop pause is denied until next says stop or finished", async (t) => {
+  const root = await loopProject(t, { loop: { maxMinutes: 30 } });
+  ok(arm(root, "S-001", "--mode", "unattended"));
+  const pausing = inSession(bash(`${RUNTIME_CALL} loop pause`));
+  assert.match(
+    deniedWith(root, pausing),
+    /^In an unattended run the agent disarms the loop only when `doggo-stack next` says stop or finished, so that the limits the CLI counts are not reset\. It says \S+ now: do that\.$/,
+  );
+  editLoop(root, (record) => {
+    record.armedAt = minutesAgo(31);
+  });
+  assert.equal(nextJson(root).action, "stop");
+  silent(root, pausing);
+  // With a person in the loop, the agent may pause at any time.
+  const hitl = await loopProject(t);
+  ok(arm(hitl));
+  silent(hitl, pausing);
+});
+
+test("S-038 AC-2: a second arming from the session that armed an unattended run is denied, and one the CLI refused counts for nothing", async (t) => {
+  const root = await loopProject(t, { stories: [{ id: "S-001" }, { id: "S-002" }] });
+  commitAll(root);
+  writeFiles(root, { "notes/draft.md": "draft\n" });
+  silent(root, inSession(unattendedArming()));
+  assert.equal(armUnattended(root).status, 1, "the CLI refuses an arming on a tree that is not clean");
+  // It armed nothing, so the session may try again.
+  silent(root, inSession(unattendedArming()));
+  rmSync(join(root, "notes"), { recursive: true });
+  ok(armUnattended(root));
+  const again = inSession(bash(`${RUNTIME_CALL} story start S-002 --loop`));
+  assert.match(
+    deniedWith(root, again),
+    /^This session armed an unattended run at \S+, and a session arms one, so that a run's limits cannot be reset from inside it\. End the session and report what the run did: a person arms the next run\.$/,
+  );
+  // Another session is not this one. The CLI refuses a second loop itself, so that arming leaves the note alone.
+  silent(root, inSession(bash(`${RUNTIME_CALL} story start S-002 --loop`), "session-2"));
+  assert.equal(JSON.parse(read(root, ".doggo-stack/local/armed-by.json")).session, "session-1");
+  // Once the run ends and is disarmed, its record still tells the guard which session armed it.
+  ok(pause(root));
+  assert.match(deniedWith(root, again), /^This session armed an unattended run at /);
+});
+
+test("S-038 AC-3: every git push is denied in an unattended run, whatever the branch", async (t) => {
+  const root = await loopProject(t);
+  ok(arm(root, "S-001", "--mode", "unattended"));
+  for (const command of ["git push", "git push origin feature", "git push -u origin HEAD:refs/heads/feature"])
+    assert.match(
+      deniedWith(root, inSession(bash(command), "session-2")),
+      /^Nothing is pushed in an unattended run, to any branch/,
+    );
+  const hitl = await loopProject(t);
+  ok(arm(hitl));
+  silent(hitl, inSession(bash("git push origin feature"), "session-2"));
+});
+
+test("S-038 AC-4: an unattended loop is armed only in a permission mode in which the refusals were seen to hold", async (t) => {
+  const root = await loopProject(t);
+  for (const mode of ["default", "plan", "auto", "dontAsk"])
+    assert.match(
+      deniedWith(root, inSession(unattendedArming(), `in-${mode}`, mode)),
+      new RegExp(
+        `: acceptEdits, bypassPermissions\\. This session is in ${mode}\\. A person starts the session in one of those modes\\.$`,
+      ),
+    );
+  assert.match(deniedWith(root, inSession(unattendedArming(), "no-mode", null)), /The agent did not say which mode/);
+  for (const mode of ["acceptEdits", "bypassPermissions"])
+    silent(root, inSession(unattendedArming(), `in-${mode}`, mode));
+  silent(root, inSession(bash(`${RUNTIME_CALL} story start S-001 --loop`), "hitl-in-plan", "plan"));
+});
+
+test("S-038 AC-5: while a loop is armed, each denial goes into the run's record, and a write that fails changes nothing decided", async (t) => {
+  const root = await loopProject(t);
+  deniedWith(root, inSession(editing(join(root, MANIFEST))));
+  assert.ok(!existsSync(join(root, REFUSED)), "with no loop armed, nothing is recorded");
+  ok(arm(root, "S-001", "--mode", "unattended"));
+  const push = deniedWith(root, inSession(bash("git push origin feature"), "session-2"));
+  const manifest = deniedWith(root, inSession(editing(join(root, MANIFEST)), "session-2"));
+  ok(pause(root));
+  const record = JSON.parse(read(root, ".doggo-stack/local/run.json")) as { refused: Record<string, string>[] };
+  assert.deepEqual(
+    record.refused.map(({ command, reason }) => ({ command, reason })),
+    [
+      { command: "git push origin feature", reason: push },
+      { command: `edit ${join(root, MANIFEST)}`, reason: manifest },
+    ],
+  );
+  for (const refused of record.refused) assert.match(refused.at ?? "", /^\d{4}-\d\d-\d\dT[\d:.]+Z$/);
+
+  // A record that cannot be written leaves the denial as it was.
+  const broken = await loopProject(t);
+  ok(arm(broken, "S-001", "--mode", "unattended"));
+  mkdirSync(join(broken, REFUSED), { recursive: true });
+  const result = guard(broken, inSession(bash("git push origin feature"), "session-2"));
+  assert.equal(result.status, 0);
+  assert.equal(decision(result.stdout)?.permissionDecision, "deny");
+});
+
+test("S-038 AC-6: it still returns in 200 ms or less on the fixtures, for a pause and an arming", async (t) => {
+  const root = await loopProject(t);
+  ok(arm(root, "S-001", "--mode", "unattended"));
+  for (const call of [
+    inSession(bash(`${RUNTIME_CALL} loop pause`)),
+    inSession(unattendedArming("S-001"), "session-2"),
+  ]) {
+    const times: number[] = [];
+    for (let run = 0; run < 3; run += 1) {
+      const began = performance.now();
+      guard(root, call);
+      times.push(performance.now() - began);
+    }
+    assert.ok(Math.min(...times) <= 200, `${times.map((ms) => Math.round(ms)).join(", ")} ms`);
+  }
 });

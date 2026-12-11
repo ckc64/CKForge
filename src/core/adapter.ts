@@ -86,6 +86,12 @@ export interface Adapter {
   translate(agentEvent: string): NeutralEvent | null;
   // The tool call in what the agent passes its hook before tool use. Null for a call the guard does not judge.
   toolCall(input: Record<string, unknown>): ToolCall | null;
+  // The session, and the permission mode it is in, from what the agent passes its hooks. Null when not given.
+  session(input: Record<string, unknown>): string | null;
+  permissionMode(input: Record<string, unknown>): string | null;
+  // The permission modes, by the names permissionMode gives, in which DOGGO Stack's refusals were seen to hold.
+  // An unattended run is armed only in one of them (S-038, S-039).
+  refusingModes: string[];
   // What that hook prints to give the agent the guard's verdict.
   answer(verdict: Verdict): string;
   // What the agent said last, from what it passes its hook at a stop. Null when that is not known.
