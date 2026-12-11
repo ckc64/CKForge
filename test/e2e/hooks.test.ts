@@ -52,8 +52,9 @@ test("AC-1: init writes the policy into the config and renders it as Claude Code
   const root = installedRepo("node-agent", t);
   assert.deepEqual(JSON.parse(read(root, CONFIG)).policy, POLICY_DEFAULTS);
   const { permissions, hooks } = settings(root);
+  // The local state is the guard's alone: a deny rule would keep the agent's sandbox from letting the CLI write it.
+  assert.ok(!permissions.deny.some((rule) => rule.includes(".doggo-stack/local")), "S-032: no rule on the local state");
   for (const rule of [
-    "Edit(/.doggo-stack/local/**)",
     "Edit(/.doggo-stack/manifest.json)",
     "Edit(/.doggo-stack/approvals.json)",
     "Edit(/.doggo-stack/bin/**)",

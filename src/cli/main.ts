@@ -42,7 +42,7 @@ Commands:
                 block <id> --reason "<why>" --do "<what a person should do>"
                                 record why a story cannot go on
                 unblock <id>    clear a story's blocker, in a terminal
-                verify <id> AC-1=<test file> ...
+                verify <id> AC-1:<test file> ...
                                 name the test that shows each test criterion
                 review <id> --finding "<severity>: <what>" ... | --clean
                                 record a review of the current code

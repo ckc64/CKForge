@@ -72,11 +72,12 @@ function record(
   applyTransaction(root, command, { writes: [evidenceChange(evidence), now.cache] });
 }
 
-// Pairs such as AC-1=test/sign-in.test.ts, by criterion.
+// Pairs such as AC-1:test/sign-in.test.ts, by criterion. "=" is taken as well as ":", but the agent is shown ":":
+// Claude Code will not let a command run unasked when a word of it reads as a variable, such as AC-1=x (S-032).
 function pairs(command: string, words: string[], what: string, example: string): Map<string, string> {
   const result = new Map<string, string>();
   for (const word of words) {
-    const match = /^(AC-\d+)=(.*)$/.exec(word);
+    const match = /^(AC-\d+)[:=](.*)$/.exec(word);
     if (!match)
       throw new UsageError(
         `doggo-stack story ${command}: "${word}" is not a criterion and ${what}, such as ${example}.`,
@@ -101,7 +102,7 @@ const listed = (items: string[]) =>
 // change with the code, and `story done` checks each file again.
 export function storyVerify(args: string[], io: Io): number {
   const { id, extras } = storyArgs("verify", args, { extras: true });
-  const example = "AC-1=test/sign-in.test.ts";
+  const example = "AC-1:test/sign-in.test.ts";
   if (extras.length === 0)
     throw new UsageError(
       `doggo-stack story verify: name a test for each test criterion, for example: doggo-stack story verify ${id} ${example}`,

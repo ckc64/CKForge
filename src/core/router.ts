@@ -417,7 +417,7 @@ function routeStarted(state: RouterState, entry: StoryState, done: DoneInput): A
     case "verify": {
       const pairs = entry.story.criteria
         .filter((criterion) => criterion.kind === "test")
-        .map((criterion) => `${criterion.id}=<test file>`);
+        .map((criterion) => `${criterion.id}:<test file>`);
       return make(
         "verify",
         id,

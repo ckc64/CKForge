@@ -332,7 +332,7 @@ export function judgeDone(input: DoneInput): DoneVerdict {
     add(
       "verify",
       `${listed(unmapped)} ${unmapped.length === 1 ? "has" : "have"} no test named for ${unmapped.length === 1 ? "it" : "them"}. ` +
-        `Map each to one of ${id}'s tests with "doggo-stack story verify ${id} ${unmapped[0]}=<test file>".`,
+        `Map each to one of ${id}'s tests with "doggo-stack story verify ${id} ${unmapped[0]}:<test file>".`,
     );
   if (unsigned.length > 0)
     add(

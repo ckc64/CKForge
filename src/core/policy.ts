@@ -160,29 +160,37 @@ export const POLICY_DEFAULTS: Policy = {
   standing: { commit: false },
 };
 
-// DOGGO Stack's own records: denied to the agent whatever the policy says, each with the command to use instead.
-// The CLI checks them all the same (TD-02). These are only the first refusal.
-export const RECORDS: { path: string; instead: string }[] = [
+// DOGGO Stack's own records: the guard denies the agent a direct edit to each, whatever the policy says, and names
+// the command to use instead. The CLI checks them all the same (TD-02). These are only the first refusal.
+// `native` marks the records that are also a deny rule in the agent's own settings: those that only a person's command
+// writes. The local state is left out, because the CLI writes it when the agent runs it, and an agent's sandbox turns a
+// deny rule into a path that nothing run inside it may write (S-032).
+export const RECORDS: { path: string; instead: string; native: boolean }[] = [
   {
     path: ".doggo-stack/local/HANDOFF.md",
     instead: 'The handoff note is written with `doggo-stack handoff --step "<...>" --first "<...>"`.',
+    native: false,
   },
   {
     path: ".doggo-stack/local/**",
     instead:
       "Evidence and local state are written by the CLI: `doggo-stack gate` records a gate run, and the `story` commands record the rest.",
+    native: false,
   },
   {
     path: ".doggo-stack/manifest.json",
     instead: "The manifest is the CLI's record of the install: `doggo-stack doctor` checks it.",
+    native: true,
   },
   {
     path: ".doggo-stack/approvals.json",
     instead: "Gates are approved by a person, with `doggo-stack gate approve` in their own terminal.",
+    native: true,
   },
   {
     path: ".doggo-stack/bin/**",
     instead: "The runtime is pinned to the installed version, and only installing DOGGO Stack again replaces it.",
+    native: true,
   },
 ];
 
@@ -210,12 +218,14 @@ function ruleTerms(ids: RuleId[]): Permission[] {
   });
 }
 
-// What `init` renders. The records are denied first. DOGGO Stack's own runtime is allowed, so the loop's commands do
-// not prompt: the CLI still refuses what is a person's when no one is at a terminal (T9).
+// What `init` renders. The records only a person's command writes are denied first. DOGGO Stack's own runtime is
+// allowed, so the loop's commands do not prompt: the CLI still refuses what is a person's when no one is at a
+// terminal (T9).
 export function permissionsOf(policy: Policy, runtime: string): Permissions {
-  const records: Permission[] = RECORDS.filter((record) => record.path !== ".doggo-stack/local/HANDOFF.md").map(
-    (record) => ({ kind: "path", pattern: record.path }),
-  );
+  const records: Permission[] = RECORDS.filter((record) => record.native).map((record) => ({
+    kind: "path",
+    pattern: record.path,
+  }));
   return {
     deny: [...records, ...ruleTerms(policy.never)],
     ask: ruleTerms(policy.approval),
