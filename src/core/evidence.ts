@@ -13,6 +13,7 @@ import { gatesHash } from "./approvals.ts";
 import { readConfig } from "./config.ts";
 import { FINGERPRINT_CACHE_PATH } from "./fingerprint.ts";
 import { type FileChange, readProjectFile, UnsafePathError } from "./fsx.ts";
+import { HANDOFF_PATH } from "./handoff.ts";
 import { type Story, specHash } from "./story.ts";
 
 export const LOCAL_DIR = ".doggo-stack/local";
@@ -347,6 +348,7 @@ export function localRecords(root: string): { files: string[]; folders: string[]
   const folders: string[] = [];
   if (lstatSync(join(root, FINGERPRINT_CACHE_PATH), { throwIfNoEntry: false })?.isFile())
     files.push(FINGERPRINT_CACHE_PATH);
+  if (lstatSync(join(root, HANDOFF_PATH), { throwIfNoEntry: false })?.isFile()) files.push(HANDOFF_PATH);
   const checkpoints = folderNames(root, CHECKPOINTS_DIR);
   if (checkpoints) {
     for (const entry of checkpoints)

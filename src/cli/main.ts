@@ -1,6 +1,7 @@
 import { version } from "../core/version.ts";
 import { doctor } from "./commands/doctor.ts";
 import { gate } from "./commands/gate.ts";
+import { handoff } from "./commands/handoff.ts";
 import { hook } from "./commands/hook.ts";
 import { init } from "./commands/init.ts";
 import { loop } from "./commands/loop.ts";
@@ -15,7 +16,7 @@ export type Command = (args: string[], io: Io) => number | Promise<number>;
 
 // One entry per command. Each lives in its own file under ./commands.
 // `hook` is not in the help: agents call it, people do not.
-const commands: Record<string, Command> = { init, uninstall, doctor, story, gate, next, status, loop, hook };
+const commands: Record<string, Command> = { init, uninstall, doctor, story, gate, next, status, loop, handoff, hook };
 
 // The help. Content tests read the commands and options from it, so it stays the one list of them (S-021 AC-6).
 export const USAGE = `doggo-stack ${version()}
@@ -62,6 +63,9 @@ Commands:
                 --json      as JSON, with a schema number
   loop        Work with the armed loop
                 pause       disarm it, and say how its run went
+  handoff     Keep a note for the next session, before the context is cleared. A new note replaces the last
+                --step "<what is in progress>" --first "<the first thing to do>"
+                --learned "<what was learned>"   also what the session found out, when it found something
 
 Options:
   --version   Print the version

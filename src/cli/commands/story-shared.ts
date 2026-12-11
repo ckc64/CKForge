@@ -2,20 +2,9 @@
 import type { Checkpoint } from "../../core/evidence.ts";
 import { LedgerError } from "../../core/ledger.ts";
 import { checkApproval, type Story, staleWhy } from "../../core/story.ts";
-import { UsageError } from "../io.ts";
+import { type ArgSpec, readOptions, UsageError } from "../io.ts";
 
 export const STORY_ID = /^S-\d{3,}$/;
-
-export interface ArgSpec {
-  // Options that take a value, given at most once.
-  options?: string[];
-  // Options that take a value and may be given more than once, such as --finding.
-  repeated?: string[];
-  // Options that take no value, such as --clean.
-  flags?: string[];
-  // Whether words after the id are taken, such as AC-1=test/sign-in.test.ts. Otherwise they are an error.
-  extras?: boolean;
-}
 
 export interface StoryArgs {
   id: string;
@@ -24,39 +13,10 @@ export interface StoryArgs {
   extras: string[];
 }
 
-// The story id a subcommand takes, then its options, given as `--name value` or `--name=value`. Anything else is a
-// usage error: a typo must not be ignored.
+// The story id a subcommand takes, then its options. Anything else is a usage error: a typo must not be ignored.
 export function storyArgs(command: string, args: string[], spec: ArgSpec = {}): StoryArgs {
   const label = `doggo-stack story ${command}`;
-  const once = spec.options ?? [];
-  const repeated = spec.repeated ?? [];
-  const flagNames = spec.flags ?? [];
-  const known = [...once, ...repeated, ...flagNames];
-  const values = new Map<string, string[]>();
-  const flags = new Set<string>();
-  const words: string[] = [];
-  for (let index = 0; index < args.length; index += 1) {
-    const arg = args[index] as string;
-    if (!arg.startsWith("-")) {
-      words.push(arg);
-      continue;
-    }
-    const equals = arg.indexOf("=");
-    const name = equals < 0 ? arg : arg.slice(0, equals);
-    if (!known.includes(name))
-      throw new UsageError(
-        `${label}: unknown option "${arg}".${known.length > 0 ? ` It takes: ${known.join(", ")}.` : ""}`,
-      );
-    if (flagNames.includes(name)) {
-      if (equals >= 0) throw new UsageError(`${label}: ${name} takes no value.`);
-      flags.add(name);
-      continue;
-    }
-    if (values.has(name) && !repeated.includes(name)) throw new UsageError(`${label}: ${name} is given twice.`);
-    const value = equals < 0 ? args[++index] : arg.slice(equals + 1);
-    if (value === undefined) throw new UsageError(`${label}: ${name} needs a value after it.`);
-    values.set(name, [...(values.get(name) ?? []), value]);
-  }
+  const { values, flags, words } = readOptions(label, args, spec);
   if (words.length === 0)
     throw new UsageError(`${label}: say which story, for example: doggo-stack story ${command} S-001`);
   if (words.length > 1 && !spec.extras)

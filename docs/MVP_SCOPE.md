@@ -33,7 +33,7 @@ The founder's original brief, shared later, lists more: sixteen skills, eight su
 |---|---|---|
 | `init`: detect, plan, confirm, apply | CLI | `--dry-run`, `--yes`. Never overwrites. Idempotent. |
 | Manifest with ownership classes | `.doggo-stack/manifest.json` | managed, seeded, merged. Content hashes. |
-| `uninstall` | CLI | Round trip leaves the tree as it was. Keeps project data unless `--purge`. |
+| `uninstall` | CLI | Round trip leaves the tree as it was. Keeps project data unless `--purge`. `--dry-run` shows what would go. |
 | `update` | CLI | Replaces unmodified managed files only. Reports the rest. |
 | `doctor` | CLI | Environment, drift, runtime integrity, version skew. |
 | Vendored, pinned runtime | `.doggo-stack/bin/doggo-stack.mjs` | Hooks and skills call this, not `npx`. |
@@ -52,6 +52,7 @@ The founder's original brief, shared later, lists more: sixteen skills, eight su
 | Protection of tests and settings | CLI | A story that changes an existing test, the gate settings, the agent's settings or CI files needs a person to confirm at sign off. See TD-37. |
 | Run limits | CLI | Stories, fix attempts, time, gate runs and changed files, counted by the CLI. See TD-35. |
 | `next` and `status` | CLI | Router and board. `status --brief` is the session digest. |
+| `handoff` | CLI | Keeps the note for the next session in the local state, within a size limit. The digest shows it once. See TD-49. |
 | Goal as a feature | CLI and `/unleash` | The loop's goal is one story by default, or one feature. `status` shows progress per feature and for the project. See TD-43. |
 
 ### Content for Claude Code
