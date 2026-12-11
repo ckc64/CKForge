@@ -115,7 +115,9 @@ The order follows risk, not the lifecycle in the brief.
 
 **Size:** 6 to 9 days. One more than first planned, for `/doghouse` (TD-48).
 
-**Scope:** constitution, five skills (`/unleash`, `/doghouse`, `chew`, `dig`, `stay`), the `watchdog` reviewer subagent, three hooks, permission rules from the policy, the armed loop and stop gate, handoff protocol, context budget rule, the capability table for Claude Code (TD-40), three headless smoke scenarios. Every skill has one procedure, and the run mode is a parameter read at decision points (TD-41). The parameter exists from here on, because a headless scenario has nobody to answer it. Unattended mode is not offered to users until M3b is done.
+**Stories:** S-021 to S-033 in [stories/](stories/), drafted and approved by the founder on 2026-12-11. Together they cover all nine exit criteria below (TD-49).
+
+**Scope:** constitution, six skills (`/unleash`, `/doghouse`, `/chew`, `/dig`, `/stay`, `/watchdog`), the `watchdog` reviewer subagent, three hooks, permission rules from the policy, the armed loop and stop gate, handoff protocol, context budget rule, the capability table for Claude Code (TD-40), three headless smoke scenarios. Every skill has one procedure, and the run mode is a parameter read at decision points (TD-41). The parameter exists from here on, because a headless scenario has nobody to answer it. Unattended mode is not offered to users until M3b is done.
 
 **Exit criteria**
 
@@ -137,7 +139,7 @@ The order follows risk, not the lifecycle in the brief.
 
 **Size:** 3 to 5 days.
 
-**Scope:** the preconditions and `doctor --unattended`, the mechanism that refuses approval class commands, the hook integrity check, the limits wired into the stop gate, the commit authorisation with commit isolation, the run record, the unattended behaviour of `chew` and `stay`, smoke scenario D (TD-34, TD-35).
+**Scope:** the preconditions and `doctor --unattended`, the mechanism that refuses approval class commands, the hook integrity check, the limits wired into the stop gate, the commit authorisation with commit isolation, the run record, the unattended behaviour of `/chew` and `/stay`, smoke scenario D (TD-34, TD-35).
 
 **Exit criteria**
 

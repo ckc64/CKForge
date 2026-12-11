@@ -92,18 +92,18 @@ So the five layers survive as the **content taxonomy**. The architecture is thre
 |---|---|---|---|
 | Project rules, conventions, standards, security policy | Instructions | Project owned rule files. DOGGO Stack seeds them once on request. | They are the project's, and they outlive any DOGGO Stack version. |
 | Idea discovery, PRD, architecture planning | Skills | Skills, in v0.2 | Interactive work with the user. Correct as skills. Deferred as content. |
-| MVP planning, user story generation | Skills | One skill, `chew`, in v0.1 | The minimum needed to feed the loop. |
+| MVP planning, user story generation | Skills | One skill, `/chew`, in v0.1 | The minimum needed to feed the loop. |
 | TDD | Skill | Rules inside `/unleash`, plus "red observed" recorded by the CLI | A practice with a checkable signal. The check belongs in the CLI. |
-| Debugging | Skill and subagent | Skill only, `dig` | Debugging needs the context of what just changed. A fresh subagent has none of it. |
+| Debugging | Skill and subagent | Skill only, `/dig` | Debugging needs the context of what just changed. A fresh subagent has none of it. |
 | Code review | Skill and subagent | Subagent, `watchdog`, started by `/unleash` | The one role where a separate context is the point. |
 | **Progress tracking** | Skill | **CLI.** Derived from evidence. | Progress the model maintains is exactly where false completion comes from. |
-| **Project memory** | Skill | **Files plus a digest hook plus the handoff skill, `stay`** | Memory is a format and a habit, not a procedure. |
+| **Project memory** | Skill | **Files plus a digest hook plus the handoff skill, `/stay`** | Memory is a format and a habit, not a procedure. |
 | **Token optimisation** | Skill | **A design property with budgets** | A skill that tells the model to be frugal costs tokens to load and cannot be checked. |
 | Test execution | Hook | **CLI command `gate`**, run at defined points | Running the suite after every edit is slow and floods the context. |
 | Formatting | Hook | Opt in, later, from the project's own formatter | Most projects already format on save or on commit. Not ours to own. |
 | Progress updates | Hook | CLI writes them as a side effect of `gate` and `story` | Same reason as progress tracking. |
 | Safety checks | Hook | Native permission rules first, guard hook second | The platform's own rules are more robust than our pattern matching. |
-| **Session summaries** | Hook | **The handoff skill, `stay`**, while the context is still live | A hook is a program. It cannot summarise without calling a model, and DOGGO Stack does not call models. A hook can inject the digest at the next start. |
+| **Session summaries** | Hook | **The handoff skill, `/stay`**, while the context is still live | A hook is a program. It cannot summarise without calling a model, and DOGGO Stack does not call models. A hook can inject the digest at the next start. |
 | Product Analyst, Software Architect | Subagents | Skills in the main thread | Their work is a conversation with the user. Subagents cannot ask the user questions. |
 | Developer | Subagent | The main thread is the developer | Delegating it hides the work from the user. Useful later for parallel lanes only. |
 | Test Engineer | Subagent | Part of the reviewer in v0.1 | One independent pass is enough to start. |
@@ -134,14 +134,14 @@ DELIVERY TRACK  (once per story, the Goal Loop)
 Rules that keep this from becoming a waterfall:
 
 - **Enter anywhere.** Each phase needs certain artifacts, not certain earlier phases. An existing PRD is adopted. A bug fix is a story with no PRD at all.
-- **v0.1 ships the delivery track** and one definition skill (`chew`) that goes from an idea or an existing PRD straight to stories.
+- **v0.1 ships the delivery track** and one definition skill (`/chew`) that goes from an idea or an existing PRD straight to stories.
 - **The definition track is content.** It adds no mechanism, so it can arrive in v0.2 without touching the engine.
 
 ### Story phases
 
 | Phase | Who acts | Recorded by | Complete when |
 |---|---|---|---|
-| Draft | Agent with the user (`chew`) | Story file | Criteria are testable and each has a kind: test or manual. |
+| Draft | Agent with the user (`/chew`) | Story file | Criteria are testable and each has a kind: test or manual. |
 | Approved | The developer, in a terminal | CLI: status line, spec hash | `doggo-stack story approve` ran interactively. |
 | Start | CLI | Checkpoint | Baseline fingerprint recorded. |
 | Red | Agent writes tests | CLI observes the story's tests fail | `gate --red` saw a failure. Skipped for story types that are exempt. |
@@ -183,7 +183,7 @@ This definition is taken from how the reference loop works. Its technical shape 
 **It is a protocol, not an engine.** Three small parts make it:
 
 1. The router (`next`) decides.
-2. The `/unleash` skill tells the agent how to carry out each action, and hands some to the skills made for them: `chew` to plan, `dig` after a failed gate, `stay` at the context budget, and the `watchdog` reviewer at review.
+2. The `/unleash` skill tells the agent how to carry out each action, and hands some to the skills made for them: `/chew` to plan, `/dig` after a failed gate, `/stay` at the context budget, and the `watchdog` reviewer at review.
 3. An optional stop gate keeps the agent going while the loop is armed.
 
 **Limits.** One fix attempt per failed gate by default, then block. This is the reference loop's rule and it is configurable. Never delete, skip or loosen a test to pass. If the same failure appears twice with no recorded progress between, the loop blocks. While a loop is armed, the CLI also counts the time since it was armed, the stories Done in the run, the gate runs on the story and the files it changed. Each command that does a story's work checks them first, and `next` says `stop` once one is reached. The counts belong to the run, kept in `loop.json`, so a story a person has unblocked starts fresh in the next run (TD-47 items 79 to 88).
@@ -311,7 +311,7 @@ The `status` and `approval` fields and the record block are written only by the 
 | 2 | The active story file, `PROJECT.md`, relevant decisions | When a skill needs them | Read by section |
 | 3 | Evidence logs, old handoffs, finished stories | Never by default | On disk |
 
-**Handoff.** Before a clear, `stay` writes only what the disk does not already say: the step in progress, what was learned, and the first thing to do. It points to files and does not copy them. On resume it is read once and deleted, so a later session never reads it twice. Lasting lessons are promoted into `LEARNINGS.md`.
+**Handoff.** Before a clear, `/stay` writes only what the disk does not already say: the step in progress, what was learned, and the first thing to do. It points to files and does not copy them. On resume it is read once and deleted, so a later session never reads it twice. Lasting lessons are promoted into `LEARNINGS.md`.
 
 **When to clear.** The loop suggests a clear at a soft limit of about 100,000 tokens, after any compaction, or after one whole story. All three rules come from the reference loop, where long sessions were found to be where mistakes start.
 
@@ -324,7 +324,7 @@ Token cost is controlled by design and checked by tests. There is no "token opti
 | Item | When it is in context | Budget |
 |---|---|---|
 | Constitution | Always | 400 tokens |
-| Five skill descriptions | Always | 450 tokens in total |
+| Six skill descriptions | Always | 450 tokens in total |
 | Reviewer description | Always | 50 tokens |
 | Session digest | Session start | 300 tokens |
 | **Fixed overhead** | | **about 1,200 tokens** |
@@ -384,7 +384,7 @@ Stories and other project data are not DOGGO Stack files at all. They are never 
 | Path | Class | Content |
 |---|---|---|
 | `.claude/rules/doggo-stack.md` | Managed | Constitution. Rule files load automatically, so `CLAUDE.md` is not edited. |
-| `.claude/skills/unleash/`, `doghouse/`, `chew/`, `dig/`, `stay/` | Managed | Five skills. |
+| `.claude/skills/unleash/`, `doghouse/`, `chew/`, `dig/`, `stay/`, `watchdog/` | Managed | Six skills. |
 | `.claude/agents/watchdog.md` | Managed | The reviewer. |
 | `.claude/settings.json` | Merged | Three hook entries. Ask and deny rules from the policy. |
 | `.doggo-stack/bin/doggo-stack.mjs`, `.doggo-stack/manifest.json` | Managed | Runtime and manifest. |

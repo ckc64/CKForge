@@ -61,11 +61,12 @@ The founder's original brief, shared later, lists more: sixteen skills, eight su
 | Constitution | Rule file, always loaded | 400 tokens or less. Workflow invariants only. |
 | `/unleash` | Skill, the main command | One story or feature through the loop. Reads the state, asks the router, carries the test first rules, starts the reviewer at review, and reports. Asked only where things stand, it explains the router's answer without acting. See TD-48. |
 | `/doghouse` | Skill, the setup command | Setup and care. Runs `doctor`, says what is installed, helps set up gates and memory, and guides update and removal. Every change goes through the CLI, which never overwrites without asking. Approvals stay in the terminal. See TD-48. |
-| `chew` | Skill | Idea or existing PRD to stories with testable criteria. |
-| `dig` | Skill | Root cause first. One fix attempt, then block. |
-| `stay` | Skill | Writes the handoff note before a clear. Promotes learnings. |
+| `/chew` | Skill | Idea or existing PRD to stories with testable criteria. |
+| `/dig` | Skill | Root cause first. One fix attempt, then block. |
+| `/stay` | Skill | Writes the handoff note before a clear. Promotes learnings. |
 | Run mode | Attribute of every workflow skill | `hitl` (human in the loop, the default) or `unattended`. Given at invocation, else taken from config. Unattended never passes a human gate. See TD-34. |
 | Reviewer, `watchdog` | Subagent | Read only tools, fresh context. Independent read of the diff against the criteria. Findings by severity. |
+| `/watchdog` | Skill | A review whenever a person asks: of a story, or of their own changes. Starts the `watchdog` reviewer and shows its findings. Records them through the CLI only for the started story. See TD-49. |
 | Session start digest | Hook | Injects `status --brief`. |
 | Guard | Hook, before tool use | Protected paths, approval list. Fails open. |
 | Stop gate | Hook | Active only while a loop is armed. |
@@ -95,7 +96,7 @@ The founder's original brief, shared later, lists more: sixteen skills, eight su
 
 | Capability | Why not in v0.1 |
 |---|---|
-| Definition track skills: discovery, PRD, architecture, scope. Discovery to PRD is planned as `sniff` (TD-48). | Content, not mechanism. Needs its own evaluation. `chew` covers the minimum. |
+| Definition track skills: discovery, PRD, architecture, scope. Discovery to PRD is planned as `sniff` (TD-48). | Content, not mechanism. Needs its own evaluation. `/chew` covers the minimum. |
 | "Driven" criteria with captured evidence files | Needed for apps where tests cannot prove behaviour. Adds an evidence store. Until then a manual criterion can carry evidence the agent gathered (TD-27). |
 | Path mapped gates, cheapest first | Matters for large repos and monorepos. An ordered list is enough to start. |
 | `gate --ci` and a GitHub Actions recipe | The only tamper proof layer. Wanted soon, but v0.1 must work without CI. |
@@ -143,7 +144,7 @@ A v0.1 that grows past this needs a decision, not drift.
 | Item | Budget |
 |---|---|
 | CLI commands | about 10 |
-| Skills | 5 |
+| Skills | 6 |
 | Subagents | 1 |
 | Hooks | 3 |
 | Runtime dependencies in the published package | 0 |
@@ -156,7 +157,7 @@ If the work runs long, cut in this order. Each cut keeps the core promise intact
 
 1. Our own stop gate hook, but only if the native `/goal` proves able to carry unattended runs. Done cannot be faked either way.
 2. Observed red becomes recorded, not required.
-3. `LEARNINGS.md` and the separate `stay` skill (fold the handoff into `/unleash`).
+3. `LEARNINGS.md` and the separate `/stay` skill (fold the handoff into `/unleash`).
 4. `update` becomes "uninstall, then init". Safe because the round trip is tested.
 5. Reviewer subagent. Its verdict is advisory in any case.
 

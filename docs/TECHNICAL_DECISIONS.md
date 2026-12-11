@@ -2,7 +2,7 @@
 
 | | |
 |---|---|
-| Status | Decided by the CTO under delegated authority on 2026-12-10. The founder approved the v0.1 scope the same day, so no entry is waiting on scope. The founder can reopen any entry. TD-35 to TD-41 were added the same day, in answer to an independent review. TD-42 checks the plan against the founder's original brief. The founder gave the go ahead for M1 the same day. TD-44 records details settled while building M1, and TD-45 answers a review of its code. M1 was merged the same day. TD-46 records how M2 is sliced into stories, which the founder approved. TD-47 records details settled while building M2. The founder renamed the product DOGGO Stack the same day, and TD-48 records what follows from that. |
+| Status | Decided by the CTO under delegated authority on 2026-12-10. The founder approved the v0.1 scope the same day, so no entry is waiting on scope. The founder can reopen any entry. TD-35 to TD-41 were added the same day, in answer to an independent review. TD-42 checks the plan against the founder's original brief. The founder gave the go ahead for M1 the same day. TD-44 records details settled while building M1, and TD-45 answers a review of its code. M1 was merged the same day. TD-46 records how M2 is sliced into stories, which the founder approved. TD-47 records details settled while building M2. The founder renamed the product DOGGO Stack the same day, and TD-48 records what follows from that. On 2026-12-11 M2 was merged, and TD-49 records how M3a is sliced into stories. |
 | Date | 2026-12-10 |
 | Related | [ARCHITECTURE.md](ARCHITECTURE.md), [OPEN_QUESTIONS.md](OPEN_QUESTIONS.md) |
 
@@ -75,6 +75,7 @@ Status values used below:
 | TD-46 | M2 as ten stories. Gates proposed and approved at `init`, their approval kept in its own file, the baseline per check, a review recorded through the CLI. | Decided |
 | TD-47 | Details settled while building M2: the YAML library and the rule for bundled libraries, their licences in the bundle, the story file's rules, writes that say what they expect to find, the project config, the gates `init` proposes and how they are approved, and the workspace. | Decided |
 | TD-48 | The rename to DOGGO Stack: `doggo-stack` everywhere a name is typed, five skills with no prefix led by `/unleash` and `/doghouse`, a versioned read format for a future dashboard, and an earlier install pointed to its own uninstall. | Decided. The name and the two commands are the founder's. |
+| TD-49 | M3a as thirteen stories: skills and hooks call the pinned runtime, the handoff note goes through a new `handoff` command, the policy joins the config, and the agent's `loop pause` is an M3b matter. | Decided. The founder approved the stories on 2026-12-11. |
 
 ---
 
@@ -1378,19 +1379,19 @@ None ships in v0.1, and TD-16 stands: an integration is an optional descriptor. 
 
 1. **The product is DOGGO Stack.** The package, the command, the bundle and the GitHub repository are `doggo-stack`. An install writes `.doggo-stack/`, with the runtime at `.doggo-stack/bin/doggo-stack.mjs`, the rule file `.claude/rules/doggo-stack.md`, and markers named `doggo-stack`. The fallback workspace is `docs/doggo-stack` (TD-24). The CLI keeps its plain verbs, such as `init`, `doctor`, `next`, `status`, `story` and `gate`, because people type and script them. The brand lives in the two commands people talk to.
 2. **TD-22 is revised: skill and subagent names carry no prefix.** The prefix was there because real projects have skills called `debug`, `next` or `test`. The new names are words a project is unlikely to use, and `init` never overwrites a file of the project's at one of its paths: it reports the file and stops (TD-05, S-006). A prefix on commands a person types many times a day would work against the brief.
-3. **Five skills and one subagent,** where the plan had six skills and one subagent.
+3. **Five skills and one subagent,** where the plan had six skills and one subagent. TD-49 item 12 adds a sixth skill, `/watchdog`, which starts the subagent when a person asks for a review.
 
 | Name | Job | Replaces |
 |---|---|---|
-| `/unleash` | The Goal Loop. It asks the router, takes one action, records it through the CLI and asks again. With no stories it hands the idea to `chew`. Where a person must act, it prints the terminal command and waits. After a failed gate with a fix attempt left it hands over to `dig`, at review it starts `watchdog`, and at the context budget it hands over to `stay`. Asked only where things stand, it explains the router's answer without acting. The run modes and limits are unchanged (TD-34, TD-35). | `ckf-build`, `ckf-next`, `ckf-review` |
+| `/unleash` | The Goal Loop. It asks the router, takes one action, records it through the CLI and asks again. With no stories it hands the idea to `/chew`. Where a person must act, it prints the terminal command and waits. After a failed gate with a fix attempt left it hands over to `/dig`, at review it starts `watchdog`, and at the context budget it hands over to `/stay`. Asked only where things stand, it explains the router's answer without acting. The run modes and limits are unchanged (TD-34, TD-35). | `ckf-build`, `ckf-next`, `ckf-review` |
 | `/doghouse` | Setup and care. It runs `doctor`, drafts `PROJECT.md`, proposes gates for stacks that `init` cannot read, sets up a teammate's fresh clone, and runs `update` and `uninstall`. It shows the plan before any change. It never approves gates, which stays at a terminal (T9), and never runs `--purge`. A skill cannot install what installs it, so the first install starts in a terminal with `npx doggo-stack init`, which ends by pointing to `/doghouse` and `/unleash`. | New |
-| `chew` | An idea or a PRD into small stories with testable criteria, left in Draft. | `ckf-plan` |
-| `dig` | Root cause first, one fix attempt, then block. | `ckf-debug` |
-| `stay` | The handoff note before a clear, and learnings promoted to memory. | `ckf-handoff` |
+| `/chew` | An idea or a PRD into small stories with testable criteria, left in Draft. | `ckf-plan` |
+| `/dig` | Root cause first, one fix attempt, then block. | `ckf-debug` |
+| `/stay` | The handoff note before a clear, and learnings promoted to memory. | `ckf-handoff` |
 | `watchdog` | The independent, read only reviewer. A subagent. | `ckf-reviewer` |
 
-4. **The rest of the brief's words.** `sniff` is discovery to a PRD and then the architecture, in v0.2, in place of the four definition skills planned there, unless use shows that architecture needs its own. `herd` is kept for parallel lanes, v0.3 at the earliest. `heel` is folded into `stay`, which is easier to guess. `guard` stays the name of the hook that checks tool calls and is not a skill, because verification is the CLI's job. `fetch` is dropped, because the agent's own search and web tools do that job (TD-42). `loop` is dropped, because that job is `/unleash`, and Claude Code ships its own `/loop`.
-5. **A rule for names to come.** A dog word only where a developer would guess the job from it, and a plain word otherwise. Never the name of a host built in, or one that projects use a lot, such as `review`, `plan`, `debug`, `architect`, `loop`, `init` or `doctor`. `chew` is the hardest of the five to guess, so its description has to say the job plainly.
+4. **The rest of the brief's words.** `sniff` is discovery to a PRD and then the architecture, in v0.2, in place of the four definition skills planned there, unless use shows that architecture needs its own. `herd` is kept for parallel lanes, v0.3 at the earliest. `heel` is folded into `/stay`, which is easier to guess. `guard` stays the name of the hook that checks tool calls and is not a skill, because verification is the CLI's job. `fetch` is dropped, because the agent's own search and web tools do that job (TD-42). `loop` is dropped, because that job is `/unleash`, and Claude Code ships its own `/loop`.
+5. **A rule for names to come.** A dog word only where a developer would guess the job from it, and a plain word otherwise. Never the name of a host built in, or one that projects use a lot, such as `review`, `plan`, `debug`, `architect`, `loop`, `init` or `doctor`. `/chew` is the hardest of the five to guess, so its description has to say the job plainly.
 6. **The router gains one case.** With no stories at all, the next action is to plan, and the agent can take it (S-016).
 7. **A versioned read format for a future dashboard.** `next --json` and a new `status --json` carry a `schema` number, and a test pins the fields each number promises (S-016, S-018). A dashboard reads that format and calls the CLI for every action, so it never repeats the workflow's logic. It has no server, database or hosted backend, and the CLI and the files stay the authority. Approvals stay at a terminal (T9), so a first dashboard only reads. One that approves would need a new trust decision.
 8. **No migration.** Nothing was published, and every install made under the earlier name carries its own pinned runtime, which removes it (TD-06). If `init` finds a `.ckforge` folder, it stops and changes nothing, because two installs would run every hook twice. `doctor` reports the folder as a problem, and `uninstall` notes it when it has nothing of its own to remove. Each says what to run: `node .ckforge/bin/ckforge.mjs uninstall`.
@@ -1411,10 +1412,44 @@ None ships in v0.1, and TD-16 stands: an integration is an optional descriptor. 
 
 - Other agent kits have "stack" in their names, PStack among them, and the brief asks that nothing copy PStack's naming. A shared common word is not its conventions, commands or terms, and none of those is used here: PStack's names, such as `poteto-mode`, `setup-pstack`, `architect`, `arena` and `swarm`, overlap with none of these, and the word "playbook" stays out of DOGGO Stack. The suffix was raised with the founder with this change. On 2026-12-11 the founder kept it: DOGGO Stack is their own stack, as other people have theirs, and the word marks that, not PStack's conventions.
 - Trademarks were not checked when the name was chosen. On 2026-12-11 a first search found no live DOGGO mark for software in the US or the EU, and the founder closed the question for a personal open source kit (OQ-37).
-- A project with its own `unleash`, `dig` or `stay` skill must rename it before installing. Unleash is also the name of a feature flag product, so this can happen.
+- A project with its own `unleash`, `/dig` or `/stay` skill must rename it before installing. Unleash is also the name of a feature flag product, so this can happen.
 - Playful names say less about their job than plain ones. The skill descriptions and the routing inside `/unleash` make up for that.
 
 **Cost.** The rename is S-020, about 1 to 1.5 days, and adds no feature. The read format adds about half a day to S-016 and S-018, and `/doghouse` about a day to M3a. About three days in all on the 5 to 8 week estimate.
+
+---
+
+<a id="td-49"></a>
+## TD-49. M3a as thirteen stories, and what drafting them settled
+
+**Origin.** M2 was merged into `main` on 2026-12-11. The founder, who will use DOGGO Stack through its skills and not by typing CLI commands, asked for M3a's stories next. Drafting them settled some points the plan had left open.
+
+**Decision.**
+
+1. **Thirteen stories, S-021 to S-033,** in three features: `skills` (the constitution, `/doghouse` and the memory files, `/chew`, `/dig`, `/stay`, `watchdog` with `/watchdog`, and `/unleash`), `hooks` (the session start digest, the guard with the permission rules, and the stop gate) and `platform` (the capability table, the three smoke scenarios and the scheduled checks of the platform). Together they cover all nine exit criteria of M3a. Approving them is the go ahead for M3a, as it was for M1 and M2. The founder approved them on 2026-12-11.
+2. **Skills and hooks call the pinned runtime,** `node .doggo-stack/bin/doggo-stack.mjs`, never `npx` (TD-06). The constitution says that `doggo-stack` in the CLI's output means it, and the rendered permission rules allow it, so that the loop's own commands do not prompt (TD-34 item 8). The CLI still refuses approve, sign off and unblock without a terminal (T9).
+3. **The handoff note is written through a new command, `doggo-stack handoff`.** The note lives in the local state, which the guard keeps out of the agent's reach, and the command bounds its size. The CLI then has nine commands, inside the budget of about ten. The digest shows the note once and deletes it under the project's lock (TD-45).
+4. **The policy joins the project config,** with the defaults of ARCHITECTURE section 10, and is rendered into Claude Code's ask and deny rules as merged entries (S-029). An edit to either of the agent's settings files is in the approval class, so the guard asks, which also covers `.claude/settings.local.json`, the file that git ignores and `story done` cannot list (TD-47 item 64).
+5. **`next` gives Plan a command a person can run,** `doggo-stack story new "<title>"` (S-023). It was the one action with no command, found when the founder drove a story by hand on 2026-12-11.
+6. **The mode parameter exists from M3a, for the smoke scenarios only.** Nobody answers in a headless run, so they run unattended. No description or help offers unattended mode until M3b is done (TD-41 item 2).
+7. **An agent's `loop pause`, or a second arming, is not refused in M3a.** In human in the loop mode the person is asked between phases and sees a run end and start, and the limits that block a story need a person to unblock in any case (TD-47 item 80). The case matters for an unattended run, so it moves to M3b: there the guard refuses the agent's `loop pause` unless `next` says `stop` or `finished`, and a run is armed only when it is started.
+8. **A skill's behaviour is tested two ways.** Content tests check what each skill says: its modes, its budget, the commands it names, and what it leaves to a person. The smoke scenarios check what Claude Code does with them. What only judgement can check is one manual criterion for each skill that needs it, five in all (S-022, S-023, S-025, S-026, S-027). The founder signs them off together in one session at the end of M3a, using `/unleash` on a fresh project, with the evidence prepared.
+9. **S-019's manual criterion moved here,** as S-027 AC-6, at the founder's request on 2026-12-11. S-019 closed on its four tests.
+10. **The scheduled checks of the platform are scenario runs where they can be** (S-033). Whether to keep DOGGO Stack's stop gate or pair the loop with the native `/goal` is a technical decision, made from S-033's run at the end of M3a.
+11. **Every skill is written with its slash,** `/unleash`, `/doghouse`, `/chew`, `/dig`, `/stay` and `/watchdog`, at the founder's request on 2026-12-11, so that it is plain that a person can type each one. `/unleash` still starts `/chew`, `/dig` and `/stay` when the work calls for them. The reviewer subagent itself is `watchdog`, with no slash, since a subagent is not typed.
+12. **`/watchdog` is a sixth skill,** at the founder's request on 2026-12-11: a person types it to have something reviewed, a story or their own changes, whenever they want. It starts the `watchdog` subagent and shows its findings, and records them through the CLI only for the started story (S-026). It takes the skills past the five in the size budget, so MVP_SCOPE.md now says six. The six descriptions keep the 450 tokens that five had, about 75 each as TD-14 expects, so what is always loaded stays about 1,200 tokens.
+
+**Alternatives.**
+
+| Option | Against |
+|---|---|
+| One story per exit criterion | The exit criteria are checks, not features. The skills would have no story of their own, and nothing would say what each must do. |
+| A manual criterion for every behaviour of a skill | Twelve sign offs for the founder. Scenarios check most of the behaviour, and judgement is needed once per skill. |
+| Let `/stay` write the note with the agent's own file tools | The guard would need an exception inside the local state it protects, and nothing would bound the note's size. |
+| Refuse the agent's `loop pause` in M3a | It needs the case M3b exists for, and in human in the loop mode the person sees the run anyway. |
+| Offer unattended mode in M3a | TD-41 item 2: not before its preconditions, limits and refusals are tested in M3b. |
+
+**Cost.** The `handoff` command and the policy in the config are about one day, inside M3a's 6 to 9 days.
 
 ---
 
@@ -1477,5 +1512,11 @@ Product owner decisions are the founder's. They are listed here so that the tech
 | 2026-12-10 | The GitHub repository is renamed, first to `DOGGO` and then to `doggo-stack`. GitHub forwards the old addresses. | TD-48 |
 | 2026-12-11 | The reference loop's router tests are not ported. S-016's cases are written from DOGGO Stack's own design, and S-016 AC-2 and M2 exit criterion 2 are reworded to say so. | OQ-16 |
 | 2026-12-11 | The remaining M2 stories, S-016 to S-019, are built one after another, each merged once CI passes, without waiting for the founder between them. | |
+| 2026-12-11 | M3a's skills are written fresh from DOGGO Stack's own design, not adapted from the reference loop's. | OQ-16 |
+| 2026-12-11 | The licence names CkC64. The npm name is secured with a first alpha after the trademark check, and the publish needs the founder's approval. | OQ-33, OQ-34 |
+| 2026-12-11 | DOGGO Stack is the founder's own open source kit, not a company's product. The "-stack" suffix stays, and the trademark check is closed on a first search. | OQ-37, TD-48 |
+| 2026-12-11 | The founder will use DOGGO Stack through its skills. S-019's manual criterion moves to `/unleash` in M3a, and M3a's stories are drafted. | TD-49 |
+| 2026-12-11 | Every skill is written with its slash, and `/watchdog` is added as a sixth skill, for a review on request. | TD-49 |
+| 2026-12-11 | The thirteen M3a stories, S-021 to S-033, are approved. This is the go ahead for M3a. Nothing is published. | TD-49 |
 
 Still the founder's, every time: each publish or release, any change of vision or large change of scope, and any destructive operation.
