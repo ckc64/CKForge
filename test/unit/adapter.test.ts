@@ -38,6 +38,12 @@ test("AC-1: a version has what came before it, lacks what came after, and an unr
   assert.equal(standing(at(null), "2.1.340"), "not-on-record");
 });
 
-test("AC-4: the adapter says its feedback may be absent in the bypass permission mode", () => {
-  assert.ok(claudeCode.caveats.some((caveat) => /bypass permission mode/.test(caveat)));
+test("AC-4: the adapter says what S-033 saw of its guard in the bypass permission mode, and on which version", () => {
+  assert.ok(
+    claudeCode.caveats.some((caveat) => /bypass permission mode, version \d+\.\d+\.\d+ still ran/.test(caveat)),
+  );
+  assert.ok(
+    claudeCode.caveats.some((caveat) => /another hook rewrites the call/.test(caveat)),
+    "S-033 AC-2",
+  );
 });

@@ -176,9 +176,11 @@ export const claudeCode: Adapter = {
     return text(input.last_assistant_message);
   },
 
-  // Claude Code's own way to keep a turn going. Its limit on continuations in a row stays in force (TD-13).
+  // Claude Code's documented way to have Claude keep working at a stop: the reason is what it reads next. Unlike a
+  // block, it is not shown to the person as a hook error (S-033). Claude Code's limit on continuations in a row stays
+  // in force (TD-13).
   holdStop(reason) {
-    return JSON.stringify({ decision: "block", reason });
+    return JSON.stringify({ hookSpecificOutput: { hookEventName: "Stop", additionalContext: reason } });
   },
 
   // A decision on standard output, with exit code 0. The tool's input is never rewritten (TD-33).

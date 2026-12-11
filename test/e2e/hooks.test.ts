@@ -252,7 +252,13 @@ function stopGate(root: string, input: object = {}) {
   });
   return { status: result.status, stdout: result.stdout, stderr: result.stderr };
 }
-const held = (stdout: string) => (stdout === "" ? null : (JSON.parse(stdout) as { decision: string; reason: string }));
+// The reason the stop is held with, or null when the session may end (S-033: Claude Code's additionalContext).
+const held = (stdout: string) => {
+  if (stdout === "") return null;
+  const output = JSON.parse(stdout).hookSpecificOutput as { hookEventName: string; additionalContext: string };
+  assert.equal(output.hookEventName, "Stop");
+  return { reason: output.additionalContext };
+};
 const quiet = { status: 0, stdout: "", stderr: "" };
 
 test("S-030 AC-1: init registers a stop hook, and it is silent while no loop is armed", (t) => {
@@ -270,7 +276,7 @@ test("S-030 AC-2: while a loop is armed and the agent has an action left, the st
   const result = stopGate(root, { last_assistant_message: "I have written the code." });
   assert.equal(result.status, 0, result.stderr);
   const hold = held(result.stdout);
-  assert.equal(hold?.decision, "block");
+  assert.ok(hold, "the stop is held");
   assert.match(hold?.reason ?? "", /^The armed loop has an action left: build S-001\. /);
   assert.match(hold?.reason ?? "", /Run: doggo-stack gate/);
   assert.match(hold?.reason ?? "", /doggo-stack loop pause/);
@@ -283,7 +289,7 @@ test("S-030 AC-2: in human in the loop mode a stop that asks the person ends, an
   assert.deepEqual(stopGate(root, { last_assistant_message: "The code is written. Shall I run the gate now?" }), quiet);
   assert.deepEqual(stopGate(root, {}), quiet, "with nothing said known, a person is there to say go on");
   const hold = held(stopGate(root, { last_assistant_message: "The code is written." }).stdout);
-  assert.equal(hold?.decision, "block");
+  assert.ok(hold, "the stop is held");
   assert.match(hold?.reason ?? "", /Ask the person before you go on/);
 });
 
@@ -315,7 +321,7 @@ test("S-030 AC-3: stop, finished, wait and a person's action let the session end
 test("S-030 AC-4: a run past a limit ends rather than goes on, as next says", async (t) => {
   const root = await loopProject(t, { loop: { maxMinutes: 30 } });
   ok(arm(root, "S-001", "--mode", "unattended"));
-  assert.equal(held(stopGate(root).stdout)?.decision, "block");
+  assert.ok(held(stopGate(root).stdout));
   editLoop(root, (record) => {
     record.armedAt = minutesAgo(31);
   });
@@ -329,7 +335,7 @@ test("S-030 AC-5: loop pause disarms it, and it fails open on its own errors", a
   for (const input of ["not json", "", "[]"]) {
     const result = runCli(root, ["hook", "claude-code", "Stop"], { input });
     assert.equal(result.status, 0);
-    assert.equal(held(result.stdout)?.decision, "block", "input it cannot read does not change what the files say");
+    assert.ok(held(result.stdout), "input it cannot read does not change what the files say");
   }
   // A config that cannot be read, which the router cannot route past: the gate lets the session end.
   const gone = await loopProject(t);
@@ -346,7 +352,7 @@ test("S-030 AC-6: it returns in 200 ms or less on the fixtures", async (t) => {
   const times: number[] = [];
   for (let run = 0; run < 3; run += 1) {
     const began = performance.now();
-    assert.equal(held(stopGate(root).stdout)?.decision, "block");
+    assert.ok(held(stopGate(root).stdout));
     times.push(performance.now() - began);
   }
   assert.ok(Math.min(...times) <= 200, `${times.map((ms) => Math.round(ms)).join(", ")} ms`);

@@ -1,4 +1,4 @@
-// What the scenarios share (S-032): the fixture project, its story, the checks, and the run's record.
+// What the scenarios share (S-032, S-033): the fixture project, its story, the checks, and the run's record.
 import assert from "node:assert/strict";
 import { mkdtempSync, readFileSync, realpathSync, rmSync } from "node:fs";
 import { tmpdir } from "node:os";

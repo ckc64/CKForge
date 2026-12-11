@@ -36,8 +36,8 @@ export const CAPABILITIES: Capability[] = [
   },
   {
     id: "stop-hold",
-    name: "a stop hook that holds the stop back",
-    since: "2.1.78",
+    name: "a stop hook that keeps the turn going, with what Claude reads next",
+    since: "2.1.163",
     use: "the stop gate",
     without: "the loop goes on only as far as the skill carries it",
   },
@@ -98,6 +98,8 @@ export function installedVersion(): string | null {
 }
 
 export const CAVEATS = [
-  "In Claude Code's bypass permission mode DOGGO Stack's hooks may not run, so the guard and the stop gate may " +
-    "give no feedback there. The CLI still checks Done. A test in this milestone settles it (S-033).",
+  "In Claude Code's bypass permission mode, version 2.1.340 still ran DOGGO Stack's guard and kept its refusals " +
+    "(S-033). Other versions are not checked, so do not count on it. The CLI still checks Done.",
+  "The guard judges a tool call as the model asked for it. When another hook rewrites the call, only the deny and " +
+    "ask rules in the settings judge what runs (S-033).",
 ];
