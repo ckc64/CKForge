@@ -1,10 +1,16 @@
 // `doggo-stack handoff`: keeps a note for the next session, before the context is cleared (S-025, TD-49 item 3).
 // The note is in the local state, which the guard keeps from the agent's own file tools, so it is written here, where
-// its size has a limit. A new note replaces the last.
+// its size has a limit. A new note replaces the last. In an armed unattended run it also ends the run at the context
+// budget (S-042, TD-51 item 9), so that `next` says stop and the stop gate lets the session end, as `/stay` does.
 import { applyTransaction, readProjectFile, withProject } from "../../core/fsx.ts";
 import { HANDOFF_LIMIT, HANDOFF_PATH, handoffText } from "../../core/handoff.ts";
+import { PAUSE_COMMAND, readLoop } from "../../core/loop.ts";
 import { EXIT, type Io, readOptions, UsageError } from "../io.ts";
+import { endChanges } from "./loop.ts";
 import { projectRoot, reportRecovery } from "./shared.ts";
+
+const CONTEXT_END =
+  "The context budget was reached: the agent saved a handoff note, and the next session carries on from it.";
 
 const LABEL = "doggo-stack handoff";
 const EXAMPLE = 'doggo-stack handoff --step "<what is in progress>" --first "<the first thing to do>"';
@@ -38,11 +44,20 @@ export function handoff(args: string[], io: Io): number {
   return withProject(root, "handoff", (recovered) => {
     reportRecovery(io, recovered);
     const earlier = readProjectFile(root, HANDOFF_PATH) !== null;
-    applyTransaction(root, "handoff", { writes: [{ path: HANDOFF_PATH, content: text }] });
+    const read = readLoop(root);
+    const ending =
+      read.state === "armed" && read.loop.mode === "unattended" && !read.loop.ended
+        ? endChanges(root, read.loop, "context", CONTEXT_END).writes
+        : [];
+    applyTransaction(root, "handoff", { writes: [{ path: HANDOFF_PATH, content: text }, ...ending] });
     io.out(
       `Saved the handoff note in ${HANDOFF_PATH}. The next session's digest shows it once.` +
         (earlier ? " It replaces the earlier note." : ""),
     );
+    if (ending.length > 0)
+      io.out(
+        `${CONTEXT_END} The unattended run has ended there, as Budget: "doggo-stack next" says what is left, then disarm the loop with "${PAUSE_COMMAND}".`,
+      );
     return EXIT.ok;
   });
 }

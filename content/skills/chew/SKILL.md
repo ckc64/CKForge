@@ -40,4 +40,6 @@ For each story, in order:
 
 ## End
 
-List the stories made, each with its id and title. Then give the person the command to approve each one in their own terminal, one line each, such as `doggo-stack story approve S-004`. Approving is how they lock the criteria. Never run `doggo-stack story approve` yourself.
+List the stories made, each with its id and title. Then give the person the command to approve each one in their own terminal, one line each, such as `doggo-stack story approve S-004`. Approving is how they lock the criteria. Never run `doggo-stack story approve` yourself: every story stays in Draft until a person approves it, in either mode.
+
+In unattended mode, list next each open question that no story was drafted for, with what it holds back, for the person to answer before the next `/chew`.

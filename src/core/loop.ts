@@ -44,10 +44,11 @@ export type LimitName = (typeof LIMITS)[number];
 const BLOCKING: readonly LimitName[] = ["gate-runs", "fix-attempts", "stall", "changed-files"];
 export const blocksStory = (end: EndName): end is LimitName => (BLOCKING as readonly string[]).includes(end);
 
-// Why a run ended: a limit, its goal met, a story's work that a person has to commit (S-040), or a commit that does
-// not hold what Done verified (S-041).
-export type EndName = LimitName | "goal" | "commit" | "commit-check";
-const END_NAMES: readonly string[] = [...LIMITS, "goal", "commit", "commit-check"];
+// Why a run ended: a limit, its goal met, a story's work that a person has to commit (S-040), a commit that does not
+// hold what Done verified (S-041), or the context budget, which the agent reaches when it saves a handoff note in an
+// unattended run (S-042).
+export type EndName = LimitName | "goal" | "commit" | "commit-check" | "context";
+const END_NAMES: readonly string[] = [...LIMITS, "goal", "commit", "commit-check", "context"];
 
 export interface Ended {
   why: EndName;

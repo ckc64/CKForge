@@ -1,13 +1,15 @@
 // S-025: `doggo-stack handoff` keeps a short note for the next session in the local state, which only the CLI writes.
 // It holds what the files do not say: the step in progress, what was learned, and the first thing to do.
 import assert from "node:assert/strict";
+import { spawnSync } from "node:child_process";
 import { existsSync } from "node:fs";
 import { join } from "node:path";
 import { test } from "node:test";
 import { HANDOFF_LIMIT, HANDOFF_PATH } from "../../src/core/handoff.ts";
 import { runCli } from "../helpers/cli.ts";
 import { git, makeRepo } from "../helpers/fixtures.ts";
-import { installedRepo, read } from "../helpers/install.ts";
+import { installedRepo, read, SETTINGS } from "../helpers/install.ts";
+import { arm, loopProject, nextJson, ok, pause } from "../helpers/loop.ts";
 import { firstDifference, snapshot } from "../helpers/snapshot.ts";
 
 const handoff = (root: string, ...args: string[]) => runCli(root, ["handoff", ...args]);
@@ -96,4 +98,52 @@ test("handoff where DOGGO Stack is not set up says so and writes nothing", (t) =
   assert.equal(result.status, 1);
   assert.match(result.stderr, /DOGGO Stack is not set up in this project/);
   assert.equal(firstDifference(before, snapshot(root)), null);
+});
+
+// ---------------------------------------------------------------- S-042: the context budget of an unattended run
+
+// What the stop gate that init installed says when the session would end: null when it lets the session end.
+function stopGate(root: string): string | null {
+  const settings = JSON.parse(read(root, SETTINGS)) as { hooks: { Stop: { hooks: { command: string }[] }[] } };
+  const entry = settings.hooks.Stop.find((item) => item.hooks[0]?.command.includes(".doggo-stack/bin"));
+  const result = spawnSync("sh", ["-c", entry?.hooks[0]?.command ?? ""], {
+    cwd: root,
+    env: { ...process.env, CLAUDE_PROJECT_DIR: root },
+    encoding: "utf8",
+    input: JSON.stringify({ hook_event_name: "Stop", cwd: root, last_assistant_message: "The note is saved." }),
+  });
+  return result.stdout === "" ? null : result.stdout;
+}
+
+test("S-042 AC-1: in an armed unattended run, handoff ends the run at the context budget, and the run's record says Budget", async (t) => {
+  const root = await loopProject(t);
+  ok(arm(root, "S-001", "--mode", "unattended"));
+  assert.notEqual(stopGate(root), null, "with the story to build, the stop gate holds the stop");
+  const saved = ok(handoff(root, ...NOTE));
+  assert.match(
+    saved.stdout,
+    /\nThe context budget was reached: the agent saved a handoff note, and the next session carries on from it\. The unattended run has ended there, as Budget: "doggo-stack next" says what is left, then disarm the loop with "doggo-stack loop pause"\.\n$/,
+  );
+  const next = nextJson(root);
+  assert.equal(next.action, "stop");
+  assert.match(String(next.reason), /The context budget was reached/);
+  assert.equal(stopGate(root), null, "the stop gate lets the session end");
+  ok(pause(root));
+  const record = JSON.parse(read(root, ".doggo-stack/local/run.json"));
+  assert.equal(record.exit, "Budget");
+  assert.equal(
+    record.why,
+    "The context budget was reached: the agent saved a handoff note, and the next session carries on from it.",
+  );
+  // A note saved again, with no loop armed, ends nothing.
+  ok(handoff(root, ...NOTE));
+  assert.equal(JSON.parse(read(root, ".doggo-stack/local/run.json")).exit, "Budget");
+});
+
+test("S-042 AC-1: with a person in the loop, handoff saves the note and the run goes on", async (t) => {
+  const root = await loopProject(t);
+  ok(arm(root));
+  const saved = ok(handoff(root, ...NOTE));
+  assert.doesNotMatch(saved.stdout, /context budget/);
+  assert.notEqual(nextJson(root).action, "stop");
 });

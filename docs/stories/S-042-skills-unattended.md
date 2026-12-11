@@ -26,6 +26,7 @@ As a developer I want `/chew`, `/stay` and `/unleash` to do their part without m
 - TD-34 item 6, TD-50 items 13 and 21, and FR-506.
 - Without AC-1 the stop gate would hold the stop that `/stay` ends with, since the run would still have an action left (TD-51 item 9).
 - The modes tables of `/chew` and `/stay` were written in M3a. This story is where they are tested in a run.
+- Built on 2026-12-12. TD-52 items 43 to 46. Smoke scenario D runs `/chew` in a real session with S-043.
 
 <!-- doggo-stack:record:start -->
 <!-- written by the CLI at Done. Do not edit. -->
