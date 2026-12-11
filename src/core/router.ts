@@ -4,21 +4,25 @@
 //
 // The order, from first to last:
 //   1. A command that was interrupted is put right first, since what is on disk may be half written.
-//   2. A story file that does not read, or local state that cannot be read, is put right next.
-//   3. The started story is finished before another starts: one story is worked on at a time (TD-47 item 46).
+//   2. While a loop is armed, a run that has ended, or has reached a limit, stops (S-017). A loop's record that
+//      cannot be read is for a person, since its limits cannot be counted.
+//   3. A story file that does not read, or local state that cannot be read, is put right next.
+//   4. The started story is finished before another starts: one story is worked on at a time (TD-47 item 46).
 //      Its next step is what stands first between it and Done, as `story done` judges it (S-015), so `next` says
 //      `done` exactly when `story done` would close the story.
-//   4. Otherwise the next eligible story starts: Approved as it reads now, not blocked, with every story in its
+//   5. Otherwise the next eligible story starts: Approved as it reads now, not blocked, with every story in its
 //      `after` list Done, lowest `priority` number first, then lowest id (TD-26 item 1, TD-43 item 3).
-//   5. When none is eligible, the router names what a person must do, or that the goal waits on something else.
+//   6. When none is eligible, the router names what a person must do, or that the goal waits on something else.
 import { gatesHash, readApprovals } from "./approvals.ts";
 import { CONFIG_PATH } from "./bundle.ts";
 import { type DoneInput, judgeDone, STEPS, type Step } from "./closing.ts";
 import { type RunMode, readConfig } from "./config.ts";
 import { readDoneInput } from "./done-input.ts";
 import type { Blocker, Checkpoint } from "./evidence.ts";
+import { takeFingerprint } from "./fingerprint.ts";
 import { pendingRecovery } from "./fsx.ts";
 import { checkpointOf, LedgerError, readLedger, type StoryFile, startedStory } from "./ledger.ts";
+import { type EndName, LOOP_PATH, type LoopGoal, limitReached, PAUSE_COMMAND, readLoop } from "./loop.ts";
 import { type ApprovalCheck, checkApproval, type Story, staleWhy } from "./story.ts";
 
 // Every action `next` can return. The names are stable: skills and the JSON read them (TD-48 item 7).
@@ -41,6 +45,7 @@ export const ACTIONS = [
   "signoff",
   "done",
   "finished",
+  "stop",
   "wait",
 ] as const;
 export type ActionName = (typeof ACTIONS)[number];
@@ -67,6 +72,7 @@ export const WHO: Record<ActionName, Who> = {
   signoff: "person",
   done: "agent",
   finished: "agent",
+  stop: "agent",
   wait: "person",
 };
 
@@ -95,9 +101,24 @@ export interface StoryState {
   blocker: Blocker | null;
 }
 
+// The armed loop, as the router needs it. `stopped` says why its run has stopped: the end its record holds, or a
+// limit reached since the last command.
+export type LoopState =
+  | { state: "none" }
+  | { state: "unreadable"; why: string }
+  | {
+      state: "armed";
+      mode: RunMode;
+      goal: LoopGoal;
+      // The story the run is on, or the last one it was on.
+      story: string | null;
+      stopped: { why: EndName; reason: string } | null;
+    };
+
 export interface RouterState {
   // The command that was interrupted, when one was. Nothing else is read then.
   interrupted: string | null;
+  loop: LoopState;
   // The first story file that does not read, and why.
   broken: { path: string; why: string } | null;
   // Local state that cannot be read, such as a damaged checkpoint, or more than one story started.
@@ -110,11 +131,29 @@ export interface RouterState {
 
 // ---------------------------------------------------------------- reading
 
+// The armed loop, and whether its run has stopped. The time limit is counted to `nowMs`.
+function readLoopState(root: string, nowMs: number): LoopState {
+  const read = readLoop(root);
+  if (read.state !== "armed") return read;
+  const { loop } = read;
+  const files = loop.base ? takeFingerprint(root).files : null;
+  const reached = loop.ended ? null : limitReached(loop, readConfig(root).loop, nowMs, files);
+  const stopped = loop.ended ?? (reached && { why: reached.limit, reason: reached.reason });
+  return {
+    state: "armed",
+    mode: loop.mode,
+    goal: loop.goal,
+    story: loop.story,
+    stopped: stopped && { why: stopped.why, reason: stopped.reason },
+  };
+}
+
 // Reads what the router needs. It writes nothing, takes no lock, and reads git without git's lock (TD-47 item 26),
 // so it can run at any time, hooks included. `agentSettings` are the settings files the adapters name.
-export function readRouterState(root: string, agentSettings: readonly string[]): RouterState {
+export function readRouterState(root: string, agentSettings: readonly string[], nowMs = Date.now()): RouterState {
   const empty: RouterState = {
     interrupted: null,
+    loop: { state: "none" },
     broken: null,
     damaged: null,
     stories: [],
@@ -128,6 +167,7 @@ export function readRouterState(root: string, agentSettings: readonly string[]):
   const ledger = readLedger(root);
   const state: RouterState = {
     ...empty,
+    loop: readLoopState(root, nowMs),
     broken: ledger.broken,
     gates: { count: config.gates.length, approved: readApprovals(root).gates?.hash === gates },
   };
@@ -177,7 +217,14 @@ const sentence = (text: string) => `${text.charAt(0).toUpperCase()}${text.slice(
 // The next action for this goal. In unattended mode an action that needs a person is never returned: the run
 // waits, and says what the person must do (TD-34 item 5).
 export function route(state: RouterState, goal: Goal, mode: RunMode): Action {
-  const action = decide(state, goal);
+  let action = decide(state, goal);
+  // A run whose goal is met is disarmed as it ends.
+  if (action.action === "finished" && state.loop.state === "armed")
+    action = {
+      ...action,
+      do: "Disarm the loop, report that the goal is met, and end the run.",
+      command: PAUSE_COMMAND,
+    };
   if (mode !== "unattended" || action.who !== "person" || action.action === "wait") return action;
   return {
     ...action,
@@ -197,6 +244,26 @@ function decide(state: RouterState, goal: Goal): Action {
       "Put it right before anything else.",
       "doggo-stack doctor --repair",
     );
+  const loop = state.loop;
+  if (loop.state === "unreadable")
+    return make(
+      "repair",
+      null,
+      `The loop's record, ${LOOP_PATH}, cannot be read (${loop.why}), so the limits of its run cannot be counted.`,
+      "A person looks at what the run did, then removes the record, which disarms the loop.",
+      PAUSE_COMMAND,
+    );
+  if (loop.state === "armed" && loop.stopped) {
+    if (loop.stopped.why === "goal")
+      return make("finished", null, loop.stopped.reason, "Report that the goal is met, and end the run.");
+    return make(
+      "stop",
+      loop.story,
+      `The loop's run has reached a limit. ${loop.stopped.reason}`,
+      "End the run: disarm the loop, and report why it stopped and what is left to do.",
+      PAUSE_COMMAND,
+    );
+  }
   if (state.broken)
     return make(
       "fix-story",

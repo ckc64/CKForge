@@ -1,11 +1,12 @@
 // `doggo-stack story`: the commands that work on story files and on a story's local progress (TD-25, TD-46).
 // `new` writes a Draft (S-010). `approve` locks a story's criteria, in a terminal, and `start` records the content it
-// starts from (S-014). `block` records why a story cannot go on, and `unblock`, in a terminal, clears it.
+// starts from (S-014), and with --loop arms a loop on it (S-017). `block` records why a story cannot go on, and
+// `unblock`, in a terminal, clears it.
 // `verify`, `signoff`, `review` and `done` close a story (S-015), in story-close.ts.
 import { gatesHash, readApprovals } from "../../core/approvals.ts";
 import { CONFIG_PATH } from "../../core/bundle.ts";
 import { today } from "../../core/clock.ts";
-import { type Gate, readConfig } from "../../core/config.ts";
+import { type Gate, type RunMode, readConfig } from "../../core/config.ts";
 import { blockerTextProblem, checkpointChange } from "../../core/evidence.ts";
 import { takeFingerprint } from "../../core/fingerprint.ts";
 import { applyTransaction, withProject } from "../../core/fsx.ts";
@@ -18,6 +19,19 @@ import {
   storiesFolder,
   takenNumbers,
 } from "../../core/ledger.ts";
+import {
+  armLoop,
+  describeLoop,
+  goalText,
+  inLoopGoal,
+  LOOP_PATH,
+  type Loop,
+  type LoopGoal,
+  loopChange,
+  PAUSE_COMMAND,
+  readLoop,
+  startIn,
+} from "../../core/loop.ts";
 import {
   type ApprovalCheck,
   checkApproval,
@@ -32,6 +46,7 @@ import {
   staleWhy,
 } from "../../core/story.ts";
 import { EXIT, type Io, saidYes, UsageError } from "../io.ts";
+import { runGoesOn } from "./loop.ts";
 import { isExpected, needsPerson, projectRoot, reportRecovery } from "./shared.ts";
 import { storyDone, storyReview, storySignoff, storyVerify } from "./story-close.ts";
 import { blockedWhy, requireApproval, storyArgs } from "./story-shared.ts";
@@ -223,21 +238,70 @@ function storyApprove(args: string[], io: Io): number {
 
 // ---------------------------------------------------------------- start
 
+const FEATURE = /^[a-z0-9]+(?:-[a-z0-9]+)*$/;
+
+// What `--loop`, `--mode` and `--feature` ask for, or null without `--loop`.
+function loopArgs(values: Map<string, string[]>, flags: Set<string>): { mode?: RunMode; feature?: string } | null {
+  const mode = values.get("--mode")?.[0];
+  const feature = values.get("--feature")?.[0];
+  if (!flags.has("--loop")) {
+    if (mode !== undefined || feature !== undefined)
+      throw new UsageError("doggo-stack story start: --mode and --feature arm a loop, and are given with --loop.");
+    return null;
+  }
+  if (mode !== undefined && mode !== "hitl" && mode !== "unattended")
+    throw new UsageError(`doggo-stack story start: --mode is hitl or unattended, and was given "${mode}".`);
+  if (feature !== undefined && !FEATURE.test(feature))
+    throw new UsageError(
+      `doggo-stack story start: "${feature}" is not a feature name: lower case letters, digits and dashes.`,
+    );
+  return { ...(mode ? { mode: mode as RunMode } : {}), ...(feature ? { feature } : {}) };
+}
+
 // Records the start of an approved story: the fingerprint, the hash of every file, and its phase (TD-36, TD-37).
 // What was there at the start is what Done later compares against, so a start is never recorded twice.
+// With `--loop` it arms a loop on the story too (S-017). While a loop is armed, the story it starts must be part of
+// the loop's goal, and the run moves on to it.
 function storyStart(args: string[], io: Io): number {
-  const { id } = storyArgs("start", args);
+  const { id, values, flags } = storyArgs("start", args, { options: ["--mode", "--feature"], flags: ["--loop"] });
+  const arming = loopArgs(values, flags);
   const root = projectRoot(io, "story start");
   if (!root) return EXIT.failed;
   return withProject(root, "story start", (recovered) => {
     reportRecovery(io, recovered);
+    const config = readConfig(root);
+    const armed = arming ? noLoopYet(root) : runGoesOn(root, "story start");
     const { story } = findStory(root, id);
-    requireApproval(story, gatesHash(readConfig(root).gates));
+    requireApproval(story, gatesHash(config.gates));
     const checkpoint = checkpointOf(root, id);
     if (checkpoint.blocked) throw new LedgerError(blockedWhy(id, checkpoint));
+    let goal: LoopGoal | null = null;
+    if (arming) {
+      goal = arming.feature ? { kind: "feature", feature: arming.feature } : { kind: "story", story: id };
+      if (!inLoopGoal(goal, story))
+        throw new LedgerError(
+          `${id} is not part of the feature ${arming.feature}, so a loop with that goal cannot start on it.`,
+        );
+    } else if (armed && !inLoopGoal(armed.goal, story))
+      throw new LedgerError(
+        `a loop is armed with the goal ${goalText(armed.goal)}, and ${id} is not part of it. ` +
+          `Disarm the loop with "${PAUSE_COMMAND}" first, or start a story of its goal.`,
+      );
     const started = startedStory(root);
+    const at = new Date().toISOString();
     if (started?.story.id === id && checkpoint.start) {
-      io.out(`${id} is started already, since ${checkpoint.start.at}. Nothing was changed.`);
+      if (!arming && (!armed || armed.story === id)) {
+        io.out(`${id} is started already, since ${checkpoint.start.at}. Nothing was changed.`);
+        return EXIT.ok;
+      }
+      // Arming on a story that is started already, or a loop that moves on to it: its part of the run begins now.
+      const now = takeFingerprint(root);
+      const run = arming
+        ? armLoop(arming.mode ?? config.loop.mode, goal as LoopGoal, id, now.files, at)
+        : startIn(armed as Loop, id, now.files);
+      applyTransaction(root, "story start", { writes: [loopChange(run), now.cache] });
+      io.out(`${id} is started already, since ${checkpoint.start.at}, and its start is kept.`);
+      io.out(arming ? armedLine(run) : `The loop moves on to ${id}.`);
       return EXIT.ok;
     }
     if (started)
@@ -245,14 +309,22 @@ function storyStart(args: string[], io: Io): number {
         `${started.story.id} is started, and one story is worked on at a time. Take it to Done before starting ${id}.`,
       );
     const now = takeFingerprint(root);
-    const start = { fingerprint: now.fingerprint, files: now.files, at: new Date().toISOString() };
+    const start = { fingerprint: now.fingerprint, files: now.files, at };
+    const run = arming
+      ? armLoop(arming.mode ?? config.loop.mode, goal as LoopGoal, id, now.files, at)
+      : armed && startIn(armed, id, now.files);
     applyTransaction(root, "story start", {
-      writes: [checkpointChange({ ...checkpoint, phase: "start", start }), now.cache],
+      writes: [
+        checkpointChange({ ...checkpoint, phase: "start", start }),
+        now.cache,
+        ...(run ? [loopChange(run)] : []),
+      ],
     });
     const count = now.files.size === 1 ? "1 file" : `${now.files.size} files`;
     io.out(
       `Started ${id}. The content of the project's ${count} is recorded, so that Done can tell what the story changed.`,
     );
+    if (run) io.out(arming ? armedLine(run) : `The loop moves on to ${id}.`);
     io.out(
       story.type === "feature" || story.type === "fix"
         ? `Next: write its tests, name them in its "tests" field, and run "doggo-stack gate --red" to see them fail before the code is written.`
@@ -261,6 +333,26 @@ function storyStart(args: string[], io: Io): number {
     return EXIT.ok;
   });
 }
+
+// Refuses a second loop in the same working tree, naming the first (TD-35 item 1).
+function noLoopYet(root: string): null {
+  const read = readLoop(root);
+  if (read.state === "armed")
+    throw new LedgerError(
+      `a loop is armed already in this working tree, ${describeLoop(read.loop)}. One loop runs at a time. ` +
+        `Disarm it with "${PAUSE_COMMAND}" first.`,
+    );
+  if (read.state === "unreadable")
+    throw new LedgerError(
+      `the loop's record, ${LOOP_PATH}, is here and cannot be read (${read.why}). ` +
+        `Remove it with "${PAUSE_COMMAND}" first.`,
+    );
+  return null;
+}
+
+const armedLine = (run: Loop) =>
+  `Armed a loop in ${run.mode} mode, with the goal ${goalText(run.goal)}. Its limits are counted from now. ` +
+  `Disarm it with "${PAUSE_COMMAND}".`;
 
 // ---------------------------------------------------------------- block and unblock
 

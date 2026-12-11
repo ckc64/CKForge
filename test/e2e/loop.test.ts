@@ -1,0 +1,278 @@
+// S-017: `story start --loop` arms a loop with its mode and its goal, `loop pause` disarms it, one loop runs at a time,
+// a run ends after as many stories as it may close, and uninstall refuses while a loop is armed. The limits that end
+// or block a run are in limits.test.ts.
+import assert from "node:assert/strict";
+import { existsSync, rmSync } from "node:fs";
+import { join } from "node:path";
+import { test } from "node:test";
+import { checkpointPath } from "../../src/core/evidence.ts";
+import { LOOP_PATH } from "../../src/core/loop.ts";
+import { runCli } from "../helpers/cli.ts";
+import { writeFiles } from "../helpers/fixtures.ts";
+import { gateCli } from "../helpers/gates.ts";
+import { arm, loopFile, loopProject, nextJson, ok, pause, says } from "../helpers/loop.ts";
+import { firstDifference, snapshot } from "../helpers/snapshot.ts";
+import { checkpointFile } from "../helpers/stories.ts";
+
+// A chore taken to Done the way the agent would: the gate, the test named for its criterion, a clean review.
+function close(root: string, id: string) {
+  writeFiles(root, { [`test/${id}.test.js`]: "// it works\n" });
+  ok(gateCli(root));
+  ok(runCli(root, ["story", "verify", id, `AC-1=test/${id}.test.js`]));
+  ok(runCli(root, ["story", "review", id, "--clean"]));
+  return runCli(root, ["story", "done", id]);
+}
+
+const testsOf = (id: string) => ({ id, fields: [`tests: [test/${id}.test.js]`, "feature: auth"] });
+
+test("AC-1: story start --loop arms a loop in hitl mode with the story as its goal, and loop pause disarms it", async (t) => {
+  const root = await loopProject(t);
+  const armed = ok(arm(root));
+  assert.match(armed.stdout, /^Started S-001\./);
+  assert.match(armed.stdout, /Armed a loop in hitl mode, with the goal the story S-001\./);
+  assert.match(armed.stdout, /Disarm it with "doggo-stack loop pause"\./);
+  const record = loopFile(root) as Record<string, unknown>;
+  assert.equal(record.mode, "hitl");
+  assert.deepEqual(record.goal, { kind: "story", story: "S-001" });
+  assert.equal(record.story, "S-001");
+  assert.equal(record.gateRuns, 0);
+  assert.equal(record.ended, null);
+  assert.ok(Date.now() - Date.parse(record.armedAt as string) < 60_000);
+  // The start is recorded as always, and the loop's base is the content the start saw.
+  const checkpoint = checkpointFile(root) as { start: { files: Record<string, string> } };
+  assert.deepEqual(record.base, checkpoint.start.files);
+
+  // next works towards the loop's goal, in its mode.
+  const next = nextJson(root);
+  assert.equal(next.mode, "hitl");
+  assert.deepEqual(next.goal, { kind: "story", name: "S-001" });
+
+  const paused = ok(pause(root));
+  assert.match(
+    paused.stdout,
+    /^Disarmed the loop armed at \S+ in hitl mode, with the goal the story S-001, on S-001\./,
+  );
+  assert.match(paused.stdout, /It ran for 0 minutes, and closed no story\./);
+  assert.match(paused.stdout, /It had reached no limit\./);
+  assert.equal(existsSync(join(root, LOOP_PATH)), false);
+  // The story stays started: pausing changes only the loop.
+  assert.deepEqual(checkpointFile(root), checkpoint);
+  assert.deepEqual(nextJson(root).goal, { kind: "project", name: null });
+
+  const again = ok(pause(root));
+  assert.equal(again.stdout, "No loop is armed. Nothing to do.\n");
+});
+
+test("AC-1: the mode and the goal can be given, the config's loop.mode is the default, and next can override both", async (t) => {
+  const root = await loopProject(t, {
+    loop: { mode: "unattended" },
+    stories: [{ fields: ["tests: []", "feature: auth"] }, { id: "S-002", fields: ["tests: []", "feature: auth"] }],
+  });
+  ok(arm(root));
+  assert.equal(loopFile(root)?.mode, "unattended");
+  ok(pause(root));
+
+  const armed = ok(arm(root, "S-001", "--mode", "hitl", "--feature=auth"));
+  assert.match(armed.stdout, /S-001 is started already, since \S+, and its start is kept\./);
+  assert.match(armed.stdout, /Armed a loop in hitl mode, with the goal every story of the feature auth\./);
+  assert.deepEqual(loopFile(root)?.goal, { kind: "feature", feature: "auth" });
+  const next = nextJson(root);
+  assert.equal(next.mode, "hitl");
+  assert.deepEqual(next.goal, { kind: "feature", name: "auth" });
+  const overridden = nextJson(root, "--mode", "unattended", "--story", "S-002");
+  assert.equal(overridden.mode, "unattended");
+  assert.deepEqual(overridden.goal, { kind: "story", name: "S-002" });
+});
+
+test("AC-1: a second loop in the same working tree is refused, naming the first, and nothing changes", async (t) => {
+  const root = await loopProject(t, { stories: [{}, { id: "S-002" }] });
+  ok(arm(root, "S-001", "--mode", "unattended"));
+  const before = snapshot(root);
+  for (const id of ["S-001", "S-002"]) {
+    const second = arm(root, id);
+    assert.equal(second.status, 1);
+    assert.match(
+      second.stderr,
+      /^doggo-stack story start: a loop is armed already in this working tree, armed at \S+ in unattended mode, with the goal the story S-001, on S-001\. One loop runs at a time\. Disarm it with "doggo-stack loop pause" first\.\n$/,
+    );
+  }
+  assert.equal(firstDifference(before, snapshot(root)), null);
+});
+
+test("AC-1: arming on a story that is started already keeps its start, and its part of the run begins then", async (t) => {
+  const root = await loopProject(t);
+  ok(runCli(root, ["story", "start", "S-001"]));
+  const checkpoint = checkpointFile(root);
+  writeFiles(root, { "src/early.js": "// written before the loop\n" });
+  ok(arm(root));
+  assert.deepEqual(checkpointFile(root), checkpoint);
+  // The file written before the loop is in its base, so it is not counted as changed by the run.
+  assert.ok(Object.hasOwn(loopFile(root)?.base as object, "src/early.js"));
+  // A plain start while the loop is on the story changes nothing.
+  const before = snapshot(root);
+  assert.match(ok(runCli(root, ["story", "start", "S-001"])).stdout, /Nothing was changed\./);
+  assert.equal(firstDifference(before, snapshot(root)), null);
+});
+
+test("AC-1: while a loop is armed, a story outside its goal does not start, and one inside it moves the run on", async (t) => {
+  const root = await loopProject(t, {
+    loop: { maxStoriesPerRun: 5 },
+    stories: [testsOf("S-001"), testsOf("S-002"), { id: "S-003", fields: ["tests: []", "feature: billing"] }],
+  });
+  ok(arm(root, "S-001", "--feature", "auth"));
+  says(root, "lint", "fail: once");
+  assert.equal(gateCli(root).status, 1);
+  says(root, "lint", "ok");
+  const done = close(root, "S-001");
+  assert.equal(done.status, 0, done.stderr);
+  const between = loopFile(root) as Record<string, unknown>;
+  assert.deepEqual(between.done, ["S-001"]);
+  assert.equal(between.base, null);
+  assert.equal(between.ended, null);
+  assert.equal(nextJson(root).action, "start");
+
+  const outside = runCli(root, ["story", "start", "S-003"]);
+  assert.equal(outside.status, 1);
+  assert.match(
+    outside.stderr,
+    /a loop is armed with the goal every story of the feature auth, and S-003 is not part of it\. Disarm the loop with "doggo-stack loop pause" first, or start a story of its goal\./,
+  );
+  assert.equal(checkpointFile(root, "S-003"), null);
+
+  const moved = ok(runCli(root, ["story", "start", "S-002"]));
+  assert.match(moved.stdout, /The loop moves on to S-002\./);
+  const record = loopFile(root) as Record<string, unknown>;
+  assert.equal(record.story, "S-002");
+  // What the run counts for a story starts again with the next story.
+  assert.equal(record.gateRuns, 0);
+  assert.deepEqual(record.failing, {});
+  assert.equal(record.lastFailure, null);
+  assert.deepEqual(record.base, (checkpointFile(root, "S-002") as { start: { files: unknown } }).start.files);
+});
+
+test("AC-5: the run ends after loop.maxStoriesPerRun stories are Done, and next says stop", async (t) => {
+  const root = await loopProject(t, {
+    loop: { maxStoriesPerRun: 2 },
+    stories: [testsOf("S-001"), testsOf("S-002"), testsOf("S-003")],
+  });
+  ok(arm(root, "S-001", "--feature", "auth"));
+  assert.equal(close(root, "S-001").status, 0);
+  assert.equal(nextJson(root).action, "start");
+  ok(runCli(root, ["story", "start", "S-002"]));
+  const second = close(root, "S-002");
+  assert.equal(second.status, 0, second.stderr);
+  assert.match(
+    second.stdout,
+    /A limit of the loop was reached\. 2 stories are Done in this run \(S-001, S-002\), and loop\.maxStoriesPerRun is 2\. The run has ended\./,
+  );
+  assert.deepEqual((loopFile(root) as { ended: { why: string } }).ended.why, "stories");
+
+  const stop = nextJson(root);
+  assert.equal(stop.action, "stop");
+  assert.equal(stop.who, "agent");
+  assert.equal(stop.command, "doggo-stack loop pause");
+  assert.match(stop.reason as string, /2 stories are Done in this run/);
+  // A stopped run starts nothing more, and no story is blocked: the run did what it was armed for.
+  const third = runCli(root, ["story", "start", "S-003"]);
+  assert.equal(third.status, 1);
+  assert.match(third.stderr, /the loop's run has ended\. 2 stories are Done in this run/);
+  assert.equal(checkpointFile(root, "S-003"), null);
+
+  const paused = ok(pause(root));
+  assert.match(paused.stdout, /closed S-001, S-002\./);
+  assert.match(paused.stdout, /It ended at a limit\. 2 stories are Done in this run/);
+  assert.doesNotMatch(paused.stdout, /blocked/);
+  assert.equal(nextJson(root).action, "start");
+});
+
+test("AC-5: with one story as the goal, Done ends the run with the goal met, and next says finished", async (t) => {
+  const root = await loopProject(t, { loop: { maxStoriesPerRun: 3 }, stories: [testsOf("S-001"), testsOf("S-002")] });
+  ok(arm(root));
+  const done = close(root, "S-001");
+  assert.equal(done.status, 0, done.stderr);
+  assert.match(done.stdout, /The goal is met: the story S-001 is Done\. The run has ended\./);
+  const finished = nextJson(root);
+  assert.equal(finished.action, "finished");
+  assert.equal(finished.command, "doggo-stack loop pause");
+  assert.match(ok(pause(root)).stdout, /It ended with its goal met: the story S-001\./);
+});
+
+test("AC-6: uninstall refuses while a loop is armed, says how to disarm it, and removes nothing", async (t) => {
+  const root = await loopProject(t);
+  ok(arm(root));
+  const before = snapshot(root);
+  const refused = runCli(root, ["uninstall", "--yes"]);
+  assert.equal(refused.status, 1);
+  assert.match(
+    refused.stderr,
+    /^doggo-stack uninstall: a loop is armed in this project, armed at \S+ in hitl mode, with the goal the story S-001, on S-001\. Nothing was removed\. Disarm it with "doggo-stack loop pause", then run "doggo-stack uninstall" again\.\n$/,
+  );
+  assert.equal(firstDifference(before, snapshot(root)), null);
+
+  // A record that cannot be read is refused the same way, since it may be a run in progress.
+  writeFiles(root, { [LOOP_PATH]: "{ not json" });
+  const unreadable = runCli(root, ["uninstall", "--yes"]);
+  assert.equal(unreadable.status, 1);
+  assert.match(unreadable.stderr, /the loop's record, \.doggo-stack\/local\/loop\.json, is here and cannot be read/);
+  assert.match(ok(pause(root)).stdout, /could not be read \(it is not valid JSON\), and was removed/);
+  assert.match(ok(runCli(root, ["uninstall", "--yes"])).stdout, /DOGGO Stack was taken out of this project\./);
+});
+
+test("AC-1: a loop's record that cannot be read is for a person, and nothing works the story until it is removed", async (t) => {
+  const root = await loopProject(t);
+  ok(arm(root));
+  writeFiles(root, { [LOOP_PATH]: `${JSON.stringify({ schema: 1, mode: "hitl" })}\n` });
+  const next = nextJson(root);
+  assert.equal(next.action, "repair");
+  assert.equal(next.command, "doggo-stack loop pause");
+  assert.match(next.reason as string, /cannot be read \(it has no "goal"\)/);
+  const gate = gateCli(root);
+  assert.equal(gate.status, 1);
+  assert.match(gate.stderr, /its limits cannot be counted\. Remove it with "doggo-stack loop pause"/);
+  const second = arm(root);
+  assert.equal(second.status, 1);
+  assert.match(second.stderr, /is here and cannot be read/);
+});
+
+test("AC-1: the loop's options are refused where they do not belong", async (t) => {
+  const root = await loopProject(t, { stories: [{ fields: ["tests: []", "feature: auth"] }] });
+  const cases: [string[], RegExp][] = [
+    [["--mode", "hitl"], /--mode and --feature arm a loop, and are given with --loop\./],
+    [["--feature", "auth"], /--mode and --feature arm a loop, and are given with --loop\./],
+    [["--loop", "--mode", "yolo"], /--mode is hitl or unattended, and was given "yolo"\./],
+    [["--loop", "--feature", "Auth"], /"Auth" is not a feature name/],
+    [["--loop=yes"], /--loop takes no value\./],
+  ];
+  for (const [options, message] of cases) {
+    const result = runCli(root, ["story", "start", "S-001", ...options]);
+    assert.equal(result.status, 2, options.join(" "));
+    assert.match(result.stderr, message);
+  }
+  const other = arm(root, "S-001", "--feature", "billing");
+  assert.equal(other.status, 1);
+  assert.match(other.stderr, /S-001 is not part of the feature billing/);
+  assert.equal(checkpointFile(root), null);
+  const loop = runCli(root, ["loop"]);
+  assert.equal(loop.status, 2);
+  assert.match(loop.stderr, /doggo-stack loop: say what to do\. It takes: pause\./);
+  assert.match(runCli(root, ["loop", "stop"]).stderr, /unknown subcommand "stop"\. It takes: pause\./);
+  assert.match(runCli(root, ["loop", "pause", "--now"]).stderr, /unknown option/);
+});
+
+test("AC-1: a run that moves on to a story without Done, as after a damaged checkpoint is deleted, counts afresh", async (t) => {
+  const root = await loopProject(t, {
+    stories: [{ fields: ["tests: []", "feature: auth"] }, { id: "S-002", fields: ["tests: []", "feature: auth"] }],
+  });
+  ok(arm(root, "S-001", "--feature", "auth"));
+  says(root, "lint", "fail: once");
+  assert.equal(gateCli(root).status, 1);
+  assert.deepEqual(loopFile(root)?.failing, { lint: 1 });
+  // A person deletes S-001's checkpoint, as the CLI says to when one cannot be read, and the run moves on.
+  rmSync(join(root, checkpointPath("S-001")));
+  ok(runCli(root, ["story", "start", "S-002"]));
+  const record = loopFile(root) as Record<string, unknown>;
+  assert.equal(record.story, "S-002");
+  assert.equal(record.gateRuns, 0);
+  assert.deepEqual(record.failing, {});
+  assert.equal(record.lastFailure, null);
+});
