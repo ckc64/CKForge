@@ -40,6 +40,21 @@ export function expectedAdditions(before: Snapshot): string[] {
 }
 
 export const read = (root: string, path: string) => readFileSync(join(root, path), "utf8");
+
+// The file as it was before DOGGO Stack's entries went in: each recorded part's text swapped back for what it
+// replaced, the last added first, since each was added to the file as it stood then. Each text must be there once.
+export function withoutParts(text: string, parts: { id: string; text: string; replaced: string }[]): string {
+  let rest = text;
+  for (const part of [...parts].reverse()) {
+    const times = rest.split(part.text).length - 1;
+    if (times !== 1) throw new Error(`the text of ${part.id} is there ${times} times`);
+    rest = rest.replace(part.text, () => part.replaced);
+  }
+  return rest;
+}
+
+// Where the runtime's path appears in the settings: the two hook entries and the rule that allows it (S-029).
+export const RUNTIME_IN_SETTINGS = 3;
 export const readManifestFile = (root: string) => JSON.parse(read(root, MANIFEST)) as Manifest;
 
 // A fixture with DOGGO Stack installed in it.

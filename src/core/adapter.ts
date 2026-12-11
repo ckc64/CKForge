@@ -4,8 +4,10 @@
 // into a plan of file operations, and translates the agent's hook names into neutral events.
 // It never writes, records or removes anything. Core applies the plan, records it and reverses it,
 // so install and uninstall behave the same for every agent.
+import type { ToolCall, Verdict } from "./guard.ts";
 import type { FileClass } from "./manifest.ts";
 import type { MergeOp } from "./merge.ts";
+import type { Permissions } from "./policy.ts";
 
 // The events core knows about. Each adapter maps them to its agent's own names.
 export type NeutralEvent = "session.start" | "tool.before" | "turn.stop";
@@ -20,6 +22,8 @@ export interface Bundle {
   agents: { name: string; content: string }[];
   // The events DOGGO Stack wants to be called for.
   hooks: NeutralEvent[];
+  // The policy as permission rules, for the agent's own settings (S-029). Null when the policy cannot be known.
+  permissions: Permissions | null;
 }
 
 // One step of a plan. `note` names the thing in a few words ("one hook entry"), and is shown before anything is written.
@@ -51,4 +55,8 @@ export interface Adapter {
   capabilities(): Capability[];
   render(bundle: Bundle): FileOp[];
   translate(agentEvent: string): NeutralEvent | null;
+  // The tool call in what the agent passes its hook before tool use. Null for a call the guard does not judge.
+  toolCall(input: Record<string, unknown>): ToolCall | null;
+  // What that hook prints to give the agent the guard's verdict.
+  answer(verdict: Verdict): string;
 }

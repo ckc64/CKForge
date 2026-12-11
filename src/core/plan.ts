@@ -15,7 +15,7 @@ import {
   newManifest,
   serializeManifest,
 } from "./manifest.ts";
-import { merge, unmerge } from "./merge.ts";
+import { merge, selfMarked, unmerge } from "./merge.ts";
 
 export type Action =
   // The file is not there and will be written.
@@ -39,6 +39,10 @@ export interface PlanItem {
   class: "managed" | "seeded" | "merged";
   adapter: string;
   note: string;
+  // For an entry merged into a file: which entry, since one file can hold many (S-029).
+  part?: string;
+  // True for an entry found in place as the user's own, which is fine as it is.
+  theirs?: true;
 }
 
 export interface Plan {
@@ -127,6 +131,18 @@ export function planInstall(
   // Files that are DOGGO Stack's once the plan is applied: written by it, or found holding exactly what it writes.
   const owned = new Set<string>();
 
+  // True when a file, as found, holds an entry that only DOGGO Stack writes: one with a marker of its own.
+  const signed = (text: string | null, path: string) =>
+    text !== null &&
+    ops.some(
+      (other) =>
+        other.kind === "merge" &&
+        other.path === path &&
+        other.op.format === "json-array-entry" &&
+        !selfMarked(other.op) &&
+        text.includes(other.op.marker),
+    );
+
   const targets = new Map<string, Target>();
   interface Draft {
     path: string;
@@ -201,8 +217,16 @@ export function planInstall(
     }
 
     // An entry merged into a file that belongs to the user.
-    const item = (action: Action, note: string) =>
-      items.push({ action, path: op.path, class: "merged", adapter: op.adapter, note });
+    const item = (action: Action, note: string, theirs = false) =>
+      items.push({
+        action,
+        path: op.path,
+        class: "merged",
+        adapter: op.adapter,
+        note,
+        part: op.id,
+        ...(theirs ? { theirs: true as const } : {}),
+      });
     const target = targets.get(op.path) ?? openTarget(root, op.path);
     targets.set(op.path, target);
     const draft = drafts.get(key) ?? { path: op.path, adapter: op.adapter, parts: [], added: false, adopted: false };
@@ -232,6 +256,11 @@ export function planInstall(
       if (known) {
         keepRecord();
         item("keep", "already in place");
+      } else if (selfMarked(op.op) && (current !== null || !signed(target.original, op.path))) {
+        // An entry that is its own marker, such as a permission rule, is the same text whoever wrote it (S-029). It
+        // is the user's, and stays when DOGGO Stack goes, unless the record is lost and the file still holds an entry
+        // that only DOGGO Stack writes: then DOGGO Stack was here, and it is recognised as DOGGO Stack's (TD-39).
+        item("skip", "already in it, as yours; left as it is", true);
       } else {
         // The entry is there and nothing says what exactly was written. It is recorded by what identifies it.
         draft.parts.push({ id: op.id, op: op.op, text: "", replaced: "", depth: null });

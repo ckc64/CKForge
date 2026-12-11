@@ -20,14 +20,32 @@ const WORDS: Record<Action, string> = {
 const LEGEND: Record<string, string> = {
   managed: "DOGGO Stack's own files. DOGGO Stack updates and removes them, unless you change them.",
   seeded: "Created once, then yours. DOGGO Stack does not touch them again.",
-  merged: "Your own file. DOGGO Stack adds one marked entry and leaves the rest as it is.",
+  merged: "Your own file. DOGGO Stack adds its own entries and leaves the rest as it is.",
 };
+
+// Items that say the same of the same file, one after another, shown once with how many they are. The policy's
+// permission rules are many entries in one file, and each would otherwise take a line (S-029).
+export function grouped<T extends { action: string; path: string; class: string; note: string }>(
+  items: T[],
+): { item: T; count: number }[] {
+  const groups: { item: T; count: number }[] = [];
+  for (const item of items) {
+    const last = groups.at(-1);
+    const same = last && (["action", "path", "class", "note"] as const).every((key) => last.item[key] === item[key]);
+    if (last && same) last.count += 1;
+    else groups.push({ item, count: 1 });
+  }
+  return groups;
+}
+
+export const counted = (note: string, count: number) => (count > 1 ? `${note} (${count} entries)` : note);
 
 export function showPlan(io: Io, plan: Plan): void {
   const width = Math.max(...plan.items.map((item) => item.path.length));
   io.out("");
-  for (const item of plan.items) {
-    io.out(`  ${WORDS[item.action].padEnd(7)} ${item.path.padEnd(width)}  ${item.class.padEnd(7)}  ${item.note}`);
+  for (const { item, count } of grouped(plan.items)) {
+    const note = counted(item.note, count);
+    io.out(`  ${WORDS[item.action].padEnd(7)} ${item.path.padEnd(width)}  ${item.class.padEnd(7)}  ${note}`);
   }
   io.out("");
   for (const [name, meaning] of Object.entries(LEGEND)) {

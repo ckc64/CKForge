@@ -106,7 +106,10 @@ test("a hook entry the user changed is not taken for ours when the record is gon
   assert.equal(repair.status, 1, "a changed entry is a finding, not a healthy install");
   assert.match(repair.stdout, /\.claude\/settings\.json was left out: DOGGO Stack's entry in it was changed/);
   assert.equal(runCli(root, ["uninstall", "--yes"]).status, 0);
-  assert.equal(read(root, SETTINGS), changed);
+  // The changed entry stays. DOGGO Stack's other entries in the file, the guard and the rules, go (S-029).
+  const after = read(root, SETTINGS);
+  assert.match(after, /hook claude-code SessionStart --mine/);
+  assert.doesNotMatch(after, /hook claude-code PreToolUse|Bash\(gh pr merge/);
 });
 
 test("a file that was missing when the manifest was rebuilt is reported, and init adds it", (t) => {

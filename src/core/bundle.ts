@@ -1,5 +1,6 @@
 // What an install consists of: the content bundle handed to adapters, and the files core itself owns.
 import type { Adapter, Bundle, FileOp, TaggedOp } from "./adapter.ts";
+import { type Policy, permissionsOf } from "./policy.ts";
 
 // The adapter id recorded for what core installs itself.
 export const CORE = "core";
@@ -24,7 +25,14 @@ const MEMORY_NOTES: Record<string, string> = {
 // Sorts shipped content into rules, skills and subagents. Keys look like "rules/<name>.md", "skills/<name>/<file>"
 // and "agents/<name>.md". The memory templates are core's, and seeded by `memoryOps`.
 export function buildBundle(content: Record<string, string>): Bundle {
-  const bundle: Bundle = { runtime: RUNTIME_PATH, rules: [], skills: [], agents: [], hooks: ["session.start"] };
+  const bundle: Bundle = {
+    runtime: RUNTIME_PATH,
+    rules: [],
+    skills: [],
+    agents: [],
+    hooks: ["session.start", "tool.before"],
+    permissions: null,
+  };
   for (const key of Object.keys(content).sort()) {
     const text = content[key] ?? "";
     const [kind, name = "", ...rest] = key.split("/");
@@ -80,15 +88,17 @@ export function memoryOps(content: Record<string, string>, workspace: string): F
 }
 
 // Everything this version installs, in the order it is shown: core's own files first, then each adapter's. The memory
-// files go in `workspace`, and none are planned when it is null, as when a config is there that cannot be read.
+// files go in `workspace`, and the policy's permission rules come from `policy`. Neither is planned when it is null,
+// as when a config is there that cannot be read.
 export function desiredOps(
   adapters: Adapter[],
   content: Record<string, string>,
   runtime: Uint8Array,
   config: string = CONFIG_SEED,
   workspace: string | null = null,
+  policy: Policy | null = null,
 ): TaggedOp[] {
-  const bundle = buildBundle(content);
+  const bundle = { ...buildBundle(content), permissions: policy ? permissionsOf(policy, RUNTIME_PATH) : null };
   return [
     ...coreOps(runtime, config).map((op) => ({ ...op, adapter: CORE })),
     ...(workspace === null ? [] : memoryOps(content, workspace)).map((op) => ({ ...op, adapter: CORE })),

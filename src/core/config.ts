@@ -7,6 +7,7 @@ import { join } from "node:path";
 import { CONFIG_PATH, MEMORY_FILES } from "./bundle.ts";
 import { pathProblem, readProjectFile, UnsafePathError } from "./fsx.ts";
 import { globProblem } from "./glob.ts";
+import { POLICY_DEFAULTS, type Policy, RULE_IDS, type RuleId } from "./policy.ts";
 
 export const CONFIG_SCHEMA = 1;
 export const DEFAULT_WORKSPACE = "docs";
@@ -52,6 +53,8 @@ export interface Config {
     sensitive: string[];
   };
   loop: LoopSettings;
+  // What the agent may never do, what needs a person's approval, and what is authorised standing (S-029).
+  policy: Policy;
 }
 
 // Which files are tests, when the config does not say. Wide on purpose: a test left out could be weakened unseen.
@@ -251,6 +254,39 @@ function readLoop(value: unknown, bad: Bad): LoopSettings {
   return result;
 }
 
+// The policy. A class that is left out keeps its defaults, less any rule the other class holds, so moving one rule
+// takes one change. A rule in both classes is refused.
+function readPolicy(value: unknown, bad: Bad): Policy {
+  if (value !== undefined && !isObject(value))
+    bad("policy", `must be a set of settings: never, approval and standing. It is ${describe(value)}.`);
+  const policy = (value ?? {}) as Record<string, unknown>;
+  onlyKnown(policy, ["never", "approval", "standing"], "policy", bad);
+  const list = (field: "never" | "approval"): RuleId[] | null => {
+    const items = policy[field];
+    if (items === undefined) return null;
+    if (!Array.isArray(items))
+      bad(`policy.${field}`, `must be a list of rules, such as ["force-push"]. It is ${describe(items)}.`);
+    for (const item of items as unknown[])
+      if (typeof item !== "string" || !(RULE_IDS as readonly string[]).includes(item))
+        bad(`policy.${field}`, `holds ${describe(item)}, which is not a rule. The rules are: ${RULE_IDS.join(", ")}.`);
+    return [...new Set(items as RuleId[])];
+  };
+  const listedNever = list("never");
+  const listedApproval = list("approval");
+  const never = listedNever ?? POLICY_DEFAULTS.never.filter((id) => !(listedApproval ?? []).includes(id));
+  const approval = listedApproval ?? POLICY_DEFAULTS.approval.filter((id) => !never.includes(id));
+  const both = never.find((id) => approval.includes(id));
+  if (both) bad("policy", `has "${both}" in both never and approval. Put each rule in one of them.`);
+  const standing = policy.standing;
+  if (standing !== undefined && !isObject(standing))
+    bad("policy.standing", `must be a set of settings: commit. It is ${describe(standing)}.`);
+  const granted = (standing ?? {}) as Record<string, unknown>;
+  onlyKnown(granted, ["commit"], "policy.standing", bad);
+  if (granted.commit !== undefined && typeof granted.commit !== "boolean")
+    bad("policy.standing.commit", `must be true or false. It is ${describe(granted.commit)}.`);
+  return { never, approval, standing: { commit: granted.commit === true } };
+}
+
 // Reads the text of a config file. Throws ConfigError, naming the setting and what is wrong.
 export function parseConfig(text: string): Config {
   let data: unknown;
@@ -269,8 +305,13 @@ export function parseConfig(text: string): Config {
       `${CONFIG_PATH} was written for a newer DOGGO Stack: its schema is ${schema}, and this one reads ${CONFIG_SCHEMA}. Use the newer version here.`,
     );
   if (schema !== CONFIG_SCHEMA) bad("schema", `must be ${CONFIG_SCHEMA}. It is ${describe(schema)}.`);
-  onlyKnown(data, ["schema", "gates", "paths", "loop"], "", bad);
-  return { gates: readGates(data.gates, bad), paths: readPaths(data.paths, bad), loop: readLoop(data.loop, bad) };
+  onlyKnown(data, ["schema", "gates", "paths", "loop", "policy"], "", bad);
+  return {
+    gates: readGates(data.gates, bad),
+    paths: readPaths(data.paths, bad),
+    loop: readLoop(data.loop, bad),
+    policy: readPolicy(data.policy, bad),
+  };
 }
 
 // The project's settings. A project with no config file has the defaults and no gates.
@@ -290,9 +331,10 @@ export interface Proposal {
   workspaceNote: string | null;
 }
 
-// The text of a new config: what was decided for this project. Every other setting has its default.
+// The text of a new config: what was decided for this project, and the policy written out, so that it can be seen
+// and changed. Every other setting has its default.
 export function configSeed(gates: Gate[], workspace: string): string {
-  return `${JSON.stringify({ schema: CONFIG_SCHEMA, gates, paths: { workspace } }, null, 2)}\n`;
+  return `${JSON.stringify({ schema: CONFIG_SCHEMA, gates, paths: { workspace }, policy: POLICY_DEFAULTS }, null, 2)}\n`;
 }
 
 const isObjectJson = (text: string): Record<string, unknown> | null => {
@@ -412,9 +454,19 @@ export function proposeWorkspace(root: string): { workspace: string; note: strin
 // The workspace in force once `init` is done: the one a config already there names, or else the one proposed. Null when
 // a config is there and cannot be read, since where the workspace is cannot then be known.
 export function workspaceInForce(root: string, proposal: Proposal): string | null {
+  return inForce(root, (config) => config.paths.workspace, proposal.workspace);
+}
+
+// The policy in force: the config's own, or the defaults when there is no config yet. Null when a config is there and
+// cannot be read, so no rules are rendered from a policy that cannot be known.
+export function policyInForce(root: string): Policy | null {
+  return inForce(root, (config) => config.policy, POLICY_DEFAULTS);
+}
+
+function inForce<T>(root: string, pick: (config: Config) => T, fallback: T): T | null {
   try {
     const file = readProjectFile(root, CONFIG_PATH);
-    return file ? parseConfig(file.content.toString("utf8")).paths.workspace : proposal.workspace;
+    return file ? pick(parseConfig(file.content.toString("utf8"))) : fallback;
   } catch (error) {
     if (error instanceof ConfigError || error instanceof UnsafePathError) return null;
     throw error;

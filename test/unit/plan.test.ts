@@ -10,6 +10,7 @@ import { buildBundle, coreOps, desiredOps, RUNTIME_PATH } from "../../src/core/b
 import { hashContent } from "../../src/core/hash.ts";
 import type { MergedEntry } from "../../src/core/manifest.ts";
 import { type Plan, planInstall } from "../../src/core/plan.ts";
+import { POLICY_DEFAULTS } from "../../src/core/policy.ts";
 import { type FixtureName, makeRepo, writeFiles } from "../helpers/fixtures.ts";
 import { firstDifference, snapshot } from "../helpers/snapshot.ts";
 
@@ -47,7 +48,7 @@ function installed(name: FixtureName, t: T): { root: string; plan: Plan } {
   return { root, plan };
 }
 
-test("the Claude Code adapter turns the bundle into a plan of three operations and writes nothing", (t) => {
+test("the Claude Code adapter turns the bundle into a plan of operations and writes nothing", (t) => {
   const root = makeRepo("node-agent", t);
   const before = snapshot(root);
   const plan = claudeCode.render(buildBundle(content));
@@ -57,13 +58,18 @@ test("the Claude Code adapter turns the bundle into a plan of three operations a
       ["file", RULE, "managed"],
       ["file", SKILL, "managed"],
       ["merge", SETTINGS, "merged"],
+      ["merge", SETTINGS, "merged"],
     ],
   );
-  const hook = plan.find((op) => op.kind === "merge");
+  const [hook, guard] = plan.filter((op) => op.kind === "merge");
   assert.ok(hook?.kind === "merge" && hook.op.format === "json-array-entry");
   assert.deepEqual(hook.op.pointer, ["hooks", "SessionStart"]);
   assert.equal(hook.op.marker, RUNTIME_PATH, "the entry is recognised by the runtime path in its command");
   assert.ok(JSON.stringify(hook.op.value).includes(RUNTIME_PATH));
+  // The guard is called before the shell and the tools that change files only (S-029).
+  assert.ok(guard?.kind === "merge" && guard.op.format === "json-array-entry");
+  assert.deepEqual(guard.op.pointer, ["hooks", "PreToolUse"]);
+  assert.equal((guard.op.value as { matcher: string }).matcher, "Bash|Edit|Write|MultiEdit|NotebookEdit");
   assert.equal(firstDifference(before, snapshot(root)), null);
 });
 
@@ -92,7 +98,7 @@ test("core adds the runtime, the project config and the ignore block", () => {
 test("every operation says which adapter asked for it", () => {
   assert.deepEqual(
     ops().map((op) => op.adapter),
-    ["core", "core", "core", "claude-code", "claude-code", "claude-code"],
+    ["core", "core", "core", "claude-code", "claude-code", "claude-code", "claude-code"],
   );
 });
 
@@ -110,7 +116,7 @@ test("in an empty repo everything is created, and the plan lists the folders it 
   });
   assert.deepEqual(
     plan.items.map((item) => item.class),
-    ["managed", "seeded", "merged", "managed", "managed", "merged"],
+    ["managed", "seeded", "merged", "managed", "managed", "merged", "merged"],
   );
   assert.deepEqual(written(plan), [RUNTIME_PATH, CONFIG, RULE, SETTINGS, SKILL, ".gitignore"].sort());
   assert.deepEqual(plan.manifest.dirs, [
@@ -194,10 +200,37 @@ test("when the manifest is lost, what is in place is recognised and nothing is a
   assert.equal(settings.created, false);
   assert.deepEqual(
     settings.parts.map((part) => [part.text, part.depth]),
-    [["", null]],
+    [
+      ["", null],
+      ["", null],
+    ],
     "the exact text is no longer known",
   );
   for (const dir of plan.manifest.dirs) assert.ok(again.manifest.dirs.includes(dir), dir);
+});
+
+test("S-029: a permission rule found in place is the user's, unless the record is lost beside DOGGO Stack's own entry", (t) => {
+  const withRules = () => desiredOps([claudeCode], content, runtime, undefined, null, POLICY_DEFAULTS);
+  const merge = "permission:deny:Bash(gh pr merge *)";
+  const itemOf = (plan: Plan) => plan.items.find((item) => item.part === merge);
+
+  // Before any install, a rule the user wrote is theirs: not added twice, and not recorded.
+  const root = makeRepo("node-agent", t);
+  writeFiles(root, { [SETTINGS]: '{ "permissions": { "deny": ["Bash(gh pr merge *)"] } }\n' });
+  const fresh = planInstall(root, withRules(), null);
+  assert.equal(itemOf(fresh)?.action, "skip");
+  assert.equal(itemOf(fresh)?.theirs, true);
+  const parts = (plan: Plan) =>
+    (plan.manifest.entries.find((entry) => entry.path === SETTINGS) as MergedEntry).parts.map((part) => part.id);
+  assert.ok(!parts(fresh).includes(merge));
+
+  // Installed, then the record is lost: DOGGO Stack's hook entry is still there, so the rules are recognised.
+  const lost = makeRepo("node-agent", t);
+  apply(lost, planInstall(lost, withRules(), null));
+  const rebuilt = planInstall(lost, withRules(), null);
+  assert.equal(itemOf(rebuilt)?.action, "adopt");
+  assert.ok(parts(rebuilt).includes(merge));
+  assert.deepEqual(written(rebuilt), [], "nothing is added twice");
 });
 
 test("a managed file the user edited is skipped and stays on record", (t) => {

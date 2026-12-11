@@ -24,6 +24,7 @@ import {
   SETTINGS,
   SKILL,
   SKILLS,
+  withoutParts,
 } from "../helpers/install.ts";
 import { plantLock } from "../helpers/lock.ts";
 import { differences, firstDifference, snapshot } from "../helpers/snapshot.ts";
@@ -50,13 +51,8 @@ for (const name of fixtureNames.filter((fixture) => fixture !== "collision")) {
     for (const [path, original] of Object.entries(originals)) {
       const entry = manifest.entries.find((item) => item.path === path) as MergedEntry;
       assert.equal(entry.created, false);
-      const [part] = entry.parts;
-      assert.ok(part && part.text.length > 0);
-      assert.equal(
-        read(root, path).replace(part.text, () => part.replaced),
-        original,
-        `${path} is otherwise untouched`,
-      );
+      assert.ok(entry.parts.length > 0 && entry.parts.every((part) => part.text.length > 0));
+      assert.equal(withoutParts(read(root, path), entry.parts), original, `${path} is otherwise untouched`);
     }
     assert.ok(!existsSync(join(root, ".doggo-stack/local")), "no lock or journal is left behind");
   });

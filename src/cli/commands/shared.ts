@@ -1,7 +1,7 @@
 // What the commands have in common.
 import { ApprovalsError } from "../../core/approvals.ts";
 import { desiredOps } from "../../core/bundle.ts";
-import { ConfigError, configSeed, type Proposal, propose, workspaceInForce } from "../../core/config.ts";
+import { ConfigError, configSeed, type Proposal, policyInForce, propose, workspaceInForce } from "../../core/config.ts";
 import { loadContent } from "../../core/content.ts";
 import { type Detection, detect, MIN_NODE_MAJOR } from "../../core/detect.ts";
 import { FingerprintError } from "../../core/fingerprint.ts";
@@ -37,8 +37,8 @@ const EXPECTED = [
 ];
 export const isExpected = (error: unknown): error is Error => EXPECTED.some((kind) => error instanceof kind);
 
-// Everything this version installs in this project. The config it would write is made for the project (S-011), and
-// the memory files go in the workspace in force (S-022).
+// Everything this version installs in this project. The config it would write is made for the project (S-011), the
+// memory files go in the workspace in force (S-022), and the permission rules come from the policy in force (S-029).
 export const shippedOps = (root: string, proposal: Proposal = propose(root)) =>
   desiredOps(
     adapters,
@@ -46,6 +46,7 @@ export const shippedOps = (root: string, proposal: Proposal = propose(root)) =>
     runtimeBytes(),
     configSeed(proposal.gates, proposal.workspace),
     workspaceInForce(root, proposal),
+    policyInForce(root),
   );
 
 // Why a command cannot run here at all, or null when it can.

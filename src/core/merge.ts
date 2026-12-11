@@ -49,6 +49,10 @@ const splice = (text: string, offset: number, length: number, content: string) =
   text.slice(0, offset) + content + text.slice(offset + length);
 const occurrences = (text: string, piece: string) => (piece === "" ? 0 : text.split(piece).length - 1);
 
+// True for a JSON entry that is its own marker, such as a permission rule: a plain value that anyone could have
+// written. Found with no record of DOGGO Stack adding it, it cannot be told from the user's own, so it is theirs.
+export const selfMarked = (op: MergeOp) => op.format === "json-array-entry" && op.marker === JSON.stringify(op.value);
+
 export function merge(current: string | null, op: MergeOp): MergeResult {
   return op.format === "block" ? mergeBlock(current, op) : mergeJson(current, op);
 }

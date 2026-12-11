@@ -7,6 +7,7 @@ import { test } from "node:test";
 import { APPROVALS_PATH, approvalsText, gatesHash, parseApprovals } from "../../src/core/approvals.ts";
 import { today } from "../../src/core/clock.ts";
 import { type Gate, readConfig } from "../../src/core/config.ts";
+import { POLICY_DEFAULTS } from "../../src/core/policy.ts";
 import { runCli } from "../helpers/cli.ts";
 import { makeRepo, writeFiles } from "../helpers/fixtures.ts";
 import { CONFIG, installedRepo, read, SKILL } from "../helpers/install.ts";
@@ -42,7 +43,12 @@ test("AC-2: init proposes the lint and test scripts as gates, shows them in the 
 
   const result = runCli(root, ["init", "--yes"]);
   assert.equal(result.status, 0, result.stderr);
-  assert.deepEqual(JSON.parse(read(root, CONFIG)), { schema: 1, gates: PROPOSED, paths: { workspace: "docs" } });
+  assert.deepEqual(JSON.parse(read(root, CONFIG)), {
+    schema: 1,
+    gates: PROPOSED,
+    paths: { workspace: "docs" },
+    policy: POLICY_DEFAULTS,
+  });
   assert.deepEqual(readConfig(root).gates, PROPOSED);
 });
 
