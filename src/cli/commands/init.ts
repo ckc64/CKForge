@@ -11,7 +11,7 @@ import { type Plan, planInstall } from "../../core/plan.ts";
 import { version } from "../../core/version.ts";
 import { adapters } from "../adapters.ts";
 import { EXIT, type Io, parseFlags, saidYes } from "../io.ts";
-import { type GateView, gateView, showGates, showPlan } from "../show.ts";
+import { counted, type GateView, gateView, grouped, showGates, showPlan } from "../show.ts";
 import { cannotRun, reportRecovery, shippedOps } from "./shared.ts";
 
 // Two plans are the same when they would do the same and record the same.
@@ -133,8 +133,8 @@ export function init(args: string[], io: Io): number {
   }
 
   io.out(`Done. DOGGO Stack ${version()} is set up: ${written.length} files written.`);
-  for (const item of plan.items.filter((entry) => entry.action === "skip")) {
-    io.out(`Skipped ${item.path}: ${item.note}.`);
+  for (const { item, count } of grouped(plan.items.filter((entry) => entry.action === "skip"))) {
+    io.out(`Skipped ${item.path}: ${counted(item.note, count)}.`);
   }
   if (approve) io.out("The gates are approved, so stories can be approved against them.");
   else if (approvable(gates))

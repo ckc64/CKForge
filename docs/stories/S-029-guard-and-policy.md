@@ -27,6 +27,7 @@ As a developer I want risky commands to need my say, and DOGGO Stack's records o
 - Milestone M3a. Covers exit criterion 4 and part of 6.
 - TD-13, TD-15, TD-02, FR-601 to FR-605, and trust layers T7 and T9. The standing authorisation `commit` is in the policy and off. What it lets an unattended run do comes in M3b.
 - Whether the guard refuses an agent's `loop pause`, or a second arming, was left for M3a. It is settled as an M3b matter in TD-49 item 7.
+- Built on 2026-12-11. What was settled while building it is in TD-50 items 34 to 43. The rules are named in the config's `policy`, and the agent's own rules are rendered from it. Whether a guard decision of ask, beside a native ask rule, prompts once is seen in S-033.
 
 <!-- doggo-stack:record:start -->
 <!-- written by the CLI at Done. Do not edit. -->

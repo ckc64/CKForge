@@ -1,11 +1,18 @@
 // `doggo-stack hook <agent> <event>`: what the hook entries that DOGGO Stack installs call.
 // Hooks fail open (TD-02): whatever happens here, the agent's session goes on. So this never fails and never throws.
 // The one exception is the reviewer's guard, below.
-import { readFileSync } from "node:fs";
+import { existsSync, readFileSync } from "node:fs";
+import { dirname, join } from "node:path";
+import type { Adapter } from "../../core/adapter.ts";
+import { DEFAULT_WORKSPACE, readConfig } from "../../core/config.ts";
 import { detect } from "../../core/detect.ts";
 import { applyTransaction, LockHeldError, pendingRecovery, readProjectFile, withProject } from "../../core/fsx.ts";
 import { estimateTokens } from "../../core/gates.ts";
+import { type GuardContext, judge } from "../../core/guard.ts";
 import { HANDOFF_PATH } from "../../core/handoff.ts";
+import { readLoop } from "../../core/loop.ts";
+import { MANIFEST_PATH } from "../../core/manifest.ts";
+import { POLICY_DEFAULTS } from "../../core/policy.ts";
 import { adapters } from "../adapters.ts";
 import { EXIT, type Io } from "../io.ts";
 import { BRIEF_TOKENS, briefText, projectBoard } from "./status.ts";
@@ -88,13 +95,51 @@ function sessionStart(io: Io): string[] {
   return note ? [...lines, "", note] : lines;
 }
 
+// The project DOGGO Stack is set up in: the nearest folder up from here that holds its manifest. Unlike `detect`,
+// this asks git nothing, since the guard runs before every shell command and every edit.
+function installedRoot(from: string): string | null {
+  for (let dir = from; ; dir = dirname(dir)) {
+    if (existsSync(join(dir, MANIFEST_PATH))) return dir;
+    if (dirname(dir) === dir) return null;
+  }
+}
+
+// The guard (S-029): a verdict on the tool call, or nothing when it has no objection. It never rewrites the call.
+function toolBefore(adapter: Adapter, io: Io): string[] {
+  const call = adapter.toolCall(eventInput());
+  const root = call ? installedRoot(io.cwd) : null;
+  if (!call || !root) return [];
+  let policy = POLICY_DEFAULTS;
+  let workspace = DEFAULT_WORKSPACE;
+  try {
+    const config = readConfig(root);
+    policy = config.policy;
+    workspace = config.paths.workspace;
+  } catch {
+    // A config that cannot be read leaves the defaults in force. Every command that needs it says what is wrong.
+  }
+  const loop = readLoop(root);
+  const context: GuardContext = {
+    root,
+    policy,
+    workspace,
+    settings: adapter.settings,
+    mode: loop.state === "armed" ? loop.loop.mode : loop.state === "none" ? "hitl" : "unknown",
+    story: loop.state === "armed" ? loop.loop.story : null,
+  };
+  const verdict = judge(call, context);
+  return verdict ? [adapter.answer(verdict)] : [];
+}
+
 export function hook(args: string[], io: Io): number {
   const [agent = "", agentEvent = "", role = ""] = args;
   if (role === "reviewer") return reviewerGuard(agent, agentEvent, io);
   try {
-    const event = adapters.find((adapter) => adapter.id === agent)?.translate(agentEvent) ?? null;
+    const adapter = adapters.find((candidate) => candidate.id === agent);
+    const event = adapter?.translate(agentEvent) ?? null;
     // Everything is worked out before anything is printed, so an error prints nothing at all.
-    const lines = event === "session.start" ? sessionStart(io) : [];
+    const lines =
+      event === "session.start" ? sessionStart(io) : event === "tool.before" && adapter ? toolBefore(adapter, io) : [];
     for (const line of lines) io.out(line);
   } catch {
     // Fail open.

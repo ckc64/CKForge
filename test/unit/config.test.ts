@@ -19,6 +19,7 @@ import {
   readConfig,
 } from "../../src/core/config.ts";
 import { globProblem, matchesAny, matchesGlob } from "../../src/core/glob.ts";
+import { POLICY_DEFAULTS } from "../../src/core/policy.ts";
 import { newStoryText } from "../../src/core/story.ts";
 import { writeFiles } from "../helpers/fixtures.ts";
 
@@ -41,6 +42,7 @@ test("AC-1: a config with only its schema has every default and no gates", () =>
     gates: [],
     paths: { workspace: "docs", tests: DEFAULT_TEST_PATHS, sensitive: DEFAULT_SENSITIVE_PATHS },
     loop: LOOP_DEFAULTS,
+    policy: POLICY_DEFAULTS,
   });
   assert.deepEqual(LOOP_DEFAULTS, {
     mode: "hitl",
@@ -69,6 +71,7 @@ test("AC-1: every setting is read as written, and the gates keep their order", (
       maxGateRuns: 25,
       maxChangedFiles: 80,
     },
+    policy: { never: ["force-push"], approval: ["deploy", "deploy"], standing: { commit: true } },
   });
   assert.deepEqual(parseConfig(text), {
     // Left out, the time limit is 10 minutes. The command is trimmed.
@@ -83,6 +86,7 @@ test("AC-1: every setting is read as written, and the gates keep their order", (
       maxGateRuns: 25,
       maxChangedFiles: 80,
     },
+    policy: { never: ["force-push"], approval: ["deploy"], standing: { commit: true } },
   });
   // Settings left out keep their defaults, one by one.
   assert.deepEqual(parseConfig(config({ loop: { maxMinutes: 30 } })).loop, { ...LOOP_DEFAULTS, maxMinutes: 30 });
@@ -108,7 +112,7 @@ test("AC-1: a wrong value is refused, with the setting and what is wrong", () =>
     ],
     [
       config({ gate: [] }),
-      /^"gate" in \.doggo-stack\/config\.json is not a setting\. The settings are: schema, gates, paths, loop\.$/,
+      /^"gate" in \.doggo-stack\/config\.json is not a setting\. The settings are: schema, gates, paths, loop, policy\.$/,
     ],
     [
       config({ gates: { test: "npm test" } }),
@@ -397,10 +401,56 @@ test("AC-5: the workspace is docs, unless docs/stories or docs/memory holds file
   assert.equal(proposeWorkspace(empty).workspace, "docs", "an empty folder holds nothing of anyone's");
 });
 
+test("S-029 AC-1: the policy has three classes; a class left out keeps its defaults, less what the other holds", () => {
+  assert.deepEqual(POLICY_DEFAULTS.never, ["merge-pull-request", "force-push", "push-default-branch"]);
+  assert.equal(POLICY_DEFAULTS.standing.commit, false, "the standing authorisation to commit is off");
+  for (const id of ["recursive-delete", "publish", "deploy", "dependencies", "ci-config", "agent-settings"])
+    assert.ok(POLICY_DEFAULTS.approval.includes(id as never), id);
+  // Moving one rule takes one change.
+  const moved = parseConfig(config({ policy: { never: [...POLICY_DEFAULTS.never, "deploy"] } })).policy;
+  assert.ok(moved.never.includes("deploy"));
+  assert.ok(!moved.approval.includes("deploy"));
+  const off = parseConfig(config({ policy: { approval: ["publish"] } })).policy;
+  assert.deepEqual(off, { never: POLICY_DEFAULTS.never, approval: ["publish"], standing: { commit: false } });
+  const cases: [object, RegExp][] = [
+    [{ policy: [] }, /^"policy" in .* must be a set of settings: never, approval and standing\. It is a list\.$/],
+    [
+      { policy: { ask: [] } },
+      /^"policy\.ask" in .* is not a setting\. The settings in "policy" are: never, approval, standing\.$/,
+    ],
+    [{ policy: { never: "force-push" } }, /^"policy\.never" .* must be a list of rules, such as \["force-push"\]\./],
+    [
+      { policy: { never: ["push"] } },
+      /^"policy\.never" .* holds "push", which is not a rule\. The rules are: merge-pull-request, /,
+    ],
+    [
+      { policy: { never: ["deploy"], approval: ["deploy"] } },
+      /^"policy" .* has "deploy" in both never and approval\. Put each rule in one of them\.$/,
+    ],
+    [
+      { policy: { standing: { commit: "yes" } } },
+      /^"policy\.standing\.commit" .* must be true or false\. It is "yes"\.$/,
+    ],
+    [{ policy: { standing: { push: true } } }, /^"policy\.standing\.push" .* is not a setting\./],
+  ];
+  for (const [settings, message] of cases)
+    assert.throws(
+      () => parseConfig(config(settings)),
+      (error: Error) => error instanceof ConfigError && message.test(error.message),
+      JSON.stringify(settings),
+    );
+});
+
 test("the config init writes holds the schema, the gates and the workspace, and reads back as the proposal", () => {
   const gates = [gate("lint", "npm run lint"), gate("test", "npm test")];
   const text = configSeed(gates, "docs/doggo-stack");
-  assert.deepEqual(JSON.parse(text), { schema: 1, gates, paths: { workspace: "docs/doggo-stack" } });
+  // The policy is written out with its defaults, so that it can be seen and changed (S-029).
+  assert.deepEqual(JSON.parse(text), {
+    schema: 1,
+    gates,
+    paths: { workspace: "docs/doggo-stack" },
+    policy: POLICY_DEFAULTS,
+  });
   assert.ok(text.endsWith("}\n"));
   assert.match(text, /^ {2}"schema": 1,$/m, "it is laid out for people to edit");
   const read = parseConfig(text);

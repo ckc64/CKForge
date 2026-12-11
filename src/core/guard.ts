@@ -1,0 +1,567 @@
+// The guard (S-029, TD-13, TD-15): what the hook before a tool call decides, in terms no agent owns. It denies the
+// agent DOGGO Stack's own records, and asks a person before anything on the policy's approval list. It reads the
+// command instead of matching its start, which is what the agent's own permission rules do.
+//
+// It is feedback, not enforcement (TD-02): the CLI checks every record itself. So the guard leans towards saying
+// nothing. A call it cannot read, a file it cannot work out and an error of its own all give no objection.
+import { spawnSync } from "node:child_process";
+import { readFileSync } from "node:fs";
+import { isAbsolute, relative, resolve, sep } from "node:path";
+import type { RunMode } from "./config.ts";
+import { matchesGlob } from "./glob.ts";
+import { type Policy, RECORDS, RULES, type RuleId } from "./policy.ts";
+import { flagsOf, gitCommand, programName, type SimpleCommand, simpleCommands, unwrap } from "./shell.ts";
+import { parseStory, type Story, specHash } from "./story.ts";
+
+// A tool call, as an adapter reads it from its agent. Paths are absolute, or relative to the project.
+export type ToolCall =
+  | { kind: "shell"; command: string; cwd: string | null }
+  // Replacements in a file, in order. A replacement whose text is not found fails the whole call in the agent.
+  | { kind: "edit"; path: string; edits: { old: string; new: string; all: boolean }[] }
+  | { kind: "write"; path: string; content: string }
+  // A change to a file whose result is not known here, such as a notebook cell's.
+  | { kind: "change"; path: string };
+
+export interface Verdict {
+  decision: "deny" | "ask";
+  reason: string;
+}
+
+export interface GuardContext {
+  root: string;
+  policy: Policy;
+  // The armed loop's run mode: hitl when no loop is armed, and unknown when its record cannot be read.
+  mode: RunMode | "unknown";
+  // The story the armed loop is on, for the command a refusal names.
+  story: string | null;
+  workspace: string;
+  // The agent's own settings files, project relative.
+  settings: string[];
+  // The current branch and the default branches of a remote. Git is asked only when a push needs it.
+  branches?: (remote: string) => { current: string | null; defaults: string[] };
+}
+
+type Hit = { kind: "deny"; reason: string } | { kind: "rule"; id: RuleId; subject?: string };
+
+const NEVER_SAID = "is never the agent's to do in this project, by the policy in .doggo-stack/config.json";
+const PERSON_COMMANDS = [
+  ["story", "approve"],
+  ["story", "signoff"],
+  ["story", "unblock"],
+  ["gate", "approve"],
+  ["gate", "baseline"],
+];
+
+// What the guard says about one tool call: a denial, a question for the person, or null for no objection.
+export function judge(call: ToolCall, context: GuardContext): Verdict | null {
+  const hits = call.kind === "shell" ? shellHits(call, context) : fileHits(call, context);
+  const verdicts = hits.map((hit) => verdictOf(hit, context)).filter((verdict) => verdict !== null);
+  return verdicts.find((verdict) => verdict.decision === "deny") ?? verdicts[0] ?? null;
+}
+
+function verdictOf(hit: Hit, context: GuardContext): Verdict | null {
+  if (hit.kind === "deny") return { decision: "deny", reason: hit.reason };
+  const subject = hit.subject ?? RULES[hit.id].what;
+  if (context.policy.never.includes(hit.id)) return { decision: "deny", reason: `${subject} ${NEVER_SAID}.` };
+  if (!context.policy.approval.includes(hit.id)) return null;
+  if (context.mode === "hitl") return { decision: "ask", reason: `${subject} needs a person's approval first.` };
+  const who =
+    context.mode === "unattended"
+      ? "this run is unattended, so nobody can approve it"
+      : "the armed loop's record cannot be read, so it is not known that a person is there";
+  const block = `doggo-stack story block ${context.story ?? "<id>"} --reason "<why>" --do "<what a person should do>"`;
+  return {
+    decision: "deny",
+    reason: `${subject} needs a person's approval, and ${who}. Block the story with \`${block}\`.`,
+  };
+}
+
+// ---------------------------------------------------------------- files
+
+// A path inside the project, relative, with forward slashes. Null for a path outside it.
+function projectPath(root: string, path: string, cwd: string | null = null): string | null {
+  const absolute = isAbsolute(path) ? resolve(path) : resolve(cwd ?? root, path);
+  const rel = relative(resolve(root), absolute);
+  if (rel.startsWith("..") || isAbsolute(rel)) return null;
+  return rel.split(sep).join("/");
+}
+
+// Paths are compared without case: on the file systems most people use, `.Doggo-Stack` is `.doggo-stack`.
+const same = (path: string, pattern: string) => matchesGlob(path.toLowerCase(), pattern.toLowerCase());
+// True when a change to `path` reaches `pattern`. A removal also reaches everything in the folder it removes.
+const reaches = (path: string, pattern: string, removes: boolean) => {
+  if (same(path, pattern)) return true;
+  const base = pattern.replace(/\/\*\*$/, "").toLowerCase();
+  return removes && (path === "" || base.startsWith(`${path.toLowerCase().replace(/\/$/, "")}/`));
+};
+
+function recordHit(path: string, removes: boolean): Hit | null {
+  const record = RECORDS.find((entry) => reaches(path, entry.path, removes));
+  if (!record) return null;
+  return {
+    kind: "deny",
+    reason: `${path || "This folder"} holds DOGGO Stack's own records, which the agent does not change. ${record.instead}`,
+  };
+}
+
+// The rules a change to a path falls under, whatever the change is.
+function pathHits(path: string, context: GuardContext, removes = false): Hit[] {
+  const record = recordHit(path, removes);
+  if (record) return [record];
+  const hits: Hit[] = [];
+  for (const id of Object.keys(RULES) as RuleId[]) {
+    const rule = RULES[id];
+    if (rule.paths.some((pattern) => reaches(path, pattern, removes))) hits.push({ kind: "rule", id });
+    if (rule.settings && context.settings.some((settings) => reaches(path, settings, removes)))
+      hits.push({ kind: "rule", id });
+  }
+  const name = path.split("/").at(-1) ?? "";
+  if (LOCK_FILES.has(name) || LIST_FILES.test(name))
+    hits.push({ kind: "rule", id: "dependencies", subject: `A change to ${name}, which lists dependencies,` });
+  return hits;
+}
+
+const LOCK_FILES = new Set([
+  "package-lock.json",
+  "npm-shrinkwrap.json",
+  "pnpm-lock.yaml",
+  "yarn.lock",
+  "bun.lock",
+  "bun.lockb",
+  "Cargo.lock",
+  "go.sum",
+  "poetry.lock",
+  "uv.lock",
+  "Pipfile.lock",
+  "Gemfile.lock",
+  "composer.lock",
+]);
+// Files that are lists of dependencies and little else.
+const LIST_FILES = /^(requirements.*\.txt|Pipfile|Gemfile|go\.mod)$/;
+// Manifests that hold other things too: only a change to these fields is a change of dependencies.
+const MANIFEST_FIELDS: Record<string, string[]> = {
+  "package.json": [
+    "dependencies",
+    "devDependencies",
+    "peerDependencies",
+    "optionalDependencies",
+    "bundleDependencies",
+    "bundledDependencies",
+    "overrides",
+    "resolutions",
+  ],
+  "composer.json": ["require", "require-dev"],
+};
+
+function readText(root: string, path: string): string | null {
+  try {
+    return readFileSync(resolve(root, path), "utf8");
+  } catch {
+    return null;
+  }
+}
+
+// The file as the call would leave it. Null when that cannot be known, as when a replacement's text is not there.
+function after(call: ToolCall, before: string | null): string | null {
+  if (call.kind === "write") return call.content;
+  if (call.kind !== "edit" || before === null) return null;
+  let text = before;
+  for (const edit of call.edits) {
+    if (edit.old === "" || !text.includes(edit.old)) return null;
+    text = edit.all ? text.replaceAll(edit.old, edit.new) : text.replace(edit.old, () => edit.new);
+  }
+  return text;
+}
+
+function fileHits(call: Exclude<ToolCall, { kind: "shell" }>, context: GuardContext): Hit[] {
+  const path = projectPath(context.root, call.path);
+  if (path === null) return [];
+  const hits = pathHits(path, context);
+  if (hits.some((hit) => hit.kind === "deny")) return hits;
+  const name = path.split("/").at(-1) ?? "";
+  const fields = MANIFEST_FIELDS[name];
+  const isStory = path.toLowerCase().startsWith(`${context.workspace.toLowerCase()}/stories/`) && name.endsWith(".md");
+  if (!fields && !isStory) return hits;
+  const before = readText(context.root, path);
+  const changed = after(call, before);
+  if (changed === null) return hits;
+  if (fields && dependenciesChanged(before, changed, fields))
+    hits.push({ kind: "rule", id: "dependencies", subject: `A change to the dependencies in ${name}` });
+  if (isStory) hits.push(...storyHits(path, before, changed));
+  return hits;
+}
+
+function dependenciesChanged(before: string | null, changed: string, fields: string[]): boolean {
+  // A new file starts from no dependencies at all.
+  const pick = (text: string | null): string | null => {
+    try {
+      const data = JSON.parse(text ?? "{}") as Record<string, unknown>;
+      return JSON.stringify(fields.map((field) => data?.[field] ?? null));
+    } catch {
+      return null;
+    }
+  };
+  const was = pick(before);
+  const now = pick(changed);
+  // A file that does not parse, before or after, is the package manager's to complain about.
+  return was !== null && now !== null && was !== now;
+}
+
+// A story file's status, approval and record block are the CLI's, and its criteria are locked once it is approved.
+function storyHits(path: string, before: string | null, changed: string): Hit[] {
+  const read = (text: string): Story | null => {
+    try {
+      return parseStory(text, path);
+    } catch {
+      return null;
+    }
+  };
+  const now = read(changed);
+  // A story that no longer reads is refused by every command that needs it, with the reason (TD-02).
+  if (!now) return [];
+  const was = before === null ? null : read(before);
+  const id = now.id;
+  const cli =
+    `A story's status, approval and record are written by the CLI: a person approves it with ` +
+    `\`doggo-stack story approve ${id}\` in their own terminal, and \`doggo-stack story done ${id}\` writes Done. ` +
+    "Leave those lines as they are.";
+  if (!was) {
+    if (before !== null) return [];
+    const fresh = now.status === "Draft" && now.approval === null && (now.record ?? "").trim() === "";
+    return fresh ? [] : [{ kind: "deny", reason: `A new story starts in Draft, with no approval or record. ${cli}` }];
+  }
+  if (was.status !== now.status || JSON.stringify(was.approval) !== JSON.stringify(now.approval))
+    return [{ kind: "deny", reason: cli }];
+  if ((was.record ?? "") !== (now.record ?? "")) return [{ kind: "deny", reason: cli }];
+  if (was.approval && specHash(was) !== specHash(now))
+    return [
+      {
+        kind: "deny",
+        reason:
+          `${id}'s type and criteria are locked by its approval of ${was.approval.date}. Changing them is the ` +
+          `person's call: ask them. They edit the story, then approve it again with \`doggo-stack story approve ${id}\` ` +
+          "in their own terminal.",
+      },
+    ];
+  return [];
+}
+
+// ---------------------------------------------------------------- commands
+
+// Programs that remove the files and folders named in their arguments, and programs that change the files named.
+const REMOVES = new Set(["rm", "rmdir", "unlink", "shred"]);
+const CHANGES = new Set(["touch", "truncate", "chmod", "chown", "chgrp", "tee"]);
+// Programs whose last argument is where they write.
+const WRITES_LAST = new Set(["cp", "install", "rsync", "ln"]);
+
+// The files a simple command writes or removes, as far as can be seen.
+function writtenPaths(name: string, args: string[], command: SimpleCommand): { path: string; removes: boolean }[] {
+  const paths = command.writes.map((path) => ({ path, removes: false }));
+  const { short, long, plain } = flagsOf(args);
+  const add = (list: string[], removes: boolean) => paths.push(...list.map((path) => ({ path, removes })));
+  if (REMOVES.has(name)) add(plain, true);
+  else if (CHANGES.has(name)) add(plain, false);
+  // A move takes its sources away, folders and all, and writes its destination.
+  else if (name === "mv" && plain.length > 1) {
+    add(plain.slice(0, -1), true);
+    add(plain.slice(-1), false);
+  } else if (WRITES_LAST.has(name) && plain.length > 1) add(plain.slice(-1), false);
+  else if (name === "dd")
+    add(
+      args.filter((arg) => arg.startsWith("of=")).map((arg) => arg.slice(3)),
+      false,
+    );
+  else if ((name === "sed" || name === "perl") && (short.has("i") || long.has("--in-place"))) add(plain, false);
+  return paths;
+}
+
+function shellHits(call: Extract<ToolCall, { kind: "shell" }>, context: GuardContext): Hit[] {
+  const hits: Hit[] = [];
+  let cwd = call.cwd;
+  for (const command of simpleCommands(call.command)) {
+    // A `cd` moves where the commands after it read their paths from.
+    const { name, args } = unwrap(command.words);
+    const [target] = args;
+    if (name === "cd" && target !== undefined && target !== "-" && !target.startsWith("~"))
+      cwd = resolve(cwd ?? context.root, target);
+    hits.push(...simpleHits(command, cwd, context));
+  }
+  return hits;
+}
+
+function simpleHits(command: SimpleCommand, cwd: string | null, context: GuardContext): Hit[] {
+  const hits: Hit[] = [];
+  const { name, args } = unwrap(command.words);
+  for (const written of writtenPaths(name, args, command)) {
+    const path = projectPath(context.root, written.path, cwd);
+    if (path !== null) hits.push(...pathHits(path, context, written.removes));
+  }
+  hits.push(...commandHits(name, args, context));
+  // `find -exec <command> ;` runs a command of its own on what it finds.
+  if (name === "find")
+    for (let at = 0; at < args.length; at += 1) {
+      if (!["-exec", "-execdir", "-ok", "-okdir"].includes(args[at] as string)) continue;
+      const end = args.findIndex((arg, index) => index > at && (arg === ";" || arg === "+"));
+      const words = args.slice(at + 1, end < 0 ? args.length : end);
+      hits.push(...simpleHits({ words, writes: [] }, cwd, context));
+      at = end < 0 ? args.length : end;
+    }
+  return hits;
+}
+
+function commandHits(name: string, args: string[], context: GuardContext): Hit[] {
+  const rule = (id: RuleId, subject?: string): Hit[] => [{ kind: "rule", id, ...(subject ? { subject } : {}) }];
+  const runtime = runtimeArgs([name, ...args]);
+  if (runtime) return runtimeHits(runtime);
+  const { short, long, plain } = flagsOf(args);
+  const sub = plain[0] ?? "";
+  switch (name) {
+    case "git":
+      return gitHits(args, context);
+    case "gh":
+      if (sub === "pr" && plain[1] === "merge") return rule("merge-pull-request");
+      if (sub === "api" && args.some((arg) => /\/pulls\/[^/\s]+\/merge\b|mergePullRequest/.test(arg)))
+        return rule("merge-pull-request");
+      if (sub === "release" && plain[1] === "create") return rule("publish", "Publishing a release");
+      return [];
+    case "rm":
+      return short.has("r") || short.has("R") || long.has("--recursive") ? rule("recursive-delete") : [];
+    case "rimraf":
+      return rule("recursive-delete");
+    case "find":
+      return args.includes("-delete") ? rule("recursive-delete", "Deleting what find matches") : [];
+    default:
+      return [...toolHits(name, sub, plain, short, long), ...sqlHits(name, args)];
+  }
+}
+
+// The arguments of DOGGO Stack's own command: what follows `doggo-stack`, or the runtime's path, wherever it stands in
+// the command, so a program run in front of it, such as `script`, hides nothing.
+function runtimeArgs(words: string[]): string[] | null {
+  const at = words.findIndex((word) => programName(word) === "doggo-stack" || /(^|[/\\])doggo-stack\.mjs$/.test(word));
+  return at < 0 ? null : words.slice(at + 1);
+}
+
+function runtimeHits(args: string[]): Hit[] {
+  const plain = args.filter((arg) => !arg.startsWith("-"));
+  const person = PERSON_COMMANDS.find(([group, sub]) => plain[0] === group && plain[1] === sub);
+  if (person)
+    return [
+      {
+        kind: "deny",
+        reason:
+          `\`doggo-stack ${person.join(" ")}\` is a person's to run, in their own terminal. ` +
+          "Give them the command, and wait for them.",
+      },
+    ];
+  if ((plain[0] === "init" || plain[0] === "uninstall") && !args.includes("--dry-run"))
+    return [
+      {
+        kind: "rule",
+        id: "agent-settings",
+        subject: `\`doggo-stack ${plain[0]}\` changes the agent's settings, so it`,
+      },
+    ];
+  return [];
+}
+
+// Options of `git push` that take a value, so the value is not taken for the remote or a branch.
+const PUSH_VALUE_OPTIONS = new Set(["-o", "--push-option", "--repo", "--receive-pack", "--exec"]);
+
+function gitHits(args: string[], context: GuardContext): Hit[] {
+  const git = gitCommand(args);
+  if (!git) return [];
+  const { short, long } = flagsOf(git.args);
+  const hits: Hit[] = [];
+  const rule = (id: RuleId) => hits.push({ kind: "rule", id });
+  if (git.sub === "push") {
+    const plain: string[] = [];
+    for (let at = 0; at < git.args.length; at += 1) {
+      const arg = git.args[at] as string;
+      if (PUSH_VALUE_OPTIONS.has(arg)) at += 1;
+      else if (!arg.startsWith("-")) plain.push(arg);
+    }
+    const [remote, ...refspecs] = plain;
+    const forced =
+      short.has("f") ||
+      ["--force", "--force-with-lease", "--force-if-includes", "--mirror"].some((flag) => long.has(flag)) ||
+      refspecs.some((spec) => spec.startsWith("+"));
+    if (forced) rule("force-push");
+    const deleting = short.has("d") || long.has("--delete") || refspecs.some((spec) => spec.startsWith(":"));
+    if (deleting) rule("delete-branch");
+    if (pushesDefault(remote ?? "origin", refspecs, long, context)) rule("push-default-branch");
+  } else if (git.sub === "reset" && long.has("--hard")) rule("hard-reset");
+  else if (git.sub === "clean" && !short.has("n") && !long.has("--dry-run")) rule("git-clean");
+  else if (git.sub === "branch" && (short.has("d") || short.has("D") || long.has("--delete"))) rule("delete-branch");
+  return hits;
+}
+
+// Whether a push reaches a default branch: one named as the destination, all branches, or the current branch when
+// it is the default and no branch is named.
+function pushesDefault(remote: string, refspecs: string[], long: Set<string>, context: GuardContext): boolean {
+  const { current, defaults } = (context.branches ?? gitBranches(context.root))(remote);
+  const branch = (name: string) => name.replace(/^refs\/heads\//, "");
+  if (long.has("--all") || long.has("--branches") || long.has("--mirror")) return true;
+  const targets =
+    refspecs.length === 0
+      ? [current]
+      : refspecs.map((spec) => {
+          const bare = spec.replace(/^\+/, "");
+          const destination = bare.includes(":") ? bare.slice(bare.indexOf(":") + 1) : bare;
+          return destination === "HEAD" ? current : branch(destination);
+        });
+  return targets.some((target) => target !== null && defaults.includes(target));
+}
+
+const gitBranches =
+  (root: string) =>
+  (remote: string): { current: string | null; defaults: string[] } => {
+    const ask = (...args: string[]) => {
+      const result = spawnSync("git", args, { cwd: root, encoding: "utf8", timeout: 2000 });
+      return result.status === 0 ? result.stdout.trim() : "";
+    };
+    const current = ask("symbolic-ref", "--short", "-q", "HEAD") || null;
+    const head = ask("symbolic-ref", "--short", "-q", `refs/remotes/${remote}/HEAD`).replace(`${remote}/`, "");
+    return { current, defaults: [...new Set(["main", "master", ...(head ? [head] : [])])] };
+  };
+
+// Package managers and the tools that publish, deploy, change infrastructure or reset a database.
+function toolHits(name: string, sub: string, plain: string[], short: Set<string>, long: Set<string>): Hit[] {
+  const rule = (id: RuleId, subject?: string): Hit[] => [{ kind: "rule", id, ...(subject ? { subject } : {}) }];
+  const global = short.has("g") || long.has("--global");
+  const named = plain.length > 1;
+  switch (name) {
+    case "npm":
+      if (sub === "publish") return rule("publish");
+      if (global) return [];
+      if (["install", "i", "in", "ins", "inst", "isnt", "add"].includes(sub) && named) return rule("dependencies");
+      if (["uninstall", "un", "remove", "rm", "r", "update", "up", "upgrade"].includes(sub))
+        return rule("dependencies");
+      return [];
+    case "pnpm":
+    case "yarn":
+    case "bun":
+      if (sub === "publish" || (name === "yarn" && sub === "npm" && plain[1] === "publish")) return rule("publish");
+      if (global || sub === "global") return [];
+      if (["install", "i"].includes(sub) && named) return rule("dependencies");
+      if (["add", "a", "remove", "rm", "uninstall", "un", "up", "update", "upgrade"].includes(sub))
+        return rule("dependencies");
+      return [];
+    case "pip":
+    case "pip3":
+      if (sub === "uninstall") return rule("dependencies");
+      if (sub === "install" && plain.length > 1 && !short.has("r") && !long.has("--requirement") && !short.has("e"))
+        return rule("dependencies");
+      return [];
+    case "uv":
+      if (sub === "publish") return rule("publish");
+      if (["add", "remove"].includes(sub) || (sub === "pip" && plain[1] === "install" && plain.length > 2))
+        return rule("dependencies");
+      return [];
+    case "poetry":
+      if (sub === "publish") return rule("publish");
+      return ["add", "remove", "update"].includes(sub) ? rule("dependencies") : [];
+    case "cargo":
+      if (sub === "publish") return rule("publish");
+      return ["add", "remove", "update"].includes(sub) ? rule("dependencies") : [];
+    case "go":
+      return sub === "get" ? rule("dependencies") : [];
+    case "bundle":
+      return ["add", "remove", "update"].includes(sub) ? rule("dependencies") : [];
+    case "composer":
+      return ["require", "remove", "update"].includes(sub) ? rule("dependencies") : [];
+    case "twine":
+      return sub === "upload" ? rule("publish") : [];
+    case "gem":
+      return sub === "push" ? rule("publish") : [];
+    case "lerna":
+    case "changeset":
+    case "vsce":
+      return sub === "publish" ? rule("publish") : [];
+    case "docker":
+      if (sub === "push") return rule("publish", "Pushing an image");
+      return sub === "stack" && plain[1] === "deploy" ? rule("deploy") : [];
+    case "firebase":
+    case "netlify":
+    case "fly":
+    case "flyctl":
+    case "serverless":
+    case "sls":
+    case "eb":
+    case "sam":
+      if (name === "sam" && sub === "delete") return rule("infrastructure");
+      return sub === "deploy" ? rule("deploy") : [];
+    case "vercel":
+      return sub === "" || ["deploy", "promote", "redeploy", "rollback"].includes(sub) || long.has("--prod")
+        ? rule("deploy")
+        : [];
+    case "wrangler":
+      return ["deploy", "publish"].includes(sub) || (sub === "versions" && plain[1] === "deploy") ? rule("deploy") : [];
+    case "railway":
+      return sub === "up" ? rule("deploy") : [];
+    case "kubectl":
+      return ["apply", "create", "delete", "replace", "patch", "rollout", "scale", "set"].includes(sub)
+        ? rule("deploy")
+        : [];
+    case "helm":
+      return ["install", "upgrade", "uninstall", "delete", "rollback"].includes(sub) ? rule("deploy") : [];
+    case "gcloud":
+    case "aws":
+      if (name === "aws" && sub === "cloudformation") return rule("infrastructure");
+      return plain.includes("deploy") ? rule("deploy") : [];
+    case "terraform":
+    case "tofu":
+    case "terragrunt":
+      return plain.some((word) => word === "apply" || word === "destroy") ? rule("infrastructure") : [];
+    case "pulumi":
+      return ["up", "update", "destroy"].includes(sub) ? rule("infrastructure") : [];
+    case "cdk":
+      return ["deploy", "destroy"].includes(sub) ? rule("infrastructure") : [];
+    case "prisma":
+      if (sub === "migrate" && plain[1] === "reset") return rule("database-reset");
+      return sub === "db" && plain[1] === "push" && (long.has("--force-reset") || long.has("--accept-data-loss"))
+        ? rule("database-reset")
+        : [];
+    case "dropdb":
+      return rule("database-reset");
+    case "supabase":
+      if (sub === "db" && plain[1] === "reset") return rule("database-reset");
+      return sub === "functions" && plain[1] === "deploy" ? rule("deploy") : [];
+    case "rails":
+    case "rake":
+      return /^db:(drop|reset|purge|schema:load)/.test(sub) ? rule("database-reset") : [];
+    case "redis-cli":
+      return plain.some((word) => /^flush(all|db)$/i.test(word)) ? rule("database-reset") : [];
+    default:
+      if (
+        /^python(\d(\.\d+)?)?$/.test(name) &&
+        /(^|\/)manage\.py$/.test(sub) &&
+        ["flush", "reset_db"].includes(plain[1] ?? "")
+      )
+        return rule("database-reset");
+      return programName(name) === "drizzle-kit" && sub === "drop" ? rule("database-reset") : [];
+  }
+}
+
+// Programs that take SQL or database commands in their arguments, or print them into a pipe to one.
+const SQL_PROGRAMS = new Set([
+  "psql",
+  "mysql",
+  "mariadb",
+  "sqlite3",
+  "sqlcmd",
+  "duckdb",
+  "cockroach",
+  "clickhouse-client",
+  "mongo",
+  "mongosh",
+  "echo",
+  "printf",
+]);
+
+// SQL that drops or empties a database, a schema or a table: `psql -c`, `mysql -e`, or printed into a pipe.
+function sqlHits(name: string, args: string[]): Hit[] {
+  if (!SQL_PROGRAMS.has(name)) return [];
+  const sql = /\b(drop\s+(database|schema|table)|truncate\s+(table\s+)?["`\w]|dropDatabase\s*\()/i;
+  return args.some((arg) => sql.test(arg)) ? [{ kind: "rule", id: "database-reset" }] : [];
+}

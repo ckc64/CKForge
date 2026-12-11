@@ -6,7 +6,17 @@ import { test } from "node:test";
 import type { MergedEntry } from "../../src/core/manifest.ts";
 import { runCli } from "../helpers/cli.ts";
 import { makeRepo, writeFiles } from "../helpers/fixtures.ts";
-import { IGNORE, MANIFEST, RULE, RUNTIME, read, readManifestFile, SETTINGS } from "../helpers/install.ts";
+import {
+  IGNORE,
+  MANIFEST,
+  RULE,
+  RUNTIME,
+  RUNTIME_IN_SETTINGS,
+  read,
+  readManifestFile,
+  SETTINGS,
+  withoutParts,
+} from "../helpers/install.ts";
 import { firstDifference, snapshot } from "../helpers/snapshot.ts";
 
 type T = Parameters<typeof makeRepo>[1];
@@ -30,15 +40,16 @@ test("a hook entry is added to the user's settings, and their hooks, key order a
 
   const settings = JSON.parse(text);
   assert.deepEqual(Object.keys(settings), ["permissions", "hooks"]);
-  assert.deepEqual(Object.keys(settings.hooks), ["PreToolUse", "SessionStart"], "ours comes after theirs");
-  assert.deepEqual(settings.permissions, { allow: ["Bash(npm test:*)"] });
+  assert.deepEqual(Object.keys(settings.hooks), ["PreToolUse", "SessionStart"], "ours come after theirs");
+  assert.deepEqual(Object.keys(settings.permissions), ["allow", "deny", "ask"]);
+  assert.equal(settings.permissions.allow[0], "Bash(npm test:*)", "their rule stays first");
   assert.equal(settings.hooks.PreToolUse[0].hooks[0].command, "echo user-hook");
+  assert.equal(settings.hooks.PreToolUse.length, 2, "the guard's entry comes after theirs");
   assert.equal(settings.hooks.SessionStart.length, 1);
 
-  const [part] = merged(root, SETTINGS).parts;
-  assert.ok(part);
-  assert.equal(count(text, part.text), 1);
-  assert.equal(text.replace(part.text, ""), original, "one insertion, and not a byte of theirs moved");
+  const { parts } = merged(root, SETTINGS);
+  assert.ok(parts.length > 2);
+  assert.equal(withoutParts(text, parts), original, "insertions only, and not a byte of theirs moved");
   assert.ok(
     text.includes('{ "type": "command", "command": "echo user-hook" }'),
     "their one line object is still one line",
@@ -69,8 +80,8 @@ test("when neither file exists, each is created with only DOGGO Stack's entry", 
     /^# doggo-stack:start local-state[^\n]*\n\.doggo-stack\/local\/\n# doggo-stack:end local-state\n$/,
   );
   const settings = JSON.parse(read(root, SETTINGS));
-  assert.deepEqual(Object.keys(settings), ["hooks"]);
-  assert.deepEqual(Object.keys(settings.hooks), ["SessionStart"]);
+  assert.deepEqual(Object.keys(settings), ["hooks", "permissions"]);
+  assert.deepEqual(Object.keys(settings.hooks), ["SessionStart", "PreToolUse"]);
   assert.equal(merged(root, IGNORE).created, true);
   assert.equal(merged(root, SETTINGS).created, true);
 });
@@ -105,7 +116,7 @@ test("running init again adds nothing twice, with the manifest or without it", (
   const again = runCli(root, ["init", "--yes"]);
   assert.equal(again.status, 0, again.stderr);
   assert.deepEqual({ settings: read(root, SETTINGS), ignore: read(root, IGNORE) }, once);
-  assert.equal(count(once.settings, RUNTIME), 1);
+  assert.equal(count(once.settings, RUNTIME), RUNTIME_IN_SETTINGS);
   assert.ok(existsSync(join(root, MANIFEST)), "and the record is back");
 });
 
@@ -128,7 +139,9 @@ test("a settings file that cannot be parsed is not touched: init reports it, ski
   writeFiles(root, { [SETTINGS]: '{ "hooks": {} }\n' });
   assert.equal(runCli(root, ["init", "--yes"]).status, 0);
   assert.equal(JSON.parse(read(root, SETTINGS)).hooks.SessionStart.length, 1);
-  assert.equal(merged(root, SETTINGS).parts.length, 1);
+  const ids = merged(root, SETTINGS).parts.map((part) => part.id);
+  assert.ok(ids.length > 2);
+  assert.equal(new Set(ids).size, ids.length, "each entry once");
 });
 
 test("an entry of ours that the user changed is left alone and not added beside itself", (t) => {
@@ -139,7 +152,7 @@ test("an entry of ours that the user changed is left alone and not added beside 
   const result = runCli(root, ["init", "--yes"]);
   assert.equal(result.status, 0, result.stderr);
   assert.equal(firstDifference(before, snapshot(root)), null);
-  assert.equal(count(read(root, SETTINGS), RUNTIME), 1);
+  assert.equal(count(read(root, SETTINGS), RUNTIME), RUNTIME_IN_SETTINGS);
 });
 
 test("a settings file with comments keeps them", (t) => {
@@ -149,6 +162,5 @@ test("a settings file with comments keeps them", (t) => {
   assert.equal(runCli(root, ["init", "--yes"]).status, 0);
   const text = read(root, SETTINGS);
   assert.ok(text.includes("// my own notes") && text.includes("/* keep */"));
-  const [part] = merged(root, SETTINGS).parts;
-  assert.equal(text.replace(part?.text ?? "", part?.replaced ?? ""), commented);
+  assert.equal(withoutParts(text, merged(root, SETTINGS).parts), commented);
 });

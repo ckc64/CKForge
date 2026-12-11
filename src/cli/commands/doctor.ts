@@ -32,12 +32,24 @@ function environment(found: Detection): Finding[] {
 
 // What this version ships and the record does not hold: never added, or no longer on record after a rebuild.
 // A project's own file at a seeded path is no problem: it is the project's either way. It is only noted.
+// An entry merged into a file is checked on its own, since one file can hold many, and some may be on record while
+// another is not (S-029).
 function unrecorded(root: string, manifest: Manifest): { findings: Finding[]; notes: string[] } {
   const recorded = new Set(manifest.entries.map((entry) => `${entry.adapter}\n${entry.path}`));
+  const parts = new Set(
+    manifest.entries.flatMap((entry) =>
+      entry.class === "merged" ? entry.parts.map((part) => `${entry.adapter}\n${entry.path}\n${part.id}`) : [],
+    ),
+  );
   const findings: Finding[] = [];
   const notes: string[] = [];
+  // Many entries in one file are many items, and a problem with the file is one finding.
+  const said = new Set<string>();
   for (const item of planInstall(root, shippedOps(root), manifest).items) {
-    if (recorded.has(`${item.adapter}\n${item.path}`)) continue;
+    if (item.theirs || said.has(`${item.path}\n${item.action}\n${item.note}`)) continue;
+    said.add(`${item.path}\n${item.action}\n${item.note}`);
+    const key = `${item.adapter}\n${item.path}`;
+    if (item.part === undefined ? recorded.has(key) : parts.has(`${key}\n${item.part}`)) continue;
     if (item.class === "seeded" && item.action === "skip") {
       notes.push(`${item.path}: not DOGGO Stack's content, so it is treated as yours. Uninstall leaves it.`);
       continue;

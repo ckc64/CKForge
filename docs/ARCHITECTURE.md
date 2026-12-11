@@ -359,6 +359,8 @@ Default policy:
 | Approval | Ask | Recursive delete. `git reset --hard`, `git clean`. Delete a branch. Publish a package. Deploy. Infrastructure apply or destroy. Database drop or reset. Edit `.doggo-stack/config.json`. Edit CI configuration. Edit the agent's settings files. Add or change a dependency. |
 | Standing authorisation | Allow, declared per project | v0.1 has one: commit on a branch that is not the default branch. It is what lets an unattended run save its work. Off by default. |
 
+The policy names its rules in `.doggo-stack/config.json`, under `policy.never` and `policy.approval`, and `init` writes the defaults out there. DOGGO Stack's own records are denied whatever the policy says (TD-50 items 34 to 43).
+
 In unattended mode nobody can answer a prompt. A command in the approval class is therefore denied, and the loop blocks with the reason (TD-34). The refusal must come from something outside the model, such as native deny rules. The mechanism is confirmed by test in M3b (TD-35).
 
 DOGGO Stack's own destructive operations follow the same rule: `uninstall --purge` and any overwrite ask first, and show what will be affected.

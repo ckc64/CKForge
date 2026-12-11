@@ -79,7 +79,13 @@ test("a merged entry the user changed is left in place and reported, and the oth
   const result = runCli(root, ["uninstall", "--yes"]);
   assert.equal(result.status, 0, result.stderr);
   assert.match(result.stdout, line("keep", SETTINGS));
-  assert.equal(read(root, SETTINGS), changed);
+  // The changed entry stays as the user left it. DOGGO Stack's other entries in the file go (S-029).
+  const after = read(root, SETTINGS);
+  assert.match(
+    after,
+    /"node \\"\$CLAUDE_PROJECT_DIR\/\.doggo-stack\/bin\/doggo-stack\.mjs\\" hook claude-code SessionStart --mine"/,
+  );
+  assert.doesNotMatch(after, /hook claude-code PreToolUse"|Bash\(gh pr merge|doggo-stack\.mjs \*\)/);
   assert.ok(!there(root, IGNORE), "the ignore block, and the file made for it, are gone");
   assert.ok(!there(root, RULE));
   assert.match(result.stdout, /Kept: \.claude\/settings\.json.*remove the entry by hand/i);
