@@ -37,7 +37,7 @@ Commands:
                 new "<title>"   start a story, in Draft, at the next free number
                 approve <id>    show a story's criteria by kind, and approve them, in a terminal
                 start <id>      start an approved story, recording the content it starts from
-                start <id> --loop [--mode hitl|unattended] [--feature <name>]
+                start <id> --loop [--mode <mode>] [--feature <name>]
                                 also arm a loop, which works towards the story or the feature inside limits
                 block <id> --reason "<why>" --do "<what a person should do>"
                                 record why a story cannot go on
@@ -55,7 +55,7 @@ Commands:
                 approve     show how the gates differ from the approved ones, and approve them, in a terminal
   next        Say the one next action, who takes it and why, worked out from the files alone
                 --json      as JSON, with a schema number
-                --mode unattended   never name an action a person must take: say what the run waits for
+                --mode <mode>   the run mode, hitl by default
                 --feature <name> | --story <id>   work towards one feature, or one story
                 While a loop is armed, its mode and its goal are the default.
   status      Show every story, its phase, what blocks it and what needs you, and progress per feature
