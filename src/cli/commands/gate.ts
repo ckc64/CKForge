@@ -281,8 +281,8 @@ function countInLoop(root: string, story: string | null, seen: GateSeen | null) 
       ? { limit: "stall", reason: stallReason(loop, failed) }
       : limitReached(loop, readConfig(root).loop, Date.now(), null);
   if (!reached) return { writes: [loopChange(loop)], note: null };
-  const writes = endChanges(root, loop, reached.limit, reached.reason);
-  const blocked = writes.length > 1 || checkpointOf(root, story).blocked !== null;
+  const { writes, blocked: blocking } = endChanges(root, loop, reached.limit, reached.reason);
+  const blocked = blocking || checkpointOf(root, story).blocked !== null;
   const note =
     `A limit of the loop was reached. ${reached.reason} The run has ended` +
     (blocked && blocksStory(reached.limit) ? `, and ${story} is blocked for a person to look` : "") +

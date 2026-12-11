@@ -16,6 +16,8 @@ import {
   loopChange,
   readLoop,
 } from "../../src/core/loop.ts";
+import { exitOf, limitUse, workedOn } from "../../src/core/run.ts";
+import { loopAssumptions } from "../../src/core/story.ts";
 import { makeRepo, writeFiles } from "../helpers/fixtures.ts";
 
 const hash = (char: string) => `sha256:${char.repeat(64)}`;
@@ -201,4 +203,85 @@ test("a failure's signature is its check, how it ended and its failing lines, wi
   );
   // A run that ended without failing lines is told apart by its last lines.
   assert.ok(!same("crashed here", "crashed there"));
+});
+
+// ---------------------------------------------------------------- S-037: the run record
+
+test("S-037 AC-1: a run's end is one of four words: the goal met is Done, a limit of the run Budget, of the story Blocked", () => {
+  assert.equal(exitOf("goal"), "Done");
+  for (const limit of ["minutes", "stories"] as const) assert.equal(exitOf(limit), "Budget");
+  for (const limit of ["gate-runs", "fix-attempts", "stall", "changed-files"] as const)
+    assert.equal(exitOf(limit), "Blocked");
+});
+
+test("S-037 AC-2: each limit is given with the most one story used of it and what was allowed", () => {
+  let loop = fresh();
+  loop = countGateRun(loop, { checks: [{ name: "lint", result: "fail" }], failure: hash("1") }).loop;
+  loop = countGateRun(loop, { checks: [{ name: "lint", result: "fail" }], failure: hash("2") }).loop;
+  loop = countGateRun(loop, { checks: [{ name: "lint", result: "pass" }], failure: null }).loop;
+  assert.deepEqual(loop.most, { gateRuns: 3, fixAttempts: 1, changedFiles: 0 });
+  // The story is Done and the run moves on: what it counts for a story starts again, and the most it used stays.
+  const next = { ...loop, done: ["S-001"], story: "S-002", gateRuns: 1, failing: new Map(), base };
+  const files = new Map([...base, ["c.js", hash("c")]]);
+  assert.deepEqual(limitUse(next, settings(), at(25), files), [
+    { setting: "loop.maxMinutes", used: 25, allowed: LOOP_DEFAULTS.maxMinutes },
+    { setting: "loop.maxStoriesPerRun", used: 1, allowed: LOOP_DEFAULTS.maxStoriesPerRun },
+    { setting: "loop.maxGateRuns", used: 3, allowed: LOOP_DEFAULTS.maxGateRuns },
+    { setting: "loop.maxFixAttempts", used: 1, allowed: LOOP_DEFAULTS.maxFixAttempts },
+    { setting: "loop.maxChangedFiles", used: 1, allowed: LOOP_DEFAULTS.maxChangedFiles },
+  ]);
+  assert.deepEqual(workedOn(next), ["S-001", "S-002"]);
+  assert.deepEqual(workedOn({ ...next, story: null }), ["S-001"]);
+});
+
+test("S-037: a loop's record written before the run counted its use reads as having used nothing yet", (t) => {
+  const root = makeRepo("empty", t);
+  const record = JSON.parse(loopChange(fresh()).content as string);
+  delete record.most;
+  writeFiles(root, { [LOOP_PATH]: JSON.stringify(record) });
+  const read = readLoop(root);
+  assert.equal(read.state, "armed");
+  assert.deepEqual(read.state === "armed" && read.loop.most, { gateRuns: 0, fixAttempts: 0, changedFiles: 0 });
+});
+
+const notes = (...lines: string[]) =>
+  ["# S-001: A story", "", "## Story", "Loop assumptions: not these", "", "## Notes", ...lines].join("\n");
+
+test("S-037 AC-3: the assumptions are read from the Loop assumptions in a story's notes", () => {
+  // Under a heading, every item of the list after it.
+  assert.deepEqual(
+    loopAssumptions(
+      notes(
+        "- Milestone M3b.",
+        "",
+        "### Loop assumptions",
+        "- Took the default port.",
+        "",
+        "* Kept the old name.",
+        "",
+        "Then text.",
+      ),
+    ),
+    ["Took the default port.", "Kept the old name."],
+  );
+  // Under a list item, the items nested under it, and the text after the label.
+  assert.deepEqual(
+    loopAssumptions(
+      notes(
+        "- Milestone M3b.",
+        "- **Loop assumptions:** Took the default port.",
+        "  - Kept the old name.",
+        "    1. Wrote the test first.",
+        "- Built on 2026-12-11.",
+      ),
+    ),
+    ["Took the default port.", "Kept the old name.", "Wrote the test first."],
+  );
+  // The list ends at the next section or the record, and a story without the label has none.
+  assert.deepEqual(
+    loopAssumptions(notes("Loop assumptions:", "- One.", "<!-- doggo-stack:record:start -->", "- Not one.")),
+    ["One."],
+  );
+  assert.deepEqual(loopAssumptions(notes("- The run took Loop assumptions as it went.")), []);
+  assert.deepEqual(loopAssumptions("# S-001\n\nLoop assumptions:\n- Outside the notes."), []);
 });

@@ -225,7 +225,17 @@ test("AC-6: status --json carries schema 1 and exactly the fields it promises", 
   const root = await startedProject(t);
   await story(root, "S-002", ["feature: auth", "points: 2"], "Draft");
   const data = json(root);
-  assert.deepEqual(Object.keys(data), ["schema", "stories", "needs", "progress", "lastGate", "loop", "next"]);
+  // lastRun was added by S-037. Adding a field keeps the schema (TD-48 item 7).
+  assert.deepEqual(Object.keys(data), [
+    "schema",
+    "stories",
+    "needs",
+    "progress",
+    "lastGate",
+    "loop",
+    "next",
+    "lastRun",
+  ]);
   assert.equal(data.schema, 1);
   const stories = data.stories as Record<string, unknown>[];
   assert.deepEqual(

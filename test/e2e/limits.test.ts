@@ -2,16 +2,18 @@
 // gate run and changed file limits block the story for a person to look; the time limit ends the run. Each is
 // tested with a counter the test controls: a check whose output the test writes, or the time the loop was armed.
 import assert from "node:assert/strict";
-import { rmSync } from "node:fs";
+import { readFileSync, rmSync } from "node:fs";
 import { join } from "node:path";
 import { test } from "node:test";
+import { LOOP_DEFAULTS } from "../../src/core/config.ts";
 import { checkpointPath } from "../../src/core/evidence.ts";
 import { runCli } from "../helpers/cli.ts";
 import { writeFiles } from "../helpers/fixtures.ts";
 import { gate, gateCli, ran } from "../helpers/gates.ts";
 import { arm, editLoop, loopFile, loopProject, minutesAgo, nextJson, ok, pause, says } from "../helpers/loop.ts";
 import { firstDifference, snapshot } from "../helpers/snapshot.ts";
-import { checkpointFile } from "../helpers/stories.ts";
+import { checkpointFile, storyPath } from "../helpers/stories.ts";
+import { atTerminal } from "../helpers/terminal.ts";
 
 const blockerOf = (root: string) =>
   (checkpointFile(root) as { blocked: { reason: string; do: string } | null }).blocked;
@@ -347,4 +349,161 @@ process.exitCode = 1;
   assert.equal(endedOf(root)?.reason, "Ended while the gate ran.");
   assert.equal(loopFile(root)?.gateRuns, 0);
   assert.deepEqual(loopFile(root)?.failing, {});
+});
+
+// ---------------------------------------------------------------- S-037: the run record
+
+const RUN = ".doggo-stack/local/run.json";
+const TIMESTAMP = /^\d{4}-\d\d-\d\dT[\d:.]+Z$/;
+const runFile = (root: string): Record<string, unknown> | null => {
+  try {
+    return JSON.parse(readFileSync(join(root, RUN), "utf8"));
+  } catch {
+    return null;
+  }
+};
+const withTest = (id: string) => ({ id, fields: [`tests: [test/${id}.test.js]`] });
+
+// S-001 taken to Done the way the agent would.
+function close(root: string, id = "S-001") {
+  writeFiles(root, { [`test/${id}.test.js`]: "// it works\n" });
+  ok(gateCli(root));
+  ok(runCli(root, ["story", "verify", id, `AC-1:test/${id}.test.js`]));
+  ok(runCli(root, ["story", "review", id, "--clean"]));
+  return ok(runCli(root, ["story", "done", id]));
+}
+
+test("S-037 AC-1: a run leaves a record of its mode, goal, times, end and why, and the stories Done, in either mode", async (t) => {
+  for (const mode of ["hitl", "unattended"] as const) {
+    const root = await loopProject(t, { stories: [withTest("S-001")] });
+    ok(arm(root, "S-001", "--mode", mode));
+    assert.equal(runFile(root), null, "a run has no record until it ends");
+    close(root);
+    const ended = runFile(root);
+    assert.ok(ended, "the record is written when the run ends");
+    assert.equal(ended.mode, mode);
+    assert.deepEqual(ended.goal, { kind: "story", story: "S-001" });
+    assert.equal(ended.exit, "Done");
+    assert.equal(ended.why, "The goal is met: the story S-001 is Done.");
+    assert.deepEqual(ended.done, ["S-001"]);
+    assert.match(String(ended.armedAt), TIMESTAMP);
+    assert.match(String(ended.endedAt), TIMESTAMP);
+    assert.equal(ended.disarmedAt, null);
+    const paused = ok(pause(root));
+    assert.match(
+      paused.stdout,
+      /\nThe run ended Done\. Its record is in \.doggo-stack\/local\/run\.json, until the next run is armed\.\n$/,
+    );
+    const record = runFile(root);
+    assert.equal(record?.endedAt, ended.endedAt);
+    assert.match(String(record?.disarmedAt), TIMESTAMP);
+    assert.deepEqual({ ...record, disarmedAt: null }, ended);
+  }
+});
+
+test("S-037 AC-2: the record gives each limit of the run, what it used and what was allowed", async (t) => {
+  const root = await loopProject(t, { loop: { maxFixAttempts: 2, maxGateRuns: 5 } });
+  ok(arm(root));
+  says(root, "lint", "fail: one");
+  fails(root);
+  says(root, "lint", "fail: two");
+  fails(root);
+  says(root, "lint", "fine");
+  ok(gateCli(root));
+  editLoop(root, (record) => {
+    record.armedAt = minutesAgo(12);
+  });
+  ok(pause(root));
+  const record = runFile(root);
+  assert.deepEqual(record?.limits, [
+    { setting: "loop.maxMinutes", used: 12, allowed: LOOP_DEFAULTS.maxMinutes },
+    { setting: "loop.maxStoriesPerRun", used: 0, allowed: LOOP_DEFAULTS.maxStoriesPerRun },
+    { setting: "loop.maxGateRuns", used: 3, allowed: 5 },
+    { setting: "loop.maxFixAttempts", used: 1, allowed: 2 },
+    // lint.txt, which the fix wrote.
+    { setting: "loop.maxChangedFiles", used: 1, allowed: LOOP_DEFAULTS.maxChangedFiles },
+  ]);
+  // Disarmed with the agent's next action still to take: the run waits for whoever goes on with it.
+  assert.equal(record?.exit, "Waiting");
+  assert.match(
+    String(record?.why),
+    /^The loop was disarmed before its run ended, with the agent's next action still to take: \S+ S-001\.$/,
+  );
+});
+
+test("S-037 AC-3: the record lists every assumption the run took, from the Loop assumptions in its stories' notes", async (t) => {
+  const root = await loopProject(t);
+  ok(arm(root));
+  // The agent notes an assumption as it takes it. The notes are not part of what was approved.
+  const text = readFileSync(join(root, storyPath("S-001")), "utf8");
+  writeFiles(root, {
+    [storyPath("S-001")]: text.replace(
+      "- Nothing yet.",
+      "- Nothing yet.\n\n### Loop assumptions\n- Took the default port.\n- Kept the old name.",
+    ),
+  });
+  ok(pause(root));
+  assert.deepEqual(runFile(root)?.assumptions, [
+    { story: "S-001", text: "Took the default port." },
+    { story: "S-001", text: "Kept the old name." },
+  ]);
+});
+
+test("S-037 AC-4: a run that reaches its time limit or its gate run limit ends with that reason in its record, and the CLI leaves the tree as it was", async (t) => {
+  const outside = [".git", ".doggo-stack/local", "ran.txt"];
+  const timed = await loopProject(t, { loop: { maxMinutes: 30 } });
+  ok(arm(timed, "S-001", "--mode", "unattended"));
+  writeFiles(timed, { "src/half.js": "// half done\n" });
+  editLoop(timed, (record) => {
+    record.armedAt = minutesAgo(31);
+  });
+  let before = snapshot(timed, outside);
+  assert.equal(gateCli(timed).status, 1);
+  assert.equal(firstDifference(before, snapshot(timed, outside)), null);
+  const budget = runFile(timed);
+  assert.equal(budget?.exit, "Budget");
+  assert.equal(budget?.why, "The run has gone on for 31 minutes since it was armed, and loop.maxMinutes is 30.");
+  assert.equal(budget?.disarmedAt, null);
+
+  const counted = await loopProject(t, { loop: { maxGateRuns: 1 } });
+  ok(arm(counted, "S-001", "--mode", "unattended"));
+  says(counted, "lint", "fail: one");
+  before = snapshot(counted, outside);
+  fails(counted);
+  assert.equal(firstDifference(before, snapshot(counted, outside)), null);
+  const blocked = runFile(counted);
+  assert.equal(blocked?.exit, "Blocked");
+  assert.equal(blocked?.why, "The gate has run 1 time on S-001 in this run, and loop.maxGateRuns is 1.");
+});
+
+test("S-037 AC-5: the record stays until the next run is armed, and status and loop pause say how the last run ended and where", async (t) => {
+  const root = await loopProject(t);
+  ok(arm(root));
+  ok(runCli(root, ["story", "block", "S-001", "--reason", "The API key is missing.", "--do", "Add API_KEY to .env."]));
+  const paused = ok(pause(root));
+  assert.match(
+    paused.stdout,
+    /\nThe run ended Blocked\. Its record is in \.doggo-stack\/local\/run\.json, until the next run is armed\.\n$/,
+  );
+  assert.equal(runFile(root)?.why, "S-001 is blocked: The API key is missing.");
+
+  const status = ok(runCli(root, ["status"])).stdout;
+  assert.match(
+    status,
+    /^Loop: none armed\. The last run ended Blocked at \S+: S-001 is blocked: The API key is missing\. Its record is in \.doggo-stack\/local\/run\.json\.$/m,
+  );
+  const data = JSON.parse(ok(runCli(root, ["status", "--json"])).stdout);
+  assert.deepEqual(Object.keys(data.lastRun), ["exit", "why", "armedAt", "endedAt", "record"]);
+  assert.equal(data.lastRun.exit, "Blocked");
+  assert.equal(data.lastRun.record, RUN);
+  // Still there after other commands.
+  ok(runCli(root, ["next"]));
+  assert.ok(runFile(root));
+
+  // The next run's arming removes it.
+  const unblock = await atTerminal(root, ["story", "unblock", "S-001"], ["y"]);
+  assert.equal(unblock.status, 0, unblock.stdout);
+  ok(arm(root));
+  assert.equal(runFile(root), null);
+  assert.equal(JSON.parse(ok(runCli(root, ["status", "--json"])).stdout).lastRun, null);
 });

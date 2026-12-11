@@ -29,6 +29,7 @@ import {
   PAUSE_COMMAND,
   startIn,
 } from "../../core/loop.ts";
+import { RUN_PATH } from "../../core/run.ts";
 import {
   type ApprovalCheck,
   checkApproval,
@@ -305,7 +306,11 @@ function storyStart(args: string[], io: Io): number {
       const run = arming
         ? armLoop(arming.mode ?? config.loop.mode, goal as LoopGoal, id, now.files, at)
         : startIn(armed as Loop, id, now.files);
-      applyTransaction(root, "story start", { writes: [loopChange(run), now.cache] });
+      // The last run's record stays until the next run is armed (S-037).
+      applyTransaction(root, "story start", {
+        writes: [loopChange(run), now.cache],
+        removes: arming ? [RUN_PATH] : [],
+      });
       io.out(`${id} is started already, since ${checkpoint.start.at}, and its start is kept.`);
       io.out(arming ? armedLine(run) : `The loop moves on to ${id}.`);
       for (const line of warning) io.err(line);
@@ -326,6 +331,7 @@ function storyStart(args: string[], io: Io): number {
         now.cache,
         ...(run ? [loopChange(run)] : []),
       ],
+      removes: arming ? [RUN_PATH] : [],
     });
     const count = now.files.size === 1 ? "1 file" : `${now.files.size} files`;
     io.out(

@@ -74,7 +74,21 @@ export interface Loop {
   done: string[];
   // Set once the run has ended. It stays until the loop is disarmed.
   ended: Ended | null;
+  // The most that one story of this run has used of each limit counted for a story, for the run's record (S-037).
+  // The story the run is on is counted in as it goes.
+  most: Most;
 }
+
+export interface Most {
+  gateRuns: number;
+  fixAttempts: number;
+  changedFiles: number;
+}
+
+const NO_USE: Most = { gateRuns: 0, fixAttempts: 0, changedFiles: 0 };
+
+// The fix attempts used on the checks that are failing: a check that has failed n gate runs in a row has used n - 1.
+export const fixesUsed = (failing: Map<string, number>) => Math.max(0, ...[...failing.values()].map((n) => n - 1));
 
 export type LoopRead = { state: "none" } | { state: "unreadable"; why: string } | { state: "armed"; loop: Loop };
 
@@ -109,6 +123,17 @@ function readFiles(value: unknown): Map<string, string> | null {
   return files;
 }
 
+// A record written before the run counted what it used has no counts. It is read as having used nothing yet.
+function readMost(value: unknown): Most {
+  if (value === undefined) return { ...NO_USE };
+  if (!isObject(value)) throw new Damaged("what it used is not a record");
+  onlyKeys(value, ["gateRuns", "fixAttempts", "changedFiles"]);
+  const { gateRuns, fixAttempts, changedFiles } = value;
+  if (!isCount(gateRuns) || !isCount(fixAttempts) || !isCount(changedFiles))
+    throw new Damaged("what it used is not whole numbers");
+  return { gateRuns, fixAttempts, changedFiles };
+}
+
 function readEnded(value: unknown): Ended | null {
   if (value === null) return null;
   if (!isObject(value)) throw new Damaged("its end is not a record");
@@ -136,6 +161,8 @@ export function readLoop(root: string): LoopRead {
       "lastFailure",
       "done",
       "ended",
+      // Optional: a record from before S-037 has none.
+      ...(Object.hasOwn(data, "most") ? ["most"] : []),
     ]);
     if (data.mode !== "hitl" && data.mode !== "unattended") throw new Damaged("its mode is not hitl or unattended");
     if (!isTimestamp(data.armedAt)) throw new Damaged("it has no ISO timestamp for when it was armed");
@@ -164,6 +191,7 @@ export function readLoop(root: string): LoopRead {
       lastFailure: data.lastFailure,
       done: data.done as string[],
       ended: readEnded(data.ended),
+      most: readMost(data.most),
     };
   });
   if (read.state === "missing") return { state: "none" };
@@ -187,6 +215,7 @@ export function loopChange(loop: Loop): FileChange {
       lastFailure: loop.lastFailure,
       done: loop.done,
       ended,
+      most: loop.most,
     }),
   };
 }
@@ -215,6 +244,7 @@ const blankLoop = (mode: RunMode, goal: LoopGoal, armedAt: string): Loop => ({
   lastFailure: null,
   done: [],
   ended: null,
+  most: { ...NO_USE },
 });
 
 // The run moves on to a story: what it counts for a story starts again.
@@ -263,7 +293,13 @@ export function countGateRun(loop: Loop, seen: GateSeen | null): { loop: Loop; r
   // `gate --red` is counted as a run, and is expected to fail, so it is not a failure to fix.
   const failure = seen ? seen.failure : loop.lastFailure;
   const repeated = seen !== null && failure !== null && failure === loop.lastFailure;
-  return { loop: { ...loop, gateRuns: loop.gateRuns + 1, failing, lastFailure: failure }, repeated };
+  const gateRuns = loop.gateRuns + 1;
+  const most = {
+    ...loop.most,
+    gateRuns: Math.max(loop.most.gateRuns, gateRuns),
+    fixAttempts: Math.max(loop.most.fixAttempts, fixesUsed(failing)),
+  };
+  return { loop: { ...loop, gateRuns, failing, lastFailure: failure, most }, repeated };
 }
 
 export interface Reached {

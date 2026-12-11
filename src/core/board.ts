@@ -7,6 +7,7 @@ import type { RunMode } from "./config.ts";
 import { bindingsNow, type EvidenceRead, readEvidence } from "./evidence.ts";
 import { takeFingerprint } from "./fingerprint.ts";
 import { type Action, type Goal, type RouterState, route, type StoryState, sentence } from "./router.ts";
+import { type RunRead, readRun } from "./run.ts";
 import type { Story } from "./story.ts";
 
 // Where a story stands. A started story's phase is the step that stands first between it and Done, as the router
@@ -77,6 +78,8 @@ export interface Board {
   lastGate: EvidenceRead;
   // A story file that does not read, which the board cannot count.
   broken: { path: string; why: string } | null;
+  // The last run's record, read while no loop is armed (S-037).
+  lastRun: RunRead;
 }
 
 // ---------------------------------------------------------------- reading
@@ -85,6 +88,8 @@ export interface BoardInput {
   state: RouterState;
   // The last gate run on the project, read only when no story is started.
   projectGate: EvidenceRead;
+  // The last run's record, read only while no loop is armed. Optional, so that a board built in a test needs none.
+  lastRun?: RunRead;
 }
 
 // Reads what the board needs, beside the router's state, which the CLI reads as `next` does. Like `next`, it writes
@@ -94,7 +99,8 @@ export function readBoard(root: string, state: RouterState): BoardInput {
   const projectGate: EvidenceRead = quiet
     ? { state: "missing" }
     : readEvidence(root, null, "gate", bindingsNow(root, takeFingerprint(root).fingerprint, null));
-  return { state, projectGate };
+  const lastRun: RunRead = state.loop.state === "none" ? readRun(root) : { state: "none" };
+  return { state, projectGate, lastRun };
 }
 
 // ---------------------------------------------------------------- the board
@@ -194,5 +200,6 @@ export function board(input: BoardInput, goal: Goal, mode: RunMode): Board {
     loop: state.loop,
     lastGate: state.started ? state.started.done.gate : input.projectGate,
     broken: state.broken,
+    lastRun: input.lastRun ?? { state: "none" },
   };
 }

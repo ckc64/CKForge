@@ -26,6 +26,7 @@ As a developer I want each run to leave a short record of what it did and why it
 - TD-35 items 2 and 7, and FR-511.
 - The limits already end a run, at each command and at the stop gate (TD-47, TD-50 item 44). This story makes their end readable after the run.
 - The guard's denials are added to the record by S-038.
+- Built on 2026-12-11. TD-52 items 16 to 20.
 
 <!-- doggo-stack:record:start -->
 <!-- written by the CLI at Done. Do not edit. -->
