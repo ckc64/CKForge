@@ -1,13 +1,14 @@
 // S-009: `doctor` says whether an install is healthy, and what to do about each finding. It changes nothing.
 import assert from "node:assert/strict";
-import { appendFileSync, chmodSync, mkdtempSync, realpathSync, rmSync, writeFileSync } from "node:fs";
+import { appendFileSync, mkdtempSync, realpathSync, rmSync, writeFileSync } from "node:fs";
 import { tmpdir } from "node:os";
-import { delimiter, join } from "node:path";
+import { join } from "node:path";
 import { test } from "node:test";
 import { CAPABILITIES } from "../../src/adapters/claude-code/capabilities.ts";
 import type { Io } from "../../src/cli/io.ts";
 import { main } from "../../src/cli/main.ts";
 import { compareVersions } from "../../src/core/version.ts";
+import { fakeClaude } from "../helpers/agent.ts";
 import { CRASHED, runCli } from "../helpers/cli.ts";
 import { applyChanges, type Change, makeRepo, writeFiles } from "../helpers/fixtures.ts";
 import { CONFIG, IGNORE, installedRepo, MANIFEST, RULE, RUNTIME, read, SETTINGS, SKILL } from "../helpers/install.ts";
@@ -196,20 +197,6 @@ test("init, then changes to the project, then doctor, then uninstall: every user
   applyChanges(expected, [...work.filter((change) => !("append" in change)), { add: IGNORE, content: "dist/\n" }]);
   assert.equal(firstDifference(snapshot(expected), snapshot(root)), null);
 });
-
-// A stand-in for claude, first on the PATH, that prints the given line and exits with the given status.
-function fakeClaude(t: { after(fn: () => void): void }, line: string, status = 0): Record<string, string> {
-  const dir = realpathSync(mkdtempSync(join(tmpdir(), "doggo-claude-")));
-  t.after(() => rmSync(dir, { recursive: true, force: true }));
-  if (process.platform === "win32")
-    writeFileSync(join(dir, "claude.cmd"), `@echo off\r\necho ${line}\r\nexit /b ${status}\r\n`);
-  else {
-    writeFileSync(join(dir, "claude"), `#!/bin/sh\necho '${line}'\nexit ${status}\n`);
-    chmodSync(join(dir, "claude"), 0o755);
-  }
-  const key = Object.keys(process.env).find((name) => name.toUpperCase() === "PATH") ?? "PATH";
-  return { [key]: `${dir}${delimiter}${process.env[key] ?? ""}` };
-}
 
 const lines = (stdout: string, label: string) => stdout.split("\n").filter((line) => line.startsWith(`  ${label} `));
 

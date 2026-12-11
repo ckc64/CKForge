@@ -2,17 +2,21 @@
 // a run ends after as many stories as it may close, and uninstall refuses while a loop is armed. The limits that end
 // or block a run are in limits.test.ts.
 import assert from "node:assert/strict";
-import { existsSync, rmSync } from "node:fs";
+import { existsSync, readFileSync, rmSync } from "node:fs";
 import { join } from "node:path";
 import { test } from "node:test";
+import { CAPABILITIES } from "../../src/adapters/claude-code/capabilities.ts";
 import { checkpointPath } from "../../src/core/evidence.ts";
 import { LOOP_PATH } from "../../src/core/loop.ts";
+import { compareVersions } from "../../src/core/version.ts";
+import { currentClaude, fakeClaude } from "../helpers/agent.ts";
 import { runCli } from "../helpers/cli.ts";
 import { writeFiles } from "../helpers/fixtures.ts";
 import { gateCli } from "../helpers/gates.ts";
-import { arm, loopFile, loopProject, nextJson, ok, pause, says } from "../helpers/loop.ts";
+import { CONFIG } from "../helpers/install.ts";
+import { arm, commitAll, loopFile, loopProject, nextJson, ok, pause, says } from "../helpers/loop.ts";
 import { firstDifference, snapshot } from "../helpers/snapshot.ts";
-import { checkpointFile } from "../helpers/stories.ts";
+import { checkpointFile, storyPath } from "../helpers/stories.ts";
 
 // A chore taken to Done the way the agent would: the gate, the test named for its criterion, a clean review.
 function close(root: string, id: string) {
@@ -68,6 +72,7 @@ test("AC-1: the mode and the goal can be given, the config's loop.mode is the de
     loop: { mode: "unattended" },
     stories: [{ fields: ["tests: []", "feature: auth"] }, { id: "S-002", fields: ["tests: []", "feature: auth"] }],
   });
+  commitAll(root);
   ok(arm(root));
   assert.equal(loopFile(root)?.mode, "unattended");
   ok(pause(root));
@@ -277,4 +282,131 @@ test("AC-1: a run that moves on to a story without Done, as after a damaged chec
   assert.equal(record.gateRuns, 0);
   assert.deepEqual(record.failing, {});
   assert.equal(record.lastFailure, null);
+});
+
+// ---------------------------------------------------------------- S-034: the preconditions of an unattended run
+
+const unattended = (root: string, env: Record<string, string>, id = "S-001") =>
+  runCli(root, ["story", "start", id, "--loop", "--mode", "unattended"], { env });
+const refusedWith = (result: { status: number; stderr: string }) => {
+  assert.equal(result.status, 1, result.stderr);
+  assert.match(result.stderr, /^doggo-stack story start: an unattended run cannot be armed here\. /);
+  return result.stderr;
+};
+
+test("S-034 AC-1: an unattended run is not armed on changes that are not committed, which it names, and ignored files do not count", async (t) => {
+  const root = await loopProject(t);
+  commitAll(root);
+  const env = currentClaude();
+  writeFiles(root, { "checks/probe.js": "// changed\n", "notes/draft.md": "draft\n", "ran.txt": "lint\n" });
+  const before = snapshot(root);
+  const stderr = refusedWith(unattended(root, env));
+  assert.match(
+    stderr,
+    /The working tree has changes that are not committed: checks\/probe\.js, notes\/draft\.md\. Commit them or stash them, so that everything the run changes is its own work\.\n$/,
+  );
+  assert.doesNotMatch(stderr, /ran\.txt/, "git ignores it");
+  assert.equal(firstDifference(before, snapshot(root)), null);
+  assert.equal(loopFile(root), null);
+  commitAll(root);
+  assert.match(ok(unattended(root, env)).stdout, /Armed a loop in unattended mode, with the goal the story S-001\./);
+});
+
+test("S-034 AC-2: an unattended run is not armed while another loop is, which it names", async (t) => {
+  const root = await loopProject(t, { stories: [{}, { id: "S-002" }] });
+  ok(arm(root, "S-001"));
+  const before = snapshot(root);
+  const second = unattended(root, currentClaude(), "S-002");
+  assert.equal(second.status, 1);
+  assert.match(
+    second.stderr,
+    /a loop is armed already in this working tree, armed at \S+ in hitl mode, with the goal the story S-001, on S-001\. One loop runs at a time\. Disarm it with "doggo-stack loop pause" first\./,
+  );
+  assert.equal(firstDifference(before, snapshot(root)), null);
+});
+
+test("S-034 AC-3: an unattended run is not armed on a Claude Code that lacks a capability, or does not say its version", async (t) => {
+  const root = await loopProject(t);
+  commitAll(root);
+  const before = snapshot(root);
+  const old = "2.0.30";
+  const lacking = CAPABILITIES.filter((capability) => compareVersions(old, capability.since ?? "0") < 0);
+  assert.ok(lacking.length > 1, "the old version lacks more than one");
+  const stderr = refusedWith(unattended(root, fakeClaude(t, `${old} (Claude Code)`)));
+  assert.match(stderr, new RegExp(`Claude Code ${old.replace(/\./g, "\\.")} lacks what unattended mode needs: `));
+  for (const capability of lacking)
+    assert.ok(stderr.includes(`${capability.name}, from ${capability.since}`), capability.id);
+  const newest = lacking
+    .map((capability) => capability.since ?? "")
+    .sort(compareVersions)
+    .at(-1);
+  assert.ok(stderr.includes(`Update Claude Code to ${newest} or later.`), stderr);
+
+  for (const env of [fakeClaude(t, "command not found", 127), fakeClaude(t, "Claude Code")]) {
+    const silent = refusedWith(unattended(root, env));
+    assert.match(
+      silent,
+      /Claude Code was not found, or did not say its version, so what it can do cannot be checked\. Check that Claude Code runs here and says its version\./,
+    );
+  }
+  assert.equal(firstDifference(before, snapshot(root)), null);
+});
+
+test("S-034 AC-4: an unattended run is not armed on an approval that no longer matches the criteria or the gates", async (t) => {
+  const root = await loopProject(t);
+  const story = readFileSync(join(root, storyPath("S-001")), "utf8");
+  writeFiles(root, { [storyPath("S-001")]: story.replace("| It works |", "| It works, and fast |") });
+  commitAll(root);
+  const before = snapshot(root);
+  const stale = unattended(root, currentClaude());
+  assert.equal(stale.status, 1);
+  assert.match(
+    stale.stderr,
+    /S-001's approval is out of date: .*Approve it in a terminal with "doggo-stack story approve S-001"\./,
+  );
+  assert.equal(firstDifference(before, snapshot(root)), null);
+
+  const gates = await loopProject(t);
+  const config = JSON.parse(readFileSync(join(gates, CONFIG), "utf8"));
+  config.gates[0].timeoutMinutes = 3;
+  writeFiles(gates, { [CONFIG]: `${JSON.stringify(config, null, 2)}\n` });
+  commitAll(gates);
+  const moved = unattended(gates, currentClaude());
+  assert.equal(moved.status, 1);
+  assert.match(
+    moved.stderr,
+    /S-001's approval is out of date: the gate settings changed after it was approved on \S+\. Approve it in a terminal with "doggo-stack story approve S-001"\./,
+  );
+});
+
+test("S-034 AC-5: every failing precondition is named with what to do, nothing changes, and once they hold the loop is armed as before", async (t) => {
+  const root = await loopProject(t);
+  writeFiles(root, { "notes/draft.md": "draft\n" });
+  const before = snapshot(root);
+  const stderr = refusedWith(unattended(root, fakeClaude(t, "2.0.30 (Claude Code)")));
+  assert.match(
+    stderr,
+    /The working tree has changes that are not committed: .* Commit them or stash them, .* Claude Code 2\.0\.30 lacks what unattended mode needs: .* Update Claude Code to \S+ or later\.\n$/,
+  );
+  assert.equal(firstDifference(before, snapshot(root)), null);
+  commitAll(root);
+  const armed = ok(unattended(root, currentClaude()));
+  assert.match(armed.stdout, /^Started S-001\./m);
+  assert.match(
+    armed.stdout,
+    /Armed a loop in unattended mode, with the goal the story S-001\. Its limits are counted from now\./,
+  );
+  assert.equal(loopFile(root)?.mode, "unattended");
+});
+
+test("S-034 AC-6: a loop armed with a person in it asks none of this: not the tree, and not the agent", async (t) => {
+  const root = await loopProject(t);
+  writeFiles(root, { "notes/draft.md": "draft\n" });
+  const mark = join(root, "..", `${Date.now()}-asked.txt`);
+  t.after(() => rmSync(mark, { force: true }));
+  const armed = runCli(root, ["story", "start", "S-001", "--loop"], {
+    env: fakeClaude(t, "2.0.30 (Claude Code)", 0, mark),
+  });
+  assert.match(ok(armed).stdout, /Armed a loop in hitl mode/);
+  assert.ok(!existsSync(mark), "the agent's version is not asked");
 });

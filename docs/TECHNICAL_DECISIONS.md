@@ -2,7 +2,7 @@
 
 | | |
 |---|---|
-| Status | Decided by the CTO under delegated authority on 2026-12-10. The founder approved the v0.1 scope the same day, so no entry is waiting on scope. The founder can reopen any entry. TD-35 to TD-41 were added the same day, in answer to an independent review. TD-42 checks the plan against the founder's original brief. The founder gave the go ahead for M1 the same day. TD-44 records details settled while building M1, and TD-45 answers a review of its code. M1 was merged the same day. TD-46 records how M2 is sliced into stories, which the founder approved. TD-47 records details settled while building M2. The founder renamed the product DOGGO Stack the same day, and TD-48 records what follows from that. On 2026-12-11 M2 was merged, and TD-49 records how M3a is sliced into stories. TD-50 records details settled while building M3a. TD-51 records how M3b is sliced into stories, which the founder approved the same day. |
+| Status | Decided by the CTO under delegated authority on 2026-12-10. The founder approved the v0.1 scope the same day, so no entry is waiting on scope. The founder can reopen any entry. TD-35 to TD-41 were added the same day, in answer to an independent review. TD-42 checks the plan against the founder's original brief. The founder gave the go ahead for M1 the same day. TD-44 records details settled while building M1, and TD-45 answers a review of its code. M1 was merged the same day. TD-46 records how M2 is sliced into stories, which the founder approved. TD-47 records details settled while building M2. The founder renamed the product DOGGO Stack the same day, and TD-48 records what follows from that. On 2026-12-11 M2 was merged, and TD-49 records how M3a is sliced into stories. TD-50 records details settled while building M3a. TD-51 records how M3b is sliced into stories, which the founder approved the same day. TD-52 records details settled while building M3b. |
 | Date | 2026-12-10 |
 | Related | [ARCHITECTURE.md](ARCHITECTURE.md), [OPEN_QUESTIONS.md](OPEN_QUESTIONS.md) |
 
@@ -78,6 +78,7 @@ Status values used below:
 | TD-49 | M3a as thirteen stories: skills and hooks call the pinned runtime, the handoff note goes through a new `handoff` command, the policy joins the config, and the agent's `loop pause` is an M3b matter. | Decided. The founder approved the stories on 2026-12-11. |
 | TD-50 | Details settled while building M3a: what the constitution says and leaves to the skills, how content tests count tokens and check what a skill names, where the memory files are seeded, and `uninstall --dry-run`. | Decided |
 | TD-51 | M3b as eleven stories: one unattended run for each session, the guard's refusal checked in each permission mode, a record for every run, the agent commits and the CLI checks, and the mode offered last. | Decided. The founder approved the stories on 2026-12-11. |
+| TD-52 | Details settled while building M3b: when and how the preconditions of an unattended run are checked. | Decided |
 
 ---
 
@@ -1594,6 +1595,21 @@ None ships in v0.1, and TD-16 stands: an integration is an optional descriptor. 
 | A run record for unattended runs only | Two paths to build and test, for a record that costs nothing in the other mode. |
 
 **Cost.** Eleven stories, most of them small, since M2 and M3a built the limits, the mode and the refusals. The estimate stays at 3 to 5 days. S-039 and scenario D run on the subscription, at no cost.
+
+---
+
+<a id="td-52"></a>
+## TD-52. Details settled while building M3b
+
+**Origin.** As in M1, M2 and M3a (TD-44, TD-47, TD-50), building M3b settles points that the plan and the stories left open. Each one is settled in code or content and covered by a test, and is recorded here with its reason. The list grows story by story.
+
+**Decision.**
+
+1. **The preconditions are checked when the loop is armed, after the checks every loop has** (S-034). The single loop and the approval were already checked for every loop (S-014, S-017), so an unattended run adds two: a clean tree and the agent's capabilities. Every one of the two that fails is named in one message, each with what to do, so that one try shows the whole way to a run.
+2. **A clean tree is what `git status` says, untracked files included and ignored ones left out.** The fingerprint's cache and the loop's own record are in `.doggo-stack/local/`, which `init` makes git ignore, so a run's own state never counts against it. Ten changed files are named, then the rest are counted.
+3. **The agent's version is asked only when an unattended loop is armed,** through the adapter, with the limit of TD-50 item 49. A capability whose first version is not on record cannot be confirmed, so it refuses the run, as a missing one does. The refusal names each capability that is missing with its version, and the newest version among them as the one to update to.
+4. **The preconditions live in one place, `src/cli/unattended.ts`,** so that `doctor --unattended` (S-036) reports exactly what arming checks. Core holds no part of them, since the capability check needs the adapters, which core never imports (TD-40).
+5. **The tests arm through a stand-in `claude`,** first on the PATH, with every capability, and commit the fixture before an unattended run. On a real run inside Claude Code's sandbox, `claude --version` answers: smoke scenario A armed its unattended loop and passed after this change.
 
 ---
 
