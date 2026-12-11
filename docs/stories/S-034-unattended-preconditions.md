@@ -28,6 +28,7 @@ As a developer I want an unattended run to start only from a known state, so tha
 - One loop per working tree already holds in both modes (S-017). AC-2 tests it again for an unattended run.
 - Unattended mode needs every capability in Claude Code's table (TD-51 item 3). The version is asked only here and in `doctor`, so other commands pay nothing for it.
 - The commit authorisation's check of the branch is S-040's.
+- Built on 2026-12-11. What was settled while building it is in TD-52 items 1 to 5. The checks are in `src/cli/unattended.ts`, for `doctor --unattended` to report the same.
 
 <!-- doggo-stack:record:start -->
 <!-- written by the CLI at Done. Do not edit. -->

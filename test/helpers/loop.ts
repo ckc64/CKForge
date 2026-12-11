@@ -5,8 +5,9 @@ import { readFileSync } from "node:fs";
 import { join } from "node:path";
 import type { Gate, LoopSettings } from "../../src/core/config.ts";
 import { LOOP_PATH } from "../../src/core/loop.ts";
+import { currentClaude } from "./agent.ts";
 import { runCli } from "./cli.ts";
-import { writeFiles } from "./fixtures.ts";
+import { git, writeFiles } from "./fixtures.ts";
 import { gate, gateRepo } from "./gates.ts";
 import { CONFIG } from "./install.ts";
 import { type StoryOptions, writeStory } from "./stories.ts";
@@ -69,9 +70,18 @@ export const ok = (result: { status: number; stdout: string; stderr: string }) =
   return result;
 };
 
-// `story start <id> --loop`, with the options given.
-export const arm = (root: string, id = "S-001", ...options: string[]) =>
-  runCli(root, ["story", "start", id, "--loop", ...options]);
+// `story start <id> --loop`, with the options given, and a Claude Code with every capability on the PATH. An
+// unattended run is armed only on a clean tree (S-034), so for one the project is committed first.
+export function arm(root: string, id = "S-001", ...options: string[]) {
+  if (options.includes("unattended") || options.includes("--mode=unattended")) commitAll(root);
+  return runCli(root, ["story", "start", id, "--loop", ...options], { env: currentClaude() });
+}
+
+// Commits everything in the project, as a person would before an unattended run.
+export function commitAll(root: string): void {
+  git(root, "add", "-A");
+  git(root, "commit", "-q", "--allow-empty", "-m", "Ready for an unattended run");
+}
 export const pause = (root: string) => runCli(root, ["loop", "pause"]);
 
 // The loop's record as it is on disk, or null when there is none.

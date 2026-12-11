@@ -64,6 +64,23 @@ export function installState(root: string): InstallState {
   }
 }
 
+// The files with changes that are not committed, untracked ones included and those git ignores left out, as git
+// names them from the root. Empty when the tree is clean. Null when git cannot say.
+export function uncommitted(root: string): string[] | null {
+  const out = git(root, ["-c", "core.quotepath=false", "status", "--porcelain", "-z", "--untracked-files=all"]);
+  if (out === null) return null;
+  const paths: string[] = [];
+  const entries = out.split("\0");
+  for (let index = 0; index < entries.length; index += 1) {
+    const entry = entries[index] ?? "";
+    if (entry.length < 4) continue;
+    paths.push(entry.slice(3));
+    // A rename or a copy is followed by the path it came from, which is not a change of its own.
+    if (entry[0] === "R" || entry[0] === "C") index += 1;
+  }
+  return paths;
+}
+
 export function detect(cwd: string, adapters: Adapter[], nodeVersion: string = process.versions.node): Detection {
   let root: string | null = null;
   let gitState: Detection["git"] = "ok";

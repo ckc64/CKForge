@@ -46,6 +46,7 @@ import {
   staleWhy,
 } from "../../core/story.ts";
 import { EXIT, type Io, saidYes, UsageError } from "../io.ts";
+import { refusalText, unattendedRefusals } from "../unattended.ts";
 import { runGoesOn } from "./loop.ts";
 import { isExpected, needsPerson, projectRoot, reportRecovery } from "./shared.ts";
 import { storyDone, storyReview, storySignoff, storyVerify } from "./story-close.ts";
@@ -282,6 +283,13 @@ function storyStart(args: string[], io: Io): number {
         throw new LedgerError(
           `${id} is not part of the feature ${arming.feature}, so a loop with that goal cannot start on it.`,
         );
+      // An unattended run starts only from a known state (S-034, TD-35 item 1). The approval and the single loop
+      // are checked above for every loop.
+      if ((arming.mode ?? config.loop.mode) === "unattended") {
+        const refusals = unattendedRefusals(root);
+        if (refusals.length > 0)
+          throw new LedgerError(`an unattended run cannot be armed here. ${refusalText(refusals)}`);
+      }
     } else if (armed && !inLoopGoal(armed.goal, story))
       throw new LedgerError(
         `a loop is armed with the goal ${goalText(armed.goal)}, and ${id} is not part of it. ` +
