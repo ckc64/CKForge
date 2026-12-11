@@ -171,7 +171,7 @@ test("AC-3: the mapping holds for its criteria, whatever the code and gates did 
       input.verify = stale(input.verify, "spec");
     }),
     [
-      'AC-1 has no test named for it. Map each to one of S-001\'s tests with "doggo-stack story verify S-001 AC-1=<test file>".',
+      'AC-1 has no test named for it. Map each to one of S-001\'s tests with "doggo-stack story verify S-001 AC-1:<test file>".',
     ],
   );
 });

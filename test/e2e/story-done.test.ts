@@ -129,7 +129,7 @@ test("AC-1: a criterion with no resolution is refused, then allowed once it has 
   await takeSteps(root, ["verify", "signoff"]);
   refused(
     root,
-    /^AC-1 has no test named for it\. Map each to one of S-001's tests with "doggo-stack story verify S-001 AC-1=<test file>"\.$/,
+    /^AC-1 has no test named for it\. Map each to one of S-001's tests with "doggo-stack story verify S-001 AC-1:<test file>"\.$/,
     /^AC-2 is not signed off\. A person signs off in a terminal with "doggo-stack story signoff S-001"\.$/,
   );
   steps.verify(root);
@@ -225,9 +225,9 @@ test("AC-3: usage errors name the form a pair takes", async (t) => {
   for (const [args, message] of [
     [
       [],
-      /name a test for each test criterion, for example: doggo-stack story verify S-001 AC-1=test\/sign-in\.test\.ts/,
+      /name a test for each test criterion, for example: doggo-stack story verify S-001 AC-1:test\/sign-in\.test\.ts/,
     ],
-    [["AC-1"], /"AC-1" is not a criterion and a test file, such as AC-1=test\/sign-in\.test\.ts\./],
+    [["AC-1"], /"AC-1" is not a criterion and a test file, such as AC-1:test\/sign-in\.test\.ts\./],
     [["AC-1=a.js", "AC-1=b.js"], /AC-1 is given twice\./],
   ] as const) {
     const result = runCli(root, ["story", "verify", "S-001", ...args]);
@@ -324,6 +324,9 @@ test("AC-3: every test criterion is named in one call", async (t) => {
   assert.match(partial.stderr, /AC-2 has no test named\. Name a test for every test criterion of S-001 in one call\./);
   const whole = runCli(root, ["story", "verify", "S-001", `AC-1=${TEST_FILE}`, `AC-2=${TEST_FILE}`]);
   assert.equal(whole.status, 0, whole.stderr);
+  // S-032: the agent is shown ":", since Claude Code asks before a command with a word such as AC-1=x. Both are taken.
+  const colons = runCli(root, ["story", "verify", "S-001", `AC-1:${TEST_FILE}`, `AC-2=${TEST_FILE}`]);
+  assert.equal(colons.status, 0, colons.stderr);
 });
 
 test("AC-1: a test file added to the story after the gate ran is refused, then allowed once the gate runs it", async (t) => {

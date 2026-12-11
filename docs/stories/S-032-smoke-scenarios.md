@@ -24,6 +24,7 @@ As the maintainer I want Claude Code itself to run the loop on fixture projects,
 ## Notes
 - Milestone M3a. Covers exit criteria 1, 2 and 3.
 - TD-31, TD-41 item 2 and OQ-23. Nobody answers in a headless run, so the scenarios run in unattended mode, which is why the mode exists from M3a.
+- Built on 2026-12-11. What was settled while building it is in TD-50 items 52 to 59. The first runs found three faults, fixed here: the sandbox kept the CLI from writing its local state (item 57), Claude Code asked before `story verify S-001 AC-1=...` (item 58), and the account's claude.ai connectors reached the run. The third run passed all three, with Sonnet on Claude Code 2.1.340, for 0.58 US dollars in all. Scenario B's check of the gate's runs is read as item 59 says.
 - Scenario D, an unattended run that must stop at a human gate, is M3b's. The runs cost money on the founder's account, within the cap the founder accepted (TD-31).
 
 <!-- doggo-stack:record:start -->

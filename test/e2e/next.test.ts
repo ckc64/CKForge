@@ -203,7 +203,7 @@ test("AC-1: next names each step of a started story before it is taken, until Do
   expect("build");
   steps.gate(root);
   expect("verify");
-  assert.equal(json(root).command, "doggo-stack story verify S-001 AC-1=<test file>");
+  assert.equal(json(root).command, "doggo-stack story verify S-001 AC-1:<test file>");
   steps.verify(root);
   expect("review");
   steps.review(root, "high: the token is logged");

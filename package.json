@@ -22,7 +22,8 @@
     "format": "biome check --write .",
     "pretest": "npm run build",
     "test": "node --experimental-strip-types --test \"test/**/*.test.ts\"",
-    "check": "npm run typecheck && npm run lint && npm test"
+    "check": "npm run typecheck && npm run lint && npm test",
+    "scenarios": "npm run build && node --experimental-strip-types --test test/scenario/scenarios.test.ts"
   },
   "devDependencies": {
     "@biomejs/biome": "2.6.10",

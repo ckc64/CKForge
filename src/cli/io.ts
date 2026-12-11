@@ -68,7 +68,7 @@ export interface ArgSpec {
   repeated?: string[];
   // Options that take no value, such as --clean.
   flags?: string[];
-  // Whether words after the id are taken, such as AC-1=test/sign-in.test.ts. Otherwise they are an error.
+  // Whether words after the id are taken, such as AC-1:test/sign-in.test.ts. Otherwise they are an error.
   extras?: boolean;
 }
 

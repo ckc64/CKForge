@@ -170,7 +170,7 @@ test("AC-4: status --brief gives the active story, its phase, the last gate, the
     [
       "Active: S-001, phase verify: Sign in with email",
       `Last gate: passed, on the code as it is, at ${passed.at}.`,
-      `Next: verify S-001, by the agent: ${next.reason} Run: doggo-stack story verify S-001 AC-1=<test file>`,
+      `Next: verify S-001, by the agent: ${next.reason} Run: doggo-stack story verify S-001 AC-1:<test file>`,
       // S-002's approval is counted, not spelled out: status lists it.
       'Needs a person: 1 thing. "doggo-stack status" lists them.',
       "",
