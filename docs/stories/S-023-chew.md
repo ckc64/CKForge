@@ -23,8 +23,9 @@ As a developer I want an idea or a PRD turned into small stories with criteria t
 ## Notes
 - Milestone M3a.
 - TD-48 items 3 and 5, FR-304 and FR-305.
-- AC-5 comes from the founder's run of a story by hand on 2026-12-11: with no stories, `next` said to plan but gave no command.
-- Its unattended behaviour, drafting from what is written down and listing the answers it chose as assumptions, comes in M3b (TD-34 item 6).
+- AC-4 comes from the founder's run of a story by hand on 2026-12-11: with no stories, `next` said to plan but gave no command.
+- Its unattended behaviour, drafting from what is written down and listing the answers it chose as assumptions, is in its Modes table (TD-34 item 6). It is offered and tested in M3b.
+- Built on 2026-12-11. What was settled while building it is in TD-50 items 13 to 15. AC-1 is signed off with the other manual criteria at the end of M3a (TD-49 item 8).
 
 <!-- doggo-stack:record:start -->
 <!-- written by the CLI at Done. Do not edit. -->

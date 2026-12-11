@@ -7,7 +7,6 @@ import { test } from "node:test";
 import { claudeCode } from "../../src/adapters/claude-code/index.ts";
 import type { TaggedOp } from "../../src/core/adapter.ts";
 import { buildBundle, coreOps, desiredOps, RUNTIME_PATH } from "../../src/core/bundle.ts";
-import { loadContent } from "../../src/core/content.ts";
 import { hashContent } from "../../src/core/hash.ts";
 import type { MergedEntry } from "../../src/core/manifest.ts";
 import { type Plan, planInstall } from "../../src/core/plan.ts";
@@ -16,7 +15,12 @@ import { firstDifference, snapshot } from "../helpers/snapshot.ts";
 
 type T = { after(fn: () => void): void };
 
-const content = loadContent();
+// A sample of the content, one rule and one skill, so that what the planner does is tested apart from what ships.
+// What ships is checked in content.test.ts.
+const content = {
+  "rules/doggo-stack.md": "# DOGGO Stack\n\nA rule.\n",
+  "skills/doghouse/SKILL.md": "---\nname: doghouse\ndescription: A skill.\n---\n\nSteps.\n",
+};
 const runtime = Buffer.from("#!/usr/bin/env node\n// a stand in for the runtime\n");
 const ops = () => desiredOps([claudeCode], content, runtime);
 
@@ -42,16 +46,6 @@ function installed(name: FixtureName, t: T): { root: string; plan: Plan } {
   apply(root, plan);
   return { root, plan };
 }
-
-test("the content shipped so far: the constitution, one skill and the memory templates", () => {
-  assert.deepEqual(Object.keys(content).sort(), [
-    "rules/doggo-stack.md",
-    "skills/doghouse/SKILL.md",
-    "templates/memory/DECISIONS.md",
-    "templates/memory/LEARNINGS.md",
-    "templates/memory/PROJECT.md",
-  ]);
-});
 
 test("the Claude Code adapter turns the bundle into a plan of three operations and writes nothing", (t) => {
   const root = makeRepo("node-agent", t);

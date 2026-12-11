@@ -455,6 +455,20 @@ test("AC-4: every action says who takes it, and in unattended mode a person's ac
     }
 });
 
+test("S-023 AC-4: every plan carries the command a person can run too, in both modes", () => {
+  const plans: [RouterState, Goal][] = [
+    [state([], { gates: { count: 0, approved: false } }), { kind: "project" }],
+    [state([s("S-001", { status: "Done" })]), { kind: "project" }],
+    [state([s("S-001")]), FEATURE("auth")],
+  ];
+  for (const mode of modes)
+    for (const [at, goal] of plans) {
+      const plan = route(at, goal, mode);
+      assert.equal(plan.action, "plan");
+      assert.equal(plan.command, 'doggo-stack story new "<title>"');
+    }
+});
+
 test("S-017: while a loop is armed, finished and stop carry the command that disarms it, in both modes", () => {
   for (const mode of modes) {
     const stop = route({ ...started(), loop: armed(TIME_UP) }, { kind: "project" }, mode);

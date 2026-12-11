@@ -22,6 +22,7 @@ import {
   readManifestFile,
   SETTINGS,
   SKILL,
+  SKILLS,
 } from "../helpers/install.ts";
 import { plantLock } from "../helpers/lock.ts";
 import { differences, firstDifference, snapshot } from "../helpers/snapshot.ts";
@@ -71,7 +72,7 @@ test("the manifest lists every file with its ownership class and the adapter tha
     [
       [RULE, "managed", "claude-code"],
       [SETTINGS, "merged", "claude-code"],
-      [SKILL, "managed", "claude-code"],
+      ...SKILLS.map((path) => [path, "managed", "claude-code"]),
       [RUNTIME, "managed", "core"],
       [CONFIG, "seeded", "core"],
       [IGNORE, "merged", "core"],
