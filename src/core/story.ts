@@ -544,6 +544,36 @@ export function setRecord(text: string, file: string, record: string): string {
 // ---------------------------------------------------------------- new stories
 
 // The id after the highest number already taken, with at least three digits.
+// The assumptions a run took on a story, read from the "Loop assumptions" in its notes (S-037). The label is a line of
+// its own, a heading or a list item, and each item of the list after it is one assumption. Under a label that is a
+// list item, the list is the items nested under it. Text after the label on its own line is one assumption too.
+export function loopAssumptions(text: string): string[] {
+  const lines = text.split(/\r?\n/);
+  const notes = lines.findIndex((line) => /^##\s+Notes\s*$/.test(line));
+  if (notes < 0) return [];
+  const found: string[] = [];
+  // The label's indent when it is a list item, so that an item beside it ends the list. -1 before the label is found,
+  // and Infinity under a label that is not a list item.
+  let under = -1;
+  for (const line of lines.slice(notes + 1)) {
+    if (/^#{1,2}\s/.test(line) || line.startsWith(RECORD_START)) break;
+    if (under < 0) {
+      const label = /^(\s*)([-*]\s+|#{3,6}\s+)?(?:\*\*|_)?Loop assumptions(?:\*\*|_)?\s*:?(?:\*\*)?\s*(.*)$/i.exec(
+        line,
+      );
+      if (!label) continue;
+      under = label[2] && /^[-*]/.test(label[2]) ? (label[1] ?? "").length : Number.POSITIVE_INFINITY;
+      if (label[3]?.trim()) found.push(label[3].trim());
+      continue;
+    }
+    if (line.trim() === "") continue;
+    const item = /^(\s*)(?:[-*]|\d+[.)])\s+(.*)$/.exec(line);
+    if (!item || (Number.isFinite(under) && (item[1] ?? "").length <= under)) break;
+    if (item[2]?.trim()) found.push((item[2] ?? "").trim());
+  }
+  return found;
+}
+
 export function nextStoryId(taken: Iterable<number>): string {
   let highest = 0;
   for (const number of taken) if (number > highest) highest = number;

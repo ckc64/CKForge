@@ -6,6 +6,7 @@ import type { EvidenceRead } from "../../core/evidence.ts";
 import { estimateTokens, GATE_SUMMARY_TOKENS } from "../../core/gates.ts";
 import { goalText } from "../../core/loop.ts";
 import type { Goal } from "../../core/router.ts";
+import { RUN_PATH, type RunRead } from "../../core/run.ts";
 import { EXIT, type Io, UsageError } from "../io.ts";
 import { routerState } from "../unattended.ts";
 import { nextJson } from "./next.ts";
@@ -51,6 +52,14 @@ export function progressText(progress: Progress): string {
 // A sentence's end, once: a reason or a clipped text may end in a period already.
 const ended = (text: string) => (text.endsWith(".") ? text : `${text}.`);
 
+// How the last run ended, and where its record is, while no loop is armed (S-037).
+function lastRunText(last: RunRead): string {
+  if (last.state === "none") return "";
+  if (last.state === "unreadable") return `. The last run's record, ${RUN_PATH}, cannot be read (${last.why})`;
+  const why = last.run.why.endsWith(".") ? last.run.why : `${last.run.why}.`;
+  return `. The last run ended ${last.run.exit} at ${last.run.endedAt}: ${why} Its record is in ${RUN_PATH}`;
+}
+
 const needText = (need: Need) =>
   `${need.story ? `${need.story}: ` : ""}${need.do}${need.command ? ` Run: ${need.command}` : ""}`;
 
@@ -70,8 +79,8 @@ function gateText(read: EvidenceRead): string {
   return `${said}, ${freshness}, at ${at}`;
 }
 
-function loopText(loop: Board["loop"]): string {
-  if (loop.state === "none") return "none armed";
+function loopText(loop: Board["loop"], last: RunRead = { state: "none" }): string {
+  if (loop.state === "none") return `none armed${lastRunText(last)}`;
   if (loop.state === "unreadable") return `its record cannot be read (${loop.why})`;
   const on = loop.story ? `, on ${loop.story}` : "";
   const stopped = loop.stopped ? `. Stopped: ${loop.stopped.reason}` : "";
@@ -120,7 +129,7 @@ export function boardText(view: Board): string[] {
     const width = Math.max(...scopes.map((scope) => (scope.feature ?? "project").length));
     for (const scope of scopes) lines.push(`  ${(scope.feature ?? "project").padEnd(width)}  ${progressText(scope)}`);
   }
-  lines.push("", `Loop: ${ended(loopText(view.loop))}`, nextLine(view.next));
+  lines.push("", `Loop: ${ended(loopText(view.loop, view.lastRun))}`, nextLine(view.next));
   return lines;
 }
 
@@ -204,6 +213,16 @@ export function boardJson(view: Board) {
           ? { state: loop.state, why: loop.why }
           : { state: loop.state },
     next: nextJson(view.next, view.goal, view.mode),
+    lastRun:
+      view.lastRun.state === "ok"
+        ? {
+            exit: view.lastRun.run.exit,
+            why: view.lastRun.run.why,
+            armedAt: view.lastRun.run.armedAt,
+            endedAt: view.lastRun.run.endedAt,
+            record: RUN_PATH,
+          }
+        : null,
   };
 }
 

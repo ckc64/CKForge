@@ -8,6 +8,7 @@ import { applyTransaction, type FileChange, withProject } from "../../core/fsx.t
 import { checkpointOf, LedgerError, readLedger, startedStory } from "../../core/ledger.ts";
 import {
   blocksStory,
+  changedCount,
   describeLoop,
   type EndName,
   endLoop,
@@ -21,7 +22,10 @@ import {
   type Reached,
   readLoop,
 } from "../../core/loop.ts";
+import { type Action, route } from "../../core/router.ts";
+import { exitOf, RUN_PATH, type RunEnd, runChange, runRecord } from "../../core/run.ts";
 import { EXIT, type Io, parseFlags, UsageError } from "../io.ts";
+import { routerState } from "../unattended.ts";
 import { isExpected, projectRoot, reportRecovery } from "./shared.ts";
 
 type Subcommand = (args: string[], io: Io) => number;
@@ -54,12 +58,20 @@ export function blockerChange(root: string, loop: Loop, why: EndName, reason: st
   return checkpoint.blocked ? null : checkpointChange({ ...checkpoint, blocked: limitBlocker(why, reason, at) });
 }
 
-// The changes that end a run at a limit, or with its goal met. A limit that says the story has gone wrong also
-// blocks the story, for a person to look.
-export function endChanges(root: string, loop: Loop, why: EndName, reason: string): FileChange[] {
+// The changes that end a run at a limit, or with its goal met, its record included (S-037). A limit that says the
+// story has gone wrong also blocks the story, for a person to look. `files` is the content now, when it is known.
+export function endChanges(
+  root: string,
+  loop: Loop,
+  why: EndName,
+  reason: string,
+  files: Map<string, string> | null = filesNow(root, loop),
+): { writes: FileChange[]; blocked: boolean } {
   const at = new Date().toISOString();
   const blocker = blockerChange(root, loop, why, reason, at);
-  return [loopChange(endLoop(loop, why, reason, at)), ...(blocker ? [blocker] : [])];
+  const ended = endLoop(loop, why, reason, at);
+  const run = runRecord(root, ended, { exit: exitOf(why), why: reason, at }, null, files);
+  return { writes: [loopChange(ended), runChange(run), ...(blocker ? [blocker] : [])], blocked: blocker !== null };
 }
 
 // Whether the run's story is blocked now, and what a person does then.
@@ -97,17 +109,23 @@ export function runGoesOn(root: string, label: string, options: { gateRun?: bool
   if (armed.ended) throw new LedgerError(endedWhy(root, armed, armed.ended.reason));
   const reached = limitReached(armed, readConfig(root).loop, Date.now(), filesNow(root, armed), options.gateRun);
   if (!reached) return armed;
-  applyTransaction(root, label, { writes: endChanges(root, armed, reached.limit, reached.reason) });
+  applyTransaction(root, label, { writes: endChanges(root, armed, reached.limit, reached.reason).writes });
   throw new LedgerError(endedWhy(root, armed, reached.reason));
 }
 
 // What closing a story does to the armed run, under the lock and in the same transaction as Done: the story is
 // counted, and the run ends when its goal is met or it has closed as many stories as it may (TD-35 item 2).
-export function doneInLoop(root: string, id: string): { writes: FileChange[]; note: string | null } {
+export function doneInLoop(
+  root: string,
+  id: string,
+  files: Map<string, string>,
+): { writes: FileChange[]; note: string | null } {
   const read = readLoop(root);
   if (read.state !== "armed" || read.loop.ended || read.loop.story !== id) return { writes: [], note: null };
+  const changed = read.loop.base ? changedCount(read.loop.base, files) : 0;
   const loop: Loop = {
     ...read.loop,
+    most: { ...read.loop.most, changedFiles: Math.max(read.loop.most.changedFiles, changed) },
     story: null,
     base: null,
     gateRuns: 0,
@@ -125,19 +143,53 @@ export function doneInLoop(root: string, id: string): { writes: FileChange[]; no
           (file) => file.story.feature !== goal.feature || file.story.id === id || file.story.status === "Done",
         );
   const at = new Date().toISOString();
+  const ending = (why: EndName, reason: string) => {
+    const ended = endLoop(loop, why, reason, at);
+    return [loopChange(ended), runChange(runRecord(root, ended, { exit: exitOf(why), why: reason, at }, null, null))];
+  };
   if (met) {
     const reason = `The goal is met: ${goalText(goal)} is Done.`;
     return {
-      writes: [loopChange(endLoop(loop, "goal", reason, at))],
+      writes: ending("goal", reason),
       note: `${reason} The run has ended. Disarm the loop with "${PAUSE_COMMAND}".`,
     };
   }
   const reached = limitReached(loop, readConfig(root).loop, Date.now(), null);
   if (!reached) return { writes: [loopChange(loop)], note: null };
   return {
-    writes: [loopChange(endLoop(loop, reached.limit, reached.reason, at))],
+    writes: ending(reached.limit, reached.reason),
     note: `A limit of the loop was reached. ${reached.reason} The run has ended. Disarm the loop with "${PAUSE_COMMAND}".`,
   };
+}
+
+// How a run ended that a person, or the agent, disarmed before the CLI ended it (S-037): a story it blocked, the goal
+// met, or a wait for a person, as the router sees it now.
+function pausedEnd(root: string, armed: Loop, at: string): RunEnd {
+  if (armed.story && startedStory(root)?.story.id === armed.story) {
+    const blocked = checkpointOf(root, armed.story).blocked;
+    if (blocked) return { exit: "Blocked", why: `${armed.story} is blocked: ${blocked.reason}`, at };
+  }
+  let action: Action;
+  try {
+    action = route(routerState(root), armed.goal, armed.mode);
+  } catch (error) {
+    if (!(error instanceof LedgerError)) throw error;
+    return {
+      exit: "Waiting",
+      why: `The loop was disarmed, and what comes next cannot be worked out: ${error.message}`,
+      at,
+    };
+  }
+  if (action.action === "finished") return { exit: "Done", why: action.reason, at };
+  if (action.who === "agent" && action.action !== "stop")
+    return {
+      exit: "Waiting",
+      why:
+        `The loop was disarmed before its run ended, with the agent's next action still to take: ` +
+        `${action.action}${action.story ? ` ${action.story}` : ""}.`,
+      at,
+    };
+  return { exit: "Waiting", why: action.reason, at };
 }
 
 // ---------------------------------------------------------------- pause
@@ -163,12 +215,21 @@ function loopPause(args: string[], io: Io): number {
       return EXIT.ok;
     }
     const armed = read.loop;
-    const reached = armed.ended ? null : limitReached(armed, readConfig(root).loop, Date.now(), filesNow(root, armed));
-    const blocker = reached && blockerChange(root, armed, reached.limit, reached.reason, new Date().toISOString());
-    applyTransaction(root, "loop pause", { writes: blocker ? [blocker] : [], removes: [LOOP_PATH] });
+    const files = filesNow(root, armed);
+    const at = new Date().toISOString();
+    const reached = armed.ended ? null : limitReached(armed, readConfig(root).loop, Date.now(), files);
+    const blocker = reached && blockerChange(root, armed, reached.limit, reached.reason, at);
+    const end: RunEnd = armed.ended
+      ? { exit: exitOf(armed.ended.why), why: armed.ended.reason, at: armed.ended.at }
+      : reached
+        ? { exit: exitOf(reached.limit), why: reached.reason, at }
+        : pausedEnd(root, armed, at);
+    const run = runChange(runRecord(root, armed, end, at, files));
+    applyTransaction(root, "loop pause", { writes: [...(blocker ? [blocker] : []), run], removes: [LOOP_PATH] });
     for (const line of summary(armed, reached)) io.out(line);
     const blocked = blockedNote(root, armed);
     if (blocked) io.out(blocked);
+    io.out(`The run ended ${end.exit}. Its record is in ${RUN_PATH}, until the next run is armed.`);
     return EXIT.ok;
   });
 }

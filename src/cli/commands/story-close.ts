@@ -359,7 +359,7 @@ export function storyDone(args: string[], io: Io): number {
     }
     const text = recordText({ verdict, fingerprint: now.fingerprint, date: today(), changes: input.changes });
     const content = setRecord(setStatus(file.text, file.path, "Done"), file.path, text);
-    const loop = doneInLoop(root, id);
+    const loop = doneInLoop(root, id, now.files);
     applyTransaction(root, "story done", {
       writes: [{ path: file.path, content, expect: file.text }, now.cache, ...loop.writes],
     });

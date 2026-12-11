@@ -22,7 +22,7 @@ import type { Blocker, Checkpoint } from "./evidence.ts";
 import { takeFingerprint } from "./fingerprint.ts";
 import { pendingRecovery } from "./fsx.ts";
 import { checkpointOf, LedgerError, readLedger, type StoryFile, startedStory } from "./ledger.ts";
-import { type EndName, LOOP_PATH, type LoopGoal, limitReached, PAUSE_COMMAND, readLoop } from "./loop.ts";
+import { type EndName, fixesUsed, LOOP_PATH, type LoopGoal, limitReached, PAUSE_COMMAND, readLoop } from "./loop.ts";
 import { type ApprovalCheck, checkApproval, type Story, staleWhy } from "./story.ts";
 
 // Every action `next` can return. The names are stable: skills and the JSON read them (TD-48 item 7).
@@ -147,7 +147,7 @@ function readLoopState(root: string, nowMs: number): { loop: LoopState; fixesLef
   const files = loop.base ? takeFingerprint(root).files : null;
   const reached = loop.ended ? null : limitReached(loop, settings, nowMs, files);
   const stopped = loop.ended ?? (reached && { why: reached.limit, reason: reached.reason });
-  const used = Math.max(0, ...[...loop.failing.values()].map((count) => count - 1));
+  const used = fixesUsed(loop.failing);
   return {
     loop: {
       state: "armed",
