@@ -407,7 +407,8 @@ test("S-042 AC-5: /unleash unattended, with no goal, takes the word as the mode,
 
 // ---------------------------------------------------------------- S-044: offering unattended mode
 
-const GUIDE = readFileSync(new URL("../../docs/UNATTENDED.md", import.meta.url), "utf8");
+// Read as Unix text: a Windows checkout gives the guide CRLF line endings.
+const GUIDE = readFileSync(new URL("../../docs/UNATTENDED.md", import.meta.url), "utf8").replace(/\r\n/g, "\n");
 const BYPASS = /bypassPermissions|dangerously-skip-permissions|bypass permission mode/;
 
 test("S-044 AC-1: the CLI's help lists the values of --mode, hitl and unattended", () => {
