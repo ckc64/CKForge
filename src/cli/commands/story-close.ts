@@ -32,6 +32,7 @@ import { checkpointOf, findStory, LedgerError, type StoryFile } from "../../core
 import { setRecord, setStatus, specHash } from "../../core/story.ts";
 import { agentSettings } from "../adapters.ts";
 import { EXIT, type Io, saidYes, UsageError } from "../io.ts";
+import { doneInLoop, runGoesOn } from "./loop.ts";
 import { needsPerson, projectRoot, reportRecovery } from "./shared.ts";
 import { blockedWhy, requireApproval, storyArgs } from "./story-shared.ts";
 
@@ -110,6 +111,7 @@ export function storyVerify(args: string[], io: Io): number {
   if (!root) return EXIT.failed;
   return withProject(root, "story verify", (recovered) => {
     reportRecovery(io, recovered);
+    runGoesOn(root, "story verify");
     const { file, gates } = inProgress(root, id, "be verified");
     const story = file.story;
     for (const criterion of map.keys()) {
@@ -189,6 +191,7 @@ export function storyReview(args: string[], io: Io): number {
   if (!root) return EXIT.failed;
   return withProject(root, "story review", (recovered) => {
     reportRecovery(io, recovered);
+    runGoesOn(root, "story review");
     const { file, gates } = inProgress(root, id, "be reviewed");
     const now = takeFingerprint(root);
     const bindings = { fingerprint: now.fingerprint, gates, spec: specHash(file.story) };
@@ -332,6 +335,7 @@ export function storyDone(args: string[], io: Io): number {
       io.out(`${id} is Done already. Nothing to do.`);
       return EXIT.ok;
     }
+    runGoesOn(root, "story done");
     const { file, checkpoint, gates } = inProgress(root, id, "be Done");
     if (checkpoint.blocked) throw new LedgerError(blockedWhy(id, checkpoint));
     const { input, now } = readDoneInput(root, file.story, checkpoint.start, gates, agentSettings, {
@@ -345,9 +349,13 @@ export function storyDone(args: string[], io: Io): number {
     }
     const text = recordText({ verdict, fingerprint: now.fingerprint, date: today(), changes: input.changes });
     const content = setRecord(setStatus(file.text, file.path, "Done"), file.path, text);
-    applyTransaction(root, "story done", { writes: [{ path: file.path, content, expect: file.text }, now.cache] });
+    const loop = doneInLoop(root, id);
+    applyTransaction(root, "story done", {
+      writes: [{ path: file.path, content, expect: file.text }, now.cache, ...loop.writes],
+    });
     io.out(`${id} is Done: verified on the current content, as its record says.`);
     io.out(`${file.path} now holds the record. Commit it with the work.`);
+    if (loop.note) io.out(loop.note);
     return EXIT.ok;
   });
 }

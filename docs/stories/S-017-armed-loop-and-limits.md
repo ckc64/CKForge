@@ -6,7 +6,7 @@ feature: router
 after: [S-016]
 priority: 1
 tests: [test/e2e/loop.test.ts, test/e2e/limits.test.ts]
-status: Approved
+status: Done
 ---
 
 ## Story
@@ -25,6 +25,8 @@ As a developer I want a running loop to stay inside limits that the CLI counts i
 ## Notes
 - Milestone M2. Covers exit criteria 11 and 12.
 - TD-26 item 3, TD-34 item 2 and TD-35 item 2. The preconditions of an unattended run, `doctor --unattended` and the run record come in M3b.
+- What was settled while building it is in TD-47 items 79 to 88. The counts belong to the run, kept in `.doggo-stack/local/loop.json`, and not to the checkpoint as item 32 first planned (item 80). `next` gained a twentieth action, `stop`.
+- The unit cases of the record and the limits are in `test/unit/loop.test.ts`, and the router's rows for the loop in `test/unit/router.test.ts`.
 
 <!-- doggo-stack:record:start -->
 <!-- written by the CLI at Done. Do not edit. -->

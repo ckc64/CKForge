@@ -3,11 +3,21 @@ import { RUNTIME_PATH } from "../../core/bundle.ts";
 import { detect } from "../../core/detect.ts";
 import { withProject } from "../../core/fsx.ts";
 import { LEGACY_FOUND, LEGACY_NEXT } from "../../core/legacy.ts";
+import { describeLoop, LOOP_PATH, PAUSE_COMMAND, readLoop } from "../../core/loop.ts";
 import { commit, type Manifest, readManifest } from "../../core/manifest.ts";
 import { planUninstall, type Removal } from "../../core/remove.ts";
 import { adapters } from "../adapters.ts";
 import { EXIT, type Io, parseFlags, saidYes } from "../io.ts";
 import { cannotRun, notOurs, rebuildRecord, reportRecovery } from "./shared.ts";
+
+// What is armed, in words, or null when no loop is.
+function armedLoop(root: string): string | null {
+  const read = readLoop(root);
+  if (read.state === "none") return null;
+  return read.state === "armed"
+    ? `a loop is armed in this project, ${describeLoop(read.loop)}`
+    : `the loop's record, ${LOOP_PATH}, is here and cannot be read (${read.why})`;
+}
 
 function show(io: Io, removal: Removal): void {
   const width = Math.max(...removal.items.map((item) => item.path.length));
@@ -40,6 +50,15 @@ export function uninstall(args: string[], io: Io): number {
   }
   if (found.install.state === "newer" || found.install.state === "unreadable") {
     io.err(`doggo-stack uninstall: ${found.install.why}`);
+    return EXIT.failed;
+  }
+
+  // An armed loop is a run in progress, and its record is what keeps it inside its limits (S-017, AC-6).
+  const armed = armedLoop(root);
+  if (armed) {
+    io.err(
+      `doggo-stack uninstall: ${armed}. Nothing was removed. Disarm it with "${PAUSE_COMMAND}", then run "doggo-stack uninstall" again.`,
+    );
     return EXIT.failed;
   }
 
@@ -84,6 +103,7 @@ export function uninstall(args: string[], io: Io): number {
   // Under the lock the plan is made again from what is on disk now. If that is not what was shown, nothing is removed.
   const shown = JSON.stringify(planUninstall(root, manifest, { purge }).items);
   const done = withProject(root, "uninstall", () => {
+    if (armedLoop(root)) return null;
     const current = record();
     if (!current) return null;
     const fresh = planUninstall(root, current, { purge });

@@ -1,0 +1,187 @@
+// `doggo-stack loop pause` (S-017): disarms the armed loop and says how its run went. Also the check that each
+// command doing a story's work makes first while a loop is armed: the limits are counted by the CLI, on every call,
+// and not left to the model (TD-35 item 2).
+import { readConfig } from "../../core/config.ts";
+import { checkpointChange } from "../../core/evidence.ts";
+import { takeFingerprint } from "../../core/fingerprint.ts";
+import { applyTransaction, type FileChange, withProject } from "../../core/fsx.ts";
+import { checkpointOf, LedgerError, readLedger, startedStory } from "../../core/ledger.ts";
+import {
+  blocksStory,
+  describeLoop,
+  type EndName,
+  endLoop,
+  goalText,
+  LOOP_PATH,
+  type Loop,
+  limitBlocker,
+  limitReached,
+  loopChange,
+  PAUSE_COMMAND,
+  type Reached,
+  readLoop,
+} from "../../core/loop.ts";
+import { EXIT, type Io, parseFlags, UsageError } from "../io.ts";
+import { isExpected, projectRoot, reportRecovery } from "./shared.ts";
+
+type Subcommand = (args: string[], io: Io) => number;
+
+const subcommands: Record<string, Subcommand> = { pause: loopPause };
+
+export function loop(args: string[], io: Io): number {
+  const [name, ...rest] = args;
+  const names = Object.keys(subcommands).join(", ");
+  if (name === undefined) throw new UsageError(`doggo-stack loop: say what to do. It takes: ${names}.`);
+  const run = Object.hasOwn(subcommands, name) ? subcommands[name] : undefined;
+  if (!run) throw new UsageError(`doggo-stack loop: unknown subcommand "${name}". It takes: ${names}.`);
+  try {
+    return run(rest, io);
+  } catch (error) {
+    if (!isExpected(error)) throw error;
+    io.err(`doggo-stack loop ${name}: ${error.message}`);
+    return EXIT.failed;
+  }
+}
+
+// ---------------------------------------------------------------- ending a run
+
+// The blocker that a limit leaves on the story the run is on, when the story is started and not blocked already:
+// the first reason is kept (TD-47 item 54). Null when there is none to leave.
+export function blockerChange(root: string, loop: Loop, why: EndName, reason: string, at: string): FileChange | null {
+  if (why === "goal" || !blocksStory(why) || !loop.story) return null;
+  if (startedStory(root)?.story.id !== loop.story) return null;
+  const checkpoint = checkpointOf(root, loop.story);
+  return checkpoint.blocked ? null : checkpointChange({ ...checkpoint, blocked: limitBlocker(why, reason, at) });
+}
+
+// The changes that end a run at a limit, or with its goal met. A limit that says the story has gone wrong also
+// blocks the story, for a person to look.
+export function endChanges(root: string, loop: Loop, why: EndName, reason: string): FileChange[] {
+  const at = new Date().toISOString();
+  const blocker = blockerChange(root, loop, why, reason, at);
+  return [loopChange(endLoop(loop, why, reason, at)), ...(blocker ? [blocker] : [])];
+}
+
+// Whether the run's story is blocked now, and what a person does then.
+function blockedNote(root: string, loop: Loop): string | null {
+  if (!loop.story || startedStory(root)?.story.id !== loop.story) return null;
+  if (!checkpointOf(root, loop.story).blocked) return null;
+  return `${loop.story} is blocked for a person to look. Once that is done, a person unblocks it in a terminal with "doggo-stack story unblock ${loop.story}".`;
+}
+
+// What a command that cannot go on says about the run.
+function endedWhy(root: string, loop: Loop, reason: string): string {
+  const blocked = blockedNote(root, loop);
+  return (
+    `the loop's run has ended. ${reason}` +
+    (blocked ? ` ${blocked}` : "") +
+    ` Disarm the loop with "${PAUSE_COMMAND}", then go on by hand or arm a new run.`
+  );
+}
+
+// The content now, when the run counts the files changed on its story. Read through the cache.
+const filesNow = (root: string, loop: Loop) => (loop.base ? takeFingerprint(root).files : null);
+
+// Called under the lock by each command that does a story's work, before it does anything. With no loop armed it
+// returns null. Refuses when the run has ended, and when a limit is reached, after recording the end. `gateRun` is
+// true for the commands that run the gate.
+export function runGoesOn(root: string, label: string, options: { gateRun?: boolean } = {}): Loop | null {
+  const read = readLoop(root);
+  if (read.state === "none") return null;
+  if (read.state === "unreadable")
+    throw new LedgerError(
+      `the loop's record, ${LOOP_PATH}, cannot be read (${read.why}), so its limits cannot be counted. ` +
+        `Remove it with "${PAUSE_COMMAND}", which disarms the loop.`,
+    );
+  const armed = read.loop;
+  if (armed.ended) throw new LedgerError(endedWhy(root, armed, armed.ended.reason));
+  const reached = limitReached(armed, readConfig(root).loop, Date.now(), filesNow(root, armed), options.gateRun);
+  if (!reached) return armed;
+  applyTransaction(root, label, { writes: endChanges(root, armed, reached.limit, reached.reason) });
+  throw new LedgerError(endedWhy(root, armed, reached.reason));
+}
+
+// What closing a story does to the armed run, under the lock and in the same transaction as Done: the story is
+// counted, and the run ends when its goal is met or it has closed as many stories as it may (TD-35 item 2).
+export function doneInLoop(root: string, id: string): { writes: FileChange[]; note: string | null } {
+  const read = readLoop(root);
+  if (read.state !== "armed" || read.loop.ended || read.loop.story !== id) return { writes: [], note: null };
+  const loop: Loop = {
+    ...read.loop,
+    base: null,
+    gateRuns: 0,
+    failing: new Map(),
+    lastFailure: null,
+    done: [...read.loop.done, id],
+  };
+  const goal = loop.goal;
+  const ledger = readLedger(root);
+  const met =
+    goal.kind === "story"
+      ? goal.story === id
+      : !ledger.broken &&
+        ledger.stories.every(
+          (file) => file.story.feature !== goal.feature || file.story.id === id || file.story.status === "Done",
+        );
+  const at = new Date().toISOString();
+  if (met) {
+    const reason = `The goal is met: ${goalText(goal)} is Done.`;
+    return {
+      writes: [loopChange(endLoop(loop, "goal", reason, at))],
+      note: `${reason} The run has ended. Disarm the loop with "${PAUSE_COMMAND}".`,
+    };
+  }
+  const reached = limitReached(loop, readConfig(root).loop, Date.now(), null);
+  if (!reached) return { writes: [loopChange(loop)], note: null };
+  return {
+    writes: [loopChange(endLoop(loop, reached.limit, reached.reason, at))],
+    note: `A limit of the loop was reached. ${reached.reason} The run has ended. Disarm the loop with "${PAUSE_COMMAND}".`,
+  };
+}
+
+// ---------------------------------------------------------------- pause
+
+const minutesSince = (at: string) => Math.max(0, Math.floor((Date.now() - Date.parse(at)) / 60_000));
+
+// Disarms the loop. A limit that is reached and not yet recorded blocks the story first, so that pausing never
+// steps over it. A record that cannot be read is removed: it arms nothing that can be counted.
+function loopPause(args: string[], io: Io): number {
+  parseFlags("loop pause", args, []);
+  const root = projectRoot(io, "loop pause");
+  if (!root) return EXIT.failed;
+  return withProject(root, "loop pause", (recovered) => {
+    reportRecovery(io, recovered);
+    const read = readLoop(root);
+    if (read.state === "none") {
+      io.out("No loop is armed. Nothing to do.");
+      return EXIT.ok;
+    }
+    if (read.state === "unreadable") {
+      applyTransaction(root, "loop pause", { removes: [LOOP_PATH] });
+      io.out(`The loop's record could not be read (${read.why}), and was removed. No loop is armed now.`);
+      return EXIT.ok;
+    }
+    const armed = read.loop;
+    const reached = armed.ended ? null : limitReached(armed, readConfig(root).loop, Date.now(), filesNow(root, armed));
+    const blocker = reached && blockerChange(root, armed, reached.limit, reached.reason, new Date().toISOString());
+    applyTransaction(root, "loop pause", { writes: blocker ? [blocker] : [], removes: [LOOP_PATH] });
+    for (const line of summary(armed, reached)) io.out(line);
+    const blocked = blockedNote(root, armed);
+    if (blocked) io.out(blocked);
+    return EXIT.ok;
+  });
+}
+
+// How the run went, in a few lines.
+function summary(armed: Loop, reached: Reached | null): string[] {
+  const done = armed.done.length === 0 ? "no story" : armed.done.join(", ");
+  const lines = [
+    `Disarmed the loop ${describeLoop(armed)}.`,
+    `It ran for ${minutesSince(armed.armedAt)} minutes, and closed ${done}.`,
+  ];
+  const end = armed.ended ?? (reached && { why: reached.limit, reason: reached.reason });
+  if (!end) lines.push("It had reached no limit.");
+  else if (end.why === "goal") lines.push(`It ended with its goal met: ${goalText(armed.goal)}.`);
+  else lines.push(`It ended at a limit. ${end.reason}`);
+  return lines;
+}

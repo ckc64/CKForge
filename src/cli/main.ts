@@ -3,6 +3,7 @@ import { doctor } from "./commands/doctor.ts";
 import { gate } from "./commands/gate.ts";
 import { hook } from "./commands/hook.ts";
 import { init } from "./commands/init.ts";
+import { loop } from "./commands/loop.ts";
 import { next } from "./commands/next.ts";
 import { isExpected } from "./commands/shared.ts";
 import { story } from "./commands/story.ts";
@@ -13,7 +14,7 @@ export type Command = (args: string[], io: Io) => number | Promise<number>;
 
 // One entry per command. Each lives in its own file under ./commands.
 // `hook` is not in the help: agents call it, people do not.
-const commands: Record<string, Command> = { init, uninstall, doctor, story, gate, next, hook };
+const commands: Record<string, Command> = { init, uninstall, doctor, story, gate, next, loop, hook };
 
 const USAGE = `doggo-stack ${version()}
 
@@ -23,7 +24,7 @@ Commands:
   init        Set DOGGO Stack up in this project
                 --dry-run   show what would be written, and write nothing
                 --yes       do not ask before writing
-  uninstall   Take DOGGO Stack out of this project again
+  uninstall   Take DOGGO Stack out of this project again, once no loop is armed
                 --yes       do not ask before removing
                 --purge     also delete DOGGO Stack files that you edited to hold your own settings
   doctor      Check that the install is healthy, and say what to do about each problem
@@ -32,6 +33,8 @@ Commands:
                 new "<title>"   start a story, in Draft, at the next free number
                 approve <id>    show a story's criteria by kind, and approve them, in a terminal
                 start <id>      start an approved story, recording the content it starts from
+                start <id> --loop [--mode hitl|unattended] [--feature <name>]
+                                also arm a loop, which works towards the story or the feature inside limits
                 block <id> --reason "<why>" --do "<what a person should do>"
                                 record why a story cannot go on
                 unblock <id>    clear a story's blocker, in a terminal
@@ -50,6 +53,9 @@ Commands:
                 --json      as JSON, with a schema number
                 --mode unattended   never name an action a person must take: say what the run waits for
                 --feature <name> | --story <id>   work towards one feature, or one story
+                While a loop is armed, its mode and its goal are the default.
+  loop        Work with the armed loop
+                pause       disarm it, and say how its run went
 
 Options:
   --version   Print the version

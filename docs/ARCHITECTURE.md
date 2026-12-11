@@ -156,11 +156,11 @@ Rules that keep this from becoming a waterfall:
 
 `doggo-stack next` reads the story files, the local checkpoint and git, and returns one action with a reason, as text or JSON. It is a pure function of the files. The agent never works out "where are we" from the conversation. Skills call it at the start of every tick and after any compaction. The idea comes from the reference loop's router. Its rules and its cases are DOGGO Stack's own (TD-47 items 69 to 78).
 
-Each action says who takes it. In unattended mode a person's action comes back as `wait`, naming what the person must do.
+Each action says who takes it. In unattended mode a person's action comes back as `wait`, naming what the person must do. While a loop is armed, its mode and its goal are the default, and a run that has ended or reached a limit gives `stop` before anything else (TD-47 items 79 to 88).
 
 | Who | Actions |
 |---|---|
-| The agent | `recover`, `fix-story`, `plan`, `add-gates`, `start`, `red`, `build`, `gate`, `fix`, `verify`, `review`, `done`, `finished` |
+| The agent | `recover`, `fix-story`, `plan`, `add-gates`, `start`, `red`, `build`, `gate`, `fix`, `verify`, `review`, `done`, `finished`, `stop` |
 | A person | `repair`, `approve-gates`, `approve`, `unblock`, `signoff`, `wait` |
 
 For a started story, the action is the first thing that stands between it and Done, as `story done` judges it, in the order red, gate, verify, review, sign off. So `next` says `done` exactly when `story done` would close the story.
@@ -184,9 +184,9 @@ This definition is taken from how the reference loop works. Its technical shape 
 2. The `/unleash` skill tells the agent how to carry out each action, and hands some to the skills made for them: `chew` to plan, `dig` after a failed gate, `stay` at the context budget, and the `watchdog` reviewer at review.
 3. An optional stop gate keeps the agent going while the loop is armed.
 
-**Limits.** One fix attempt per failed gate by default, then block. This is the reference loop's rule and it is configurable. Never delete, skip or loosen a test to pass. If the same failure appears twice with no recorded progress between, the loop blocks.
+**Limits.** One fix attempt per failed gate by default, then block. This is the reference loop's rule and it is configurable. Never delete, skip or loosen a test to pass. If the same failure appears twice with no recorded progress between, the loop blocks. While a loop is armed, the CLI also counts the time since it was armed, the stories Done in the run, the gate runs on the story and the files it changed. Each command that does a story's work checks them first, and `next` says `stop` once one is reached. The counts belong to the run, kept in `loop.json`, so a story a person has unblocked starts fresh in the next run (TD-47 items 79 to 88).
 
-**The stop gate.** A Stop hook that is silent unless a loop is armed (`story start --loop`). When armed, it asks the router. If an action remains that the agent can do, it blocks the stop and gives that action as the reason. It never traps anyone: an interrupt does not fire Stop hooks, `doggo-stack loop pause` disarms it, and the platform itself ends the turn after eight consecutive hook continuations with no tool call.
+**The stop gate.** A Stop hook that is silent unless a loop is armed (`story start --loop`). When armed, it asks the router. If an action remains that the agent can do, it blocks the stop and gives that action as the reason. `stop` and `finished` let the session end. It never traps anyone: an interrupt does not fire Stop hooks, `doggo-stack loop pause` disarms it, and the platform itself ends the turn after eight consecutive hook continuations with no tool call.
 
 **Relation to the native `/goal`.** Claude Code has a `/goal` command that keeps working until a condition is met. A small model judges the condition from the transcript and cannot run tools. That makes it a good partner and a poor substitute: it needs a trustworthy statement in the transcript to judge. The pairing is `/goal` with a condition such as "the last `doggo-stack next` output says DONE or BLOCKED". v0.1 uses its own stop gate because it decides from disk without a model. Whether to drop it in favour of the native feature is a decision point at the end of M3a.
 
@@ -244,11 +244,11 @@ No single mechanism does this. Each layer closes a different way of being wrong.
   manifest.json                committed   every file DOGGO Stack wrote: owner class, hash, version
   bin/doggo-stack.mjs          committed   the pinned runtime that hooks and skills call
   local/                       ignored by git
-    checkpoints/S-003.json     the start (fingerprint, every file's hash), phase, blocker, attempts
+    checkpoints/S-003.json     the start (fingerprint, every file's hash), phase, blocker
     evidence/S-003/            the latest evidence of each kind, and gate logs
     evidence/project/          evidence about the whole project, such as the baseline
     fingerprint.json           each file's hash and times, so that only what changed is read again
-    loop.json                  armed loop
+    loop.json                  the armed loop: mode, goal, what its run has counted, why it ended
     HANDOFF.md                 read once on resume, then deleted
 
 docs/                          visible Markdown (folder is configurable)

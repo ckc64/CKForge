@@ -147,6 +147,8 @@ Other checks on the roadmap that are not open questions:
 - In M4: review the default limits of an unattended run against real runs (TD-35).
 - Before M3a's skills are written: ask the founder whether the answer to OQ-16 on 2026-12-11, not to port the reference loop's router tests, also covers adapting its skills. Until then nothing more is taken from that project.
 - In M3a: the guard hook blocks the agent's edits to both of its settings files. Claude Code has git ignore `.claude/settings.local.json`, which leaves it outside the fingerprint, so `story done` cannot list a change to it (TD-47 item 64).
+- In M3a: decide whether the guard hook refuses an agent's `loop pause` and `story start --loop` while a run is armed. Without that, an agent that disarms and arms again gets a new clock and a new story count. The limits that block a story are not stepped over that way, since only a person unblocks (TD-47 item 80).
+- In M3a: the stop gate lets a session end on `stop` and `finished`, and the hooks check the loop's limits as the commands do (TD-47 items 83 and 84).
 - In M3a: a hook that writes state takes the same lock as any command, and waits at most half a second for it. Check that this is short enough when Claude Code runs several hooks at once, alongside OQ-30 (TD-45).
 - In v0.3, when the Windows job becomes required: start from the four causes its first run found. One is in DOGGO Stack itself: recovery must compare only the permission bits the file system keeps (TD-23).
 - Before v0.4 is planned: research the six tools from the original brief that were never evaluated. CCUsage is looked at earlier, in v0.2 (TD-42).

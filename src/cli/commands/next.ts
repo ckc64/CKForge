@@ -15,14 +15,15 @@ export const NEXT_SCHEMA = 1;
 const LABEL = "doggo-stack next";
 const FEATURE = /^[a-z0-9]+(?:-[a-z0-9]+)*$/;
 
+// The mode and the goal are null when they are not given: an armed loop's then apply, or else hitl and the project.
 interface NextArgs {
   json: boolean;
-  mode: RunMode;
-  goal: Goal;
+  mode: RunMode | null;
+  goal: Goal | null;
 }
 
 function nextArgs(args: string[]): NextArgs {
-  const result: NextArgs = { json: false, mode: "hitl", goal: { kind: "project" } };
+  const result: NextArgs = { json: false, mode: null, goal: null };
   const given = new Set<string>();
   for (let index = 0; index < args.length; index += 1) {
     const arg = args[index] as string;
@@ -95,10 +96,16 @@ export function nextText(action: Action): string[] {
 }
 
 export function next(args: string[], io: Io): number {
-  const { json, mode, goal } = nextArgs(args);
+  const given = nextArgs(args);
   const found = findProject(io, "next");
   if (!found) return EXIT.failed;
-  const action = route(readRouterState(found.root, agentSettings), goal, mode);
+  const state = readRouterState(found.root, agentSettings);
+  // While a loop is armed, its mode and its goal apply unless others are given (TD-34 item 2).
+  const armed = state.loop.state === "armed" ? state.loop : null;
+  const mode = given.mode ?? armed?.mode ?? "hitl";
+  const goal = given.goal ?? armed?.goal ?? { kind: "project" };
+  const { json } = given;
+  const action = route(state, goal, mode);
   if (json) io.out(JSON.stringify(nextJson(action, goal, mode), null, 2));
   else for (const line of nextText(action)) io.out(line);
   return EXIT.ok;

@@ -5,6 +5,7 @@ import assert from "node:assert/strict";
 import { test } from "node:test";
 import type { DoneInput } from "../../src/core/closing.ts";
 import type { RunMode } from "../../src/core/config.ts";
+import type { EndName } from "../../src/core/loop.ts";
 import {
   ACTIONS,
   type ActionName,
@@ -42,6 +43,7 @@ const s = (id: string, fields: Partial<Story> = {}, options: Entry = {}) => entr
 function state(stories: StoryState[], extra: Partial<RouterState> = {}): RouterState {
   return {
     interrupted: null,
+    loop: { state: "none" },
     broken: null,
     damaged: null,
     stories,
@@ -68,6 +70,18 @@ interface Case {
 
 const FEATURE = (feature: string): Goal => ({ kind: "feature", feature });
 
+// A loop armed on S-001 (S-017), its run stopped for the reason given, or going on.
+const armed = (stopped: LoopStopped | null = null): RouterState["loop"] => ({
+  state: "armed",
+  mode: "hitl",
+  goal: { kind: "story", story: "S-001" },
+  story: "S-001",
+  stopped,
+});
+type LoopStopped = { why: EndName; reason: string };
+const TIME_UP: LoopStopped = { why: "minutes", reason: "The run has gone on for 61 minutes since it was armed." };
+const UNREADABLE: RouterState["loop"] = { state: "unreadable", why: "it is not valid JSON" };
+
 const CASES: Case[] = [
   // ---- what comes before any story
   {
@@ -75,6 +89,35 @@ const CASES: Case[] = [
     state: state([], { interrupted: "story done" }),
     expect: { action: "recover", story: null, reason: /story done, was interrupted/ },
   },
+  // ---- the armed loop (S-017)
+  {
+    name: "an interrupted command is put right before the loop's record is read",
+    state: state([], { interrupted: "gate", loop: UNREADABLE }),
+    expect: { action: "recover", story: null },
+  },
+  {
+    name: "a loop's record that cannot be read is for a person, since its limits cannot be counted",
+    state: { ...started(), broken: { path: "docs/stories/S-003-x.md", why: "bad" }, loop: UNREADABLE },
+    expect: { action: "repair", story: null, reason: /loop's record, .*cannot be read \(it is not valid JSON\)/ },
+  },
+  {
+    name: "a run that has reached a limit stops, before anything else is put right or worked on",
+    state: { ...started(), broken: { path: "docs/stories/S-003-x.md", why: "bad" }, loop: armed(TIME_UP) },
+    expect: { action: "stop", story: "S-001", reason: /^The loop's run has reached a limit\. The run has gone on/ },
+  },
+  {
+    name: "a run that ended with its goal met is finished",
+    state: state([s("S-001", { status: "Done" }), s("S-002")], {
+      loop: armed({ why: "goal", reason: "The goal is met: the story S-001 is Done." }),
+    }),
+    expect: { action: "finished", story: null, reason: /^The goal is met/ },
+  },
+  {
+    name: "an armed run that has reached no limit goes on with its story",
+    state: { ...started(), loop: armed() },
+    expect: { action: "done", story: "S-001" },
+  },
+  // ---- story files and local state
   {
     name: "a story file that does not read comes before the started story",
     state: { ...started(), broken: { path: "docs/stories/S-003-x.md", why: "docs/stories/S-003-x.md:4: bad" } },
@@ -410,6 +453,25 @@ test("AC-4: every action says who takes it, and in unattended mode a person's ac
           assert.match(action.do, /^End the run, and report what a person must do: /, row.name);
       }
     }
+});
+
+test("S-017: while a loop is armed, finished and stop carry the command that disarms it, in both modes", () => {
+  for (const mode of modes) {
+    const stop = route({ ...started(), loop: armed(TIME_UP) }, { kind: "project" }, mode);
+    assert.equal(stop.action, "stop");
+    assert.equal(stop.command, "doggo-stack loop pause");
+    const met = route(
+      state([s("S-001", { status: "Done" })], { loop: armed() }),
+      { kind: "story", story: "S-001" },
+      mode,
+    );
+    assert.equal(met.action, "finished");
+    assert.equal(met.command, "doggo-stack loop pause");
+    assert.match(met.do, /^Disarm the loop/);
+    // With no loop armed there is nothing to disarm.
+    const unarmed = route(state([s("S-001", { status: "Done" })]), { kind: "story", story: "S-001" }, mode);
+    assert.equal(unarmed.command, null);
+  }
 });
 
 test("AC-1: a goal that names no story is refused", () => {

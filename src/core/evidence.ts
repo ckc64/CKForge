@@ -22,8 +22,8 @@ const RECORD_SCHEMA = 1;
 // The folder of evidence that is about the project as a whole, such as the baseline, and not about one story.
 const PROJECT_SCOPE = "project";
 
-const HASH = /^sha256:[0-9a-f]{64}$/;
-const STORY_ID = /^S-\d{3,}$/;
+export const HASH = /^sha256:[0-9a-f]{64}$/;
+export const STORY_ID = /^S-\d{3,}$/;
 const KIND = /^[a-z]+(?:-[a-z]+)*$/;
 
 // ---------------------------------------------------------------- bindings
@@ -48,15 +48,16 @@ export function bindingsNow(root: string, fingerprint: string, story: Story | nu
 
 // ---------------------------------------------------------------- reading records
 
-const isObject = (value: unknown): value is Record<string, unknown> =>
+export const isObject = (value: unknown): value is Record<string, unknown> =>
   typeof value === "object" && value !== null && !Array.isArray(value);
 
-type Read<T> = { state: "missing" } | { state: "unreadable"; why: string } | { state: "ok"; data: T };
+export type Read<T> = { state: "missing" } | { state: "unreadable"; why: string } | { state: "ok"; data: T };
 
-class Damaged extends Error {}
+// Thrown by a record's check to say why it cannot be used.
+export class Damaged extends Error {}
 
 // Reads one JSON record of the local state. Never throws for what is on disk: a record that cannot be used says why.
-function readRecord<T>(root: string, path: string, check: (data: Record<string, unknown>) => T): Read<T> {
+export function readRecord<T>(root: string, path: string, check: (data: Record<string, unknown>) => T): Read<T> {
   let text: string;
   try {
     const file = readProjectFile(root, path);
@@ -82,16 +83,16 @@ function readRecord<T>(root: string, path: string, check: (data: Record<string, 
   }
 }
 
-function onlyKeys(data: Record<string, unknown>, keys: string[]): void {
+export function onlyKeys(data: Record<string, unknown>, keys: string[]): void {
   const extra = Object.keys(data).find((key) => !keys.includes(key));
   if (extra !== undefined) throw new Damaged(`it holds ${JSON.stringify(extra)}, which DOGGO Stack does not write`);
   const absent = keys.find((key) => !Object.hasOwn(data, key));
   if (absent !== undefined) throw new Damaged(`it has no ${JSON.stringify(absent)}`);
 }
 
-const recordText = (data: object) => `${JSON.stringify({ schema: RECORD_SCHEMA, ...data }, null, 2)}\n`;
+export const recordText = (data: object) => `${JSON.stringify({ schema: RECORD_SCHEMA, ...data }, null, 2)}\n`;
 
-const isTimestamp = (value: unknown) =>
+export const isTimestamp = (value: unknown) =>
   typeof value === "string" && /^\d{4}-\d\d-\d\dT[\d:.]+Z$/.test(value) && !Number.isNaN(Date.parse(value));
 
 // ---------------------------------------------------------------- evidence

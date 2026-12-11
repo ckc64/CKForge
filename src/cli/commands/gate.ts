@@ -26,10 +26,23 @@ import {
   renderSummary,
   runCheck,
 } from "../../core/gates.ts";
-import { LedgerError, type StoryFile, startedStory } from "../../core/ledger.ts";
+import { checkpointOf, LedgerError, type StoryFile, startedStory } from "../../core/ledger.ts";
+import {
+  blocksStory,
+  countGateRun,
+  failureSignature,
+  type GateSeen,
+  limitReached,
+  loopChange,
+  PAUSE_COMMAND,
+  type Reached,
+  readLoop,
+  stallReason,
+} from "../../core/loop.ts";
 import { specHash } from "../../core/story.ts";
 import { EXIT, type Io, parseFlags, saidYes, UsageError } from "../io.ts";
 import { gateLines } from "../show.ts";
+import { endChanges, runGoesOn } from "./loop.ts";
 import { isExpected, needsPerson, projectRoot, reportRecovery } from "./shared.ts";
 
 type Subcommand = (args: string[], io: Io) => number | Promise<number>;
@@ -255,16 +268,57 @@ function approvalNote(root: string, hash: string): string[] {
   ];
 }
 
-// Writes a piece of evidence with its logs and the fingerprint's cache, as one transaction.
-function record(root: string, command: string, evidence: Evidence, checks: CheckSummary[], after: Fingerprint): void {
-  const logs = logChanges(root, evidence.story, evidence.kind, checks);
-  withProject(root, command, () =>
-    applyTransaction(root, command, {
-      writes: [evidenceChange(evidence), ...logs.writes, after.cache],
-      removes: logs.removes,
-    }),
-  );
+// What a run of checks counts towards the armed loop's limits, under the lock: the changes, and a note for the
+// summary when a limit is reached. `seen` is null for `gate --red`, whose tests are meant to fail.
+function countInLoop(root: string, story: string | null, seen: GateSeen | null) {
+  const read = readLoop(root);
+  // A run that ended while the checks ran is left as it ended. With no story started, nothing is counted.
+  if (read.state !== "armed" || read.loop.ended || story === null) return { writes: [] as FileChange[], note: null };
+  const { loop, repeated } = countGateRun(read.loop, seen);
+  const failed = seen?.checks.find((check) => check.result === "fail")?.name;
+  const reached: Reached | null =
+    repeated && failed
+      ? { limit: "stall", reason: stallReason(loop, failed) }
+      : limitReached(loop, readConfig(root).loop, Date.now(), null);
+  if (!reached) return { writes: [loopChange(loop)], note: null };
+  const writes = endChanges(root, loop, reached.limit, reached.reason);
+  const blocked = writes.length > 1 || checkpointOf(root, story).blocked !== null;
+  const note =
+    `A limit of the loop was reached. ${reached.reason} The run has ended` +
+    (blocked && blocksStory(reached.limit) ? `, and ${story} is blocked for a person to look` : "") +
+    `. Disarm the loop with "${PAUSE_COMMAND}".`;
+  return { writes, note };
 }
+
+// Writes a piece of evidence with its logs and the fingerprint's cache, and what the run counts towards the armed
+// loop, as one transaction. Returns the loop's note, if any. `seen` is undefined for a run the loop does not count.
+function record(
+  root: string,
+  command: string,
+  evidence: Evidence,
+  checks: CheckSummary[],
+  after: Fingerprint,
+  seen?: GateSeen | null,
+): string | null {
+  const logs = logChanges(root, evidence.story, evidence.kind, checks);
+  return withProject(root, command, () => {
+    const loop = seen === undefined ? { writes: [], note: null } : countInLoop(root, evidence.story, seen);
+    applyTransaction(root, command, {
+      writes: [evidenceChange(evidence), ...logs.writes, after.cache, ...loop.writes],
+      removes: logs.removes,
+    });
+    return loop.note;
+  });
+}
+
+// What a gate run saw, for the loop's counts.
+const gateSeen = (checks: CheckSummary[]): GateSeen => {
+  const failed = checks.find((check) => check.result === "fail");
+  return {
+    checks: checks.map((check) => ({ name: check.name, result: check.result })),
+    failure: failed ? failureSignature(failed.name, failed.run) : null,
+  };
+};
 
 const interruptedRun = (io: Io, checks: CheckSummary[]) => {
   if (!checks.some((check) => check.run?.interrupted)) return false;
@@ -274,8 +328,11 @@ const interruptedRun = (io: Io, checks: CheckSummary[]) => {
 
 async function gateRun(args: string[], io: Io): Promise<number> {
   const flags = parseFlags("gate", args, ["--red"]);
-  const root = projectRoot(io, flags.has("--red") ? "gate --red" : "gate");
+  const label = flags.has("--red") ? "gate --red" : "gate";
+  const root = projectRoot(io, label);
   if (!root) return EXIT.failed;
+  // While a loop is armed, its limits are checked before anything runs (TD-35 item 2).
+  withProject(root, label, () => runGoesOn(root, label, { gateRun: true }));
   if (flags.has("--red")) return gateRed(root, io);
 
   const { gates } = readConfig(root);
@@ -367,7 +424,7 @@ async function gateRun(args: string[], io: Io): Promise<number> {
       storyTests: storyTests ? storyTests.story.tests : [],
     },
   };
-  record(root, "gate", evidence, checks, after);
+  const loopNote = record(root, "gate", evidence, checks, after, gateSeen(checks));
 
   const counts = (["pass", "fail", "baseline", "not-run"] as const)
     .map((result) => [result, checks.filter((check) => check.result === result).length] as const)
@@ -384,6 +441,7 @@ async function gateRun(args: string[], io: Io): Promise<number> {
     );
   if (baseline.note && checks.some((check) => check.result === "fail")) notes.push(baseline.note);
   notes.push(...changedNote(changed), ...approvalNote(root, hash));
+  if (loopNote) notes.push(loopNote);
   const summary: GateSummary = {
     headline: `Gate ${outcome === "pass" ? "passed" : "failed"} for ${subject}. ${checks.length === 1 ? "1 check" : `${checks.length} checks`}: ${counts.join(", ")}.`,
     checks,
@@ -450,7 +508,14 @@ async function gateRed(root: string, io: Io): Promise<number> {
     (earlier.state === "current" || earlier.changed.every((name) => name === "fingerprint"))
   ) {
     const now = passed(run) ? "pass now, which is green" : howItEnded(check);
+    // Nothing is recorded, and the run still counts towards the loop's limits.
+    const loopNote = withProject(root, "gate --red", () => {
+      const loop = countInLoop(root, id, null);
+      if (loop.writes.length > 0) applyTransaction(root, "gate --red", { writes: loop.writes });
+      return loop.note;
+    });
     io.out(`Red was seen for ${id} on ${earlier.evidence.at}, and that record is kept. Its tests ${now}.`);
+    if (loopNote) io.out(loopNote);
     return passed(run) ? EXIT.ok : EXIT.failed;
   }
   const evidence: Evidence = {
@@ -461,7 +526,7 @@ async function gateRed(root: string, io: Io): Promise<number> {
     at: new Date().toISOString(),
     detail: { seen: failedForReal, files: tests, ...checkRecord(check, command), changedDuringRun: changed },
   };
-  record(root, "gate --red", evidence, [check], after);
+  const loopNote = record(root, "gate --red", evidence, [check], after, null);
 
   const ended = howItEnded(check);
   const headline = failedForReal
@@ -469,7 +534,8 @@ async function gateRed(root: string, io: Io): Promise<number> {
     : passed(run)
       ? `Red not seen for ${id}: its tests passed. A test must fail before the code that makes it pass is written (TD-27).`
       : `Red not seen for ${id}: its tests ${ended}, which is not a test failing.`;
-  for (const line of renderSummary({ headline, checks: [check], notes: changedNote(changed) })) io.out(line);
+  const notes = [...changedNote(changed), ...(loopNote ? [loopNote] : [])];
+  for (const line of renderSummary({ headline, checks: [check], notes })) io.out(line);
   return failedForReal ? EXIT.ok : EXIT.failed;
 }
 
