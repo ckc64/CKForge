@@ -174,7 +174,7 @@ test("evidence, checkpoints and the fingerprint cache are taken out, and the pro
           at,
           detail: {},
         }),
-        checkpointChange({ story: "S-001", start: null }),
+        checkpointChange({ story: "S-001", phase: null, start: null, blocked: null }),
         takeFingerprint(root).cache,
       ],
     }),
@@ -190,7 +190,9 @@ test("a file of someone else's in the local folder is kept, and only DOGGO Stack
   run(root, "init", "--yes");
   writeFiles(root, { ".doggo-stack/local/mine.txt": "mine\n" });
   withProject(root, "test", () =>
-    applyTransaction(root, "test", { writes: [checkpointChange({ story: "S-001", start: null })] }),
+    applyTransaction(root, "test", {
+      writes: [checkpointChange({ story: "S-001", phase: null, start: null, blocked: null })],
+    }),
   );
   run(root, "uninstall", "--yes");
   assert.equal(read(root, ".doggo-stack/local/mine.txt"), "mine\n");

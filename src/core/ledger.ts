@@ -2,7 +2,7 @@
 import { type Dirent, lstatSync, readdirSync, readFileSync } from "node:fs";
 import { join } from "node:path";
 import { readConfig } from "./config.ts";
-import { CHECKPOINTS_DIR, readCheckpoint } from "./evidence.ts";
+import { CHECKPOINTS_DIR, type Checkpoint, checkpointPath, emptyCheckpoint, readCheckpoint } from "./evidence.ts";
 import { readProjectFile } from "./fsx.ts";
 import { parseStory, type Story, StoryError } from "./story.ts";
 
@@ -45,6 +45,17 @@ export function findStory(root: string, id: string): StoryFile {
   return { path, text, story };
 }
 
+// The story's checkpoint, or an empty one when it has none. One that cannot be read is an error that says what to do,
+// since what it holds, a start or a blocker, is not known.
+export function checkpointOf(root: string, id: string): Checkpoint {
+  const read = readCheckpoint(root, id);
+  if (read.state === "unreadable")
+    throw new LedgerError(
+      `the checkpoint of ${id} cannot be read (${read.why}). Delete ${checkpointPath(id)}, which drops its start and any blocker, and start ${id} again.`,
+    );
+  return read.state === "ok" ? read.checkpoint : emptyCheckpoint(id);
+}
+
 // The story being worked on: the one whose checkpoint records a start and that is not Done. Null when there is none.
 // A checkpoint that cannot be read is an error, because the story it belongs to may be the one being worked on.
 export function startedStory(root: string): StoryFile | null {
@@ -57,12 +68,7 @@ export function startedStory(root: string): StoryFile | null {
   const started: StoryFile[] = [];
   for (const name of names.sort()) {
     const id = name.slice(0, -".json".length);
-    const read = readCheckpoint(root, id);
-    if (read.state === "unreadable")
-      throw new LedgerError(
-        `the checkpoint of ${id} cannot be read (${read.why}). Delete ${CHECKPOINTS_DIR}/${name} and start ${id} again.`,
-      );
-    if (read.state !== "ok" || read.checkpoint.start === null) continue;
+    if (checkpointOf(root, id).start === null) continue;
     const file = findStory(root, id);
     if (file.story.status !== "Done") started.push(file);
   }

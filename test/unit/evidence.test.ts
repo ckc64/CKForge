@@ -45,7 +45,9 @@ test("AC-5: evidence and checkpoints are kept under .doggo-stack/local/, written
   const root = makeRepo("empty", t);
   const checkpoint: Checkpoint = {
     story: "S-012",
+    phase: "start",
     start: { fingerprint: hash("d"), files: new Map([["src/a.js", hash("e")]]), at: "2026-12-10T14:00:00.000Z" },
+    blocked: { reason: "The API key is missing.", do: "Add it to .env.", at: "2026-12-10T15:00:00.000Z" },
   };
   const written = record(
     root,
@@ -187,12 +189,28 @@ test("AC-6: a damaged checkpoint reads as unreadable, and is never taken for a f
   const root = makeRepo("empty", t);
   const at = ".doggo-stack/local/checkpoints/S-012.json";
   const start = { fingerprint: hash("d"), files: { "a.js": hash("e") }, at: "2026-12-10T14:00:00.000Z" };
+  const blocked = { reason: "Why.", do: "What.", at: "2026-12-10T15:00:00.000Z" };
+  const good = { schema: 1, story: "S-012", phase: "start", start, blocked };
+  // The good one reads, so each case below is unreadable for its own fault alone.
+  writeFiles(root, { [at]: JSON.stringify(good) });
+  assert.equal(readCheckpoint(root, "S-012").state, "ok");
   for (const text of [
     "{",
-    JSON.stringify({ schema: 1, story: "S-013", start: null }),
+    JSON.stringify({ ...good, story: "S-013" }),
     JSON.stringify({ schema: 1, story: "S-012" }),
-    JSON.stringify({ schema: 1, story: "S-012", start: { ...start, files: { "a.js": "x" } } }),
-    JSON.stringify({ schema: 1, story: "S-012", start: { ...start, fingerprint: undefined } }),
+    JSON.stringify({ ...good, start: { ...start, files: { "a.js": "x" } } }),
+    JSON.stringify({ ...good, start: { ...start, fingerprint: undefined } }),
+    // A phase without a start, a start without a phase, and a phase DOGGO Stack does not record.
+    JSON.stringify({ ...good, start: null }),
+    JSON.stringify({ ...good, phase: null }),
+    JSON.stringify({ ...good, phase: "red" }),
+    // A blocker that lacks a part, has an empty or a second line, runs too long, or has no time.
+    JSON.stringify({ ...good, blocked: { reason: "Why.", at: blocked.at } }),
+    JSON.stringify({ ...good, blocked: { ...blocked, do: " " } }),
+    JSON.stringify({ ...good, blocked: { ...blocked, reason: "Why.\nAnd more." } }),
+    JSON.stringify({ ...good, blocked: { ...blocked, do: "x".repeat(501) } }),
+    JSON.stringify({ ...good, blocked: { ...blocked, at: "today" } }),
+    JSON.stringify({ ...good, blocked: "Why." }),
   ]) {
     writeFiles(root, { [at]: text });
     assert.equal(readCheckpoint(root, "S-012").state, "unreadable", text);
@@ -269,7 +287,7 @@ test("the local records are listed by name, and nothing else in the local folder
     root,
     evidenceChange(gateRun()),
     evidenceChange(gateRun({ kind: "baseline", story: null, bindings: { ...bindings, spec: null } })),
-    checkpointChange({ story: "S-012", start: null }),
+    checkpointChange({ story: "S-012", phase: null, start: null, blocked: null }),
     takeFingerprint(root).cache,
   );
   writeFiles(root, {

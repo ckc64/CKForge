@@ -212,11 +212,38 @@ export interface Snapshot {
   files: Map<string, string>;
 }
 
+// The phase a story is in between Approved and Done, as its checkpoint records it. `story start` records start.
+// The phases after it are each seen in a piece of evidence, so the checkpoint holds no second copy of them.
+export const PHASES = ["start"] as const;
+export type Phase = (typeof PHASES)[number];
+
+// Why a story cannot go on, and what a person should do about it (ARCHITECTURE 5).
+export interface Blocker {
+  reason: string;
+  do: string;
+  at: string;
+}
+
+// The most characters a blocker's reason, or what to do, may have, so that every board that shows one stays short.
+export const BLOCKER_TEXT_MAX = 500;
+
 // A story's progress between Approved and Done, which stays local (TD-47 item 4).
 export interface Checkpoint {
   story: string;
+  // Null until the story starts, as is `start`.
+  phase: Phase | null;
   // The content when the story started (S-014). Null until then.
   start: (Snapshot & { at: string }) | null;
+  // Set while the story is blocked. A blocker does not depend on a start: a story can be blocked before it starts.
+  blocked: Blocker | null;
+}
+
+// What is wrong with a blocker's reason or what to do, or null.
+export function blockerTextProblem(text: string): string | null {
+  if (text.trim() === "") return "is empty";
+  if (/[\r\n]/.test(text)) return "must be one line";
+  if (text.length > BLOCKER_TEXT_MAX) return `is longer than ${BLOCKER_TEXT_MAX} characters`;
+  return null;
 }
 
 export type CheckpointRead =
@@ -226,8 +253,22 @@ export type CheckpointRead =
 
 export const checkpointPath = (story: string) => `${CHECKPOINTS_DIR}/${story}.json`;
 
+// What is wrong with a blocker as a record, or null.
+function blockerProblem(blocked: unknown): string | null {
+  if (!isObject(blocked)) return "its blocker is not a record";
+  const keys = Object.keys(blocked).sort().join(",");
+  if (keys !== "at,do,reason") return "its blocker is not a reason, what to do and a time";
+  for (const key of ["reason", "do"] as const) {
+    const text = blocked[key];
+    if (typeof text !== "string") return `its blocker's ${key === "do" ? "what to do" : key} is not text`;
+    const problem = blockerTextProblem(text);
+    if (problem) return `its blocker's ${key === "do" ? "what to do" : key} ${problem}`;
+  }
+  return isTimestamp(blocked.at) ? null : "its blocker has no ISO timestamp";
+}
+
 export function checkpointChange(checkpoint: Checkpoint): FileChange {
-  const { story, start } = checkpoint;
+  const { story, phase, start, blocked } = checkpoint;
   if (!STORY_ID.test(story)) throw new Error(`DOGGO Stack cannot record a checkpoint for ${JSON.stringify(story)}.`);
   if (
     start &&
@@ -236,16 +277,31 @@ export function checkpointChange(checkpoint: Checkpoint): FileChange {
       ![...start.files.values()].every((hash) => HASH.test(hash)))
   )
     throw new Error(`DOGGO Stack cannot record the start of ${story}: it needs hashes and an ISO timestamp.`);
+  if ((phase === null) !== (start === null) || (phase !== null && !PHASES.includes(phase)))
+    throw new Error(
+      `DOGGO Stack cannot record the phase of ${story}: a story has a phase once it starts, and only then.`,
+    );
+  const problem = blocked && blockerProblem(blocked);
+  if (problem) throw new Error(`DOGGO Stack cannot record the blocker of ${story}: ${problem.replace(/^its /, "")}.`);
   const saved = start ? { fingerprint: start.fingerprint, files: Object.fromEntries(start.files), at: start.at } : null;
-  return { path: checkpointPath(story), content: recordText({ story, start: saved }) };
+  const blocker = blocked ? { reason: blocked.reason, do: blocked.do, at: blocked.at } : null;
+  return { path: checkpointPath(story), content: recordText({ story, phase, start: saved, blocked: blocker }) };
 }
 
 export function readCheckpoint(root: string, story: string): CheckpointRead {
   if (!STORY_ID.test(story)) throw new Error(`There is no checkpoint for ${JSON.stringify(story)}.`);
   const read = readRecord(root, checkpointPath(story), (data): Checkpoint => {
-    onlyKeys(data, ["schema", "story", "start"]);
+    onlyKeys(data, ["schema", "story", "phase", "start", "blocked"]);
     if (data.story !== story) throw new Damaged(`it is filed under ${story}, and says otherwise`);
-    if (data.start === null) return { story, start: null };
+    const blockedProblem = data.blocked === null ? null : blockerProblem(data.blocked);
+    if (blockedProblem) throw new Damaged(blockedProblem);
+    const blocked = data.blocked as Blocker | null;
+    const phase = data.phase;
+    if (phase !== null && !PHASES.includes(phase as Phase))
+      throw new Damaged("its phase is not one DOGGO Stack records");
+    if ((phase === null) !== (data.start === null))
+      throw new Damaged("it has a phase without a start, or a start without one");
+    if (data.start === null) return { story, phase: null, start: null, blocked };
     const start = data.start;
     if (!isObject(start)) throw new Damaged("its start is not a record");
     onlyKeys(start, ["fingerprint", "files", "at"]);
@@ -258,10 +314,18 @@ export function readCheckpoint(root: string, story: string): CheckpointRead {
       if (typeof hash !== "string" || !HASH.test(hash)) throw new Damaged(`its start has no hash for ${path}`);
       files.set(path, hash);
     }
-    return { story, start: { fingerprint: start.fingerprint, files, at: start.at as string } };
+    return {
+      story,
+      phase: phase as Phase,
+      start: { fingerprint: start.fingerprint, files, at: start.at as string },
+      blocked,
+    };
   });
   return read.state === "ok" ? { state: "ok", checkpoint: read.data } : read;
 }
+
+// A checkpoint with nothing in it yet, for a story that has none.
+export const emptyCheckpoint = (story: string): Checkpoint => ({ story, phase: null, start: null, blocked: null });
 
 // ---------------------------------------------------------------- what uninstall takes out
 

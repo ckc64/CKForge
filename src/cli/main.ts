@@ -29,6 +29,11 @@ Commands:
                 --repair    put right an interrupted run, and rebuild a lost manifest
   story       Work with the project's stories
                 new "<title>"   start a story, in Draft, at the next free number
+                approve <id>    show a story's criteria by kind, and approve them, in a terminal
+                start <id>      start an approved story, recording the content it starts from
+                block <id> --reason "<why>" --do "<what a person should do>"
+                                record why a story cannot go on
+                unblock <id>    clear a story's blocker, in a terminal
   gate        Run the checks every story must pass, set in .doggo-stack/config.json, and record what they did
                 --red       run the started story's tests, which must fail before its code is written
                 baseline    record the checks that fail before any story starts, in a terminal

@@ -45,7 +45,7 @@ The founder's original brief, shared later, lists more: sixteen skills, eight su
 |---|---|---|
 | Project config | `.doggo-stack/config.json` | Gates (ordered commands), paths, policy, loop limits. |
 | Stories | `docs/stories/S-nnn-slug.md` (path configurable) | Criteria with ids, status line, final verification record. Optional `feature` and `points` (TD-43). |
-| `story new, approve, start, block, unblock, done` | CLI | `approve` works only in an interactive terminal. |
+| `story new, approve, start, block, unblock, done` | CLI | `approve` and `unblock` work only in an interactive terminal. |
 | Spec lock | CLI | Hash of criteria and verification commands at approval, recorded in the story file (TD-36). |
 | `gate` | CLI | Runs checks itself. Records exit codes, log, fingerprint. `--red` records the expected failure. `gate baseline` records, in a terminal, the checks that fail before any story starts. Gate settings are approved by hash from a terminal (TD-37). |
 | Baseline | CLI | Known failing checks in an existing project. |

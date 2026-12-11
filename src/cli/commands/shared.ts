@@ -3,9 +3,16 @@ import { ApprovalsError } from "../../core/approvals.ts";
 import { desiredOps } from "../../core/bundle.ts";
 import { ConfigError, configSeed, type Proposal, propose } from "../../core/config.ts";
 import { loadContent } from "../../core/content.ts";
-import { type Detection, MIN_NODE_MAJOR } from "../../core/detect.ts";
+import { type Detection, detect, MIN_NODE_MAJOR } from "../../core/detect.ts";
 import { FingerprintError } from "../../core/fingerprint.ts";
-import { ChangedOnDiskError, JournalError, LockHeldError, type Recovery, UnsafePathError } from "../../core/fsx.ts";
+import {
+  ChangedOnDiskError,
+  JournalError,
+  LockHeldError,
+  type Recovery,
+  UnsafePathError,
+  withProject,
+} from "../../core/fsx.ts";
 import { LedgerError } from "../../core/ledger.ts";
 import { ManifestError, SchemaTooNewError } from "../../core/manifest.ts";
 import { type Plan, planInstall } from "../../core/plan.ts";
@@ -46,6 +53,50 @@ export function cannotRun(command: string, found: Detection): string | null {
   if (!found.node.ok)
     return `doggo-stack ${command}: DOGGO Stack needs Node ${MIN_NODE_MAJOR} or later, and this is Node ${found.node.version}. Nothing was changed.`;
   return null;
+}
+
+// The project root, once it is known that DOGGO Stack is set up here and an interrupted run has been put right.
+// Null, with the reason already said, when the command cannot run here.
+export function projectRoot(io: Io, label: string): string | null {
+  const found = detect(io.cwd, adapters, io.nodeVersion);
+  const problem = cannotRun(label, found);
+  if (problem) {
+    io.err(problem);
+    return null;
+  }
+  const install = found.install;
+  if (install.state === "none") {
+    io.err(`doggo-stack ${label}: DOGGO Stack is not set up in this project. Run "doggo-stack init" first.`);
+    return null;
+  }
+  if (install.state === "newer" || install.state === "unreadable") {
+    io.err(`doggo-stack ${label}: ${install.why}`);
+    return null;
+  }
+  const root = found.root as string;
+  if (found.interrupted)
+    reportRecovery(
+      io,
+      withProject(root, label, (recovered) => recovered),
+    );
+  return root;
+}
+
+// Says why, and returns true, when no person can answer at this terminal. Approvals, the baseline, sign off and
+// unblocking each need a person, and an agent's yes is never taken for one (T9, TD-47 item 20).
+export function needsPerson(
+  io: Io,
+  label: string,
+  doing: string,
+  command: string,
+  nothing = "Nothing was changed.",
+): boolean {
+  if (io.terminal) return false;
+  io.err(
+    `doggo-stack ${label}: ${doing} needs a person at a terminal, and this is not one. ${nothing} ` +
+      `Run "doggo-stack ${command}" yourself, in a terminal.`,
+  );
+  return true;
 }
 
 // Tells the person that an interrupted run was found and undone (TD-39, item 1).
