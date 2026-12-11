@@ -14,7 +14,7 @@ Asked only where things stand, run `doggo-stack next` and `doggo-stack status`, 
 
 ## Start
 
-1. The goal is the argument: a story, as in `/unleash S-004`, or `--feature <name>`. With none, it is what `doggo-stack next` names. A mode may follow the goal; with none, it is `hitl`.
+1. The goal is the argument: a story, as in `/unleash S-004`, or `--feature <name>`. With none, it is what `doggo-stack next` names. A mode may follow the goal, or stand alone, as in `/unleash unattended`: a word that is a mode, `hitl` or `unattended`, is never taken for a goal, and with none, it is `hitl`.
 2. Run `doggo-stack next --json`, with `--story <id>` or `--feature <name>` for the goal, and take its actions as below until it says `start`.
 3. At that first `start`, arm the loop: `doggo-stack story start <id> --loop`, adding `--feature <name>` for a feature and `--mode <mode>` for a mode other than `hitl`. While the loop is armed, its goal and mode are what `next` uses.
 

@@ -349,3 +349,56 @@ test("S-027 AC-5: the mode is hitl by default, and no description, argument hint
   assert.doesNotMatch(USAGE, /unattended/i);
   assert.match(UNLEASH, /with none, it is `hitl`/);
 });
+
+// ---------------------------------------------------------------- S-042: the skills in an unattended run
+
+const modesRow = (text: string, point: string) =>
+  text.split("\n").find((line) => line.startsWith(`| ${point} |`)) ?? "";
+const unattendedCell = (text: string, point: string) => modesRow(text, point).split("|")[3]?.trim() ?? "";
+
+test("S-042 AC-2: /stay in unattended mode saves the note, ends the run once next says stop, and says the note is saved", () => {
+  const cell = unattendedCell(STAY, "The note is saved");
+  assert.match(cell, /^The note ends the run at the context budget\./);
+  assert.match(cell, /when it says `commit`, run that command first and ask again/);
+  assert.match(cell, /When it says `stop`, run its `command`, end the run, and say that the note is saved$/);
+  // The note is saved first, with handoff.
+  assert.ok(STAY.indexOf("doggo-stack handoff --step") < STAY.indexOf("## Modes"));
+});
+
+test("S-042 AC-3: /chew in unattended mode takes each recommended answer, lists it under Assumptions, and leaves every story in Draft", () => {
+  assert.match(CHEW, /The mode is the argument, as in `\/chew unattended`/);
+  assert.equal(
+    unattendedCell(CHEW, "An open choice with an answer to recommend"),
+    'Take the recommended answer, and list it under "Assumptions" in the notes of each story it touches',
+  );
+  assert.equal(unattendedCell(CHEW, "The stories, before any file is made"), "Go on");
+  assert.match(CHEW, /`doggo-stack story new "<title>"`\. It makes the file in Draft/);
+  assert.match(
+    CHEW,
+    /Never run `doggo-stack story approve` yourself: every story stays in Draft until a person approves it, in either mode\./,
+  );
+});
+
+test("S-042 AC-4: a choice with no answer to recommend is not guessed: no story that depends on it is drafted, and it is reported", () => {
+  assert.equal(
+    unattendedCell(CHEW, "An open choice with no answer to recommend"),
+    "Draft no story that depends on it, and report the question at the end",
+  );
+  const end = CHEW.slice(CHEW.indexOf("## End"));
+  assert.match(
+    end,
+    /In unattended mode, list next each open question that no story was drafted for, with what it holds back/,
+  );
+});
+
+test("S-042 AC-5: /unleash unattended, with no goal, takes the word as the mode, and the goal is what next names", () => {
+  const start = UNLEASH.slice(UNLEASH.indexOf("## Start"), UNLEASH.indexOf("## The loop"));
+  assert.match(start, /With none, it is what `doggo-stack next` names\./);
+  assert.match(
+    start,
+    /or stand alone, as in `\/unleash unattended`: a word that is a mode, `hitl` or `unattended`, is never taken for a goal, and with none, it is `hitl`\./,
+  );
+  assert.match(start, /`--mode <mode>` for a mode other than `hitl`/);
+  // The argument hint still offers no mode (S-027 AC-5): that waits for S-044.
+  assert.doesNotMatch(String(frontMatter(UNLEASH).data["argument-hint"]), /unattended/);
+});

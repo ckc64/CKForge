@@ -33,6 +33,6 @@ A lesson that will hold after this work, such as a gotcha of the build or the st
 
 | Point | hitl | unattended |
 |---|---|---|
-| The note is saved | Ask the person whether to clear and resume, or to keep going | End the run, and say that the note is saved |
+| The note is saved | Ask the person whether to clear and resume, or to keep going | The note ends the run at the context budget. Ask `doggo-stack next`: when it says `commit`, run that command first and ask again. When it says `stop`, run its `command`, end the run, and say that the note is saved |
 
 To resume, the person clears the context with `/clear`, then types `/unleash`.

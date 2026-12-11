@@ -78,7 +78,7 @@ Status values used below:
 | TD-49 | M3a as thirteen stories: skills and hooks call the pinned runtime, the handoff note goes through a new `handoff` command, the policy joins the config, and the agent's `loop pause` is an M3b matter. | Decided. The founder approved the stories on 2026-12-11. |
 | TD-50 | Details settled while building M3a: what the constitution says and leaves to the skills, how content tests count tokens and check what a skill names, where the memory files are seeded, and `uninstall --dry-run`. | Decided |
 | TD-51 | M3b as eleven stories: one unattended run for each session, the guard's refusal checked in each permission mode, a record for every run, the agent commits and the CLI checks, and the mode offered last. | Decided. The founder approved the stories on 2026-12-11. |
-| TD-52 | Details settled while building M3b: when and how the preconditions of an unattended run are checked, the hook integrity check, `doctor --unattended`, the run record, the guard in an unattended run, the permission modes, the commit authorisation and its check. | Decided |
+| TD-52 | Details settled while building M3b: when and how the preconditions of an unattended run are checked, the hook integrity check, `doctor --unattended`, the run record, the guard in an unattended run, the permission modes, the commit authorisation and its check, and the skills in an unattended run. | Decided |
 
 ---
 
@@ -1660,6 +1660,10 @@ None ships in v0.1, and TD-16 stands: an integration is an optional descriptor. 
 40. **A blocker can be left on a story that is Done,** since that is the story whose commit a person has to look at. `story unblock` clears it as it clears any. Nothing else reads a Done story's blocker.
 41. **The secret patterns are `paths.secrets`, read like the other lists of patterns:** environment files (`.env`, `.env.*`), private keys and key stores (`*.pem`, `*.key`, `*.p12`, `*.pfx`, `*.jks`, `*.keystore`, `id_rsa`, `id_dsa`, `id_ecdsa`, `id_ed25519`), and credential files (`credentials`, `credentials.json`, `*.credentials.json`, `service-account*.json`, `.netrc`, `.pgpass`, `.htpasswd`). `.env.example` matches too: a project that keeps one with no secret in it sets a list of its own.
 42. **Before the commit, a file that looks like a secret stops it twice:** the router says `stop`, naming the file, and the guard denies the commit, naming it too, whichever command the agent tries. The guard reads every change in the tree, since the command `next` gives adds them all. After a commit, the files of every commit since Done are read, and the message gives the `git reset --soft` that undoes them and keeps the work in the tree. The CLI never runs it (TD-28), and nothing was pushed (S-038).
+43. **The context budget is a new end of a run, `context`, whose record says Budget** (S-042). `doggo-stack handoff` records it in the same transaction as the note, while an unattended run is armed and has not ended already, so a run whose goal was met at the same Done keeps Done. `next` then says `stop`, and the stop gate lets the session end. A commit that is due still comes first (item 32). In human in the loop mode the note ends nothing.
+44. **`/stay`'s unattended column says what follows the note:** ask `next`, make the commit first when it says `commit`, then run the command of its `stop` and end the run. `/unleash` hands over to `/stay` after each story is Done, as before, so an unattended run ends after each story with a fresh context for the next.
+45. **`/chew`'s end lists, in unattended mode, each open question that no story was drafted for,** with what it holds back. Its stories stay in Draft in either mode, since only a person approves.
+46. **`/unleash` never takes a mode word for a goal,** so `/unleash unattended` works on the goal `next` names. Its argument hint still offers no mode until S-044 (TD-41 item 2).
 
 ---
 
