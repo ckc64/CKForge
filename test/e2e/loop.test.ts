@@ -2,6 +2,7 @@
 // a run ends after as many stories as it may close, and uninstall refuses while a loop is armed. The limits that end
 // or block a run are in limits.test.ts.
 import assert from "node:assert/strict";
+import { spawnSync } from "node:child_process";
 import { existsSync, readFileSync, rmSync } from "node:fs";
 import { join } from "node:path";
 import { test } from "node:test";
@@ -11,7 +12,7 @@ import { LOOP_PATH } from "../../src/core/loop.ts";
 import { compareVersions } from "../../src/core/version.ts";
 import { currentClaude, fakeClaude } from "../helpers/agent.ts";
 import { runCli } from "../helpers/cli.ts";
-import { writeFiles } from "../helpers/fixtures.ts";
+import { git, writeFiles } from "../helpers/fixtures.ts";
 import { gateCli } from "../helpers/gates.ts";
 import { CONFIG, RUNTIME, read, SETTINGS } from "../helpers/install.ts";
 import { arm, commitAll, loopFile, loopProject, nextJson, ok, pause, says } from "../helpers/loop.ts";
@@ -556,4 +557,113 @@ test("S-035 AC-4: with a person in the loop, arming and Done go on, with a warni
   const closed = ok(close(root, "S-001"));
   assert.match(closed.stdout, /^S-001 is Done/);
   assert.equal(closed.stderr, `${WARNING}\n`);
+});
+
+// ---------------------------------------------------------------- S-040: the commit authorisation
+
+// Sets the project's standing authorisations, as a person would in the config.
+function setStanding(root: string, standing: { commit?: boolean; commitOnDefaultBranch?: boolean }): void {
+  const config = JSON.parse(read(root, CONFIG));
+  writeFiles(root, { [CONFIG]: `${JSON.stringify({ ...config, policy: { ...config.policy, standing } }, null, 2)}\n` });
+}
+
+// What the guard that init installed decides on a shell command, as Claude Code would call it.
+function guardOn(root: string, command: string): string | null {
+  const settings = JSON.parse(read(root, SETTINGS)) as { hooks: { PreToolUse: { hooks: { command: string }[] }[] } };
+  const entry = settings.hooks.PreToolUse.find((item) => item.hooks[0]?.command.includes(".doggo-stack/bin"));
+  const result = spawnSync("sh", ["-c", entry?.hooks[0]?.command ?? ""], {
+    cwd: root,
+    env: { ...process.env, CLAUDE_PROJECT_DIR: root },
+    encoding: "utf8",
+    input: JSON.stringify({
+      hook_event_name: "PreToolUse",
+      cwd: root,
+      tool_name: "Bash",
+      tool_input: { command },
+      session_id: "session-1",
+      permission_mode: "acceptEdits",
+    }),
+  });
+  return result.stdout === "" ? null : JSON.parse(result.stdout).hookSpecificOutput.permissionDecision;
+}
+
+const shellIn = (root: string, command: string) => {
+  const result = spawnSync("sh", ["-c", command], { cwd: root, encoding: "utf8" });
+  assert.equal(result.status, 0, result.stdout + result.stderr);
+};
+
+test("S-040 AC-1: with the commit authorisation on, an unattended run is armed on a default branch only when the second setting is on too", async (t) => {
+  const root = await loopProject(t);
+  setStanding(root, { commit: true });
+  commitAll(root);
+  const refused = refusedWith(unattended(root, currentClaude()));
+  assert.match(
+    refused,
+    /The commit authorisation, policy\.standing\.commit, is on, and the branch main is a default branch, and policy\.standing\.commitOnDefaultBranch is off\. Switch to a branch for the run's work, such as one made with "git switch -c <name>", or turn policy\.standing\.commitOnDefaultBranch on in \.doggo-stack\/config\.json\./,
+  );
+  assert.equal(loopFile(root), null, "nothing was armed");
+  // A branch of its own.
+  git(root, "switch", "-q", "-c", "story/s-001");
+  ok(unattended(root, currentClaude()));
+  ok(pause(root));
+  // The default branch, with the second setting on.
+  git(root, "switch", "-q", "main");
+  setStanding(root, { commit: true, commitOnDefaultBranch: true });
+  commitAll(root);
+  ok(unattended(root, currentClaude()));
+  ok(pause(root));
+  // With the authorisation off, the run commits nothing, so the branch does not matter.
+  setStanding(root, {});
+  commitAll(root);
+  ok(unattended(root, currentClaude()));
+});
+
+test("S-040 AC-2, AC-3: once a story is Done, next gives the commit, the guard lets it through, and denies any other", async (t) => {
+  const root = await loopProject(t, { stories: [testsOf("S-001")] });
+  setStanding(root, { commit: true });
+  git(root, "switch", "-q", "-c", "story/s-001");
+  ok(arm(root, "S-001", "--mode", "unattended"));
+  // Before Done, a commit is denied.
+  closeReady(root, "S-001");
+  assert.equal(guardOn(root, 'git commit -am "early"'), "deny");
+  ok(runCli(root, ["story", "done", "S-001"]));
+  const next = nextJson(root);
+  assert.equal(next.action, "commit");
+  assert.equal(next.who, "agent");
+  assert.equal(next.story, "S-001");
+  assert.equal(next.command, 'git add -A && git commit -m "S-001: Sign in with email"');
+  // Another commit than the one it gives is denied, and so is a push.
+  for (const command of ["git commit --amend --no-edit", "git commit --no-verify -m x", "git merge main", "git push"])
+    assert.equal(guardOn(root, command), "deny", command);
+  assert.equal(guardOn(root, String(next.command)), null);
+  shellIn(root, String(next.command));
+  assert.equal(git(root, "status", "--porcelain"), "", "everything the run did is in the commit");
+  assert.equal(git(root, "log", "-1", "--format=%s").trim(), "S-001: Sign in with email");
+  // Once it is committed, the run goes on: here its goal is met.
+  assert.equal(nextJson(root).action, "finished");
+  assert.equal(guardOn(root, 'git commit --allow-empty -m "again"'), "deny");
+});
+
+test("S-040 AC-4: with the authorisation off, an unattended run ends after each story is Done, and says a commit is needed", async (t) => {
+  const root = await loopProject(t, { loop: { maxStoriesPerRun: 5 }, stories: [testsOf("S-001"), testsOf("S-002")] });
+  ok(arm(root, "S-001", "--mode", "unattended", "--feature", "auth"));
+  closeReady(root, "S-001");
+  const done = ok(runCli(root, ["story", "done", "S-001"]));
+  const said =
+    "S-001 is Done, and its work is not committed. The commit authorisation, policy.standing.commit, is off, so an unattended run ends after each story is Done: a person commits the work, then arms the next run.";
+  assert.ok(done.stdout.includes(`${said} The run has ended.`), done.stdout);
+  const next = nextJson(root);
+  assert.equal(next.action, "stop");
+  assert.equal(next.reason, said);
+  assert.equal(guardOn(root, 'git commit -am "S-001"'), "deny");
+  ok(pause(root));
+  const record = JSON.parse(read(root, ".doggo-stack/local/run.json"));
+  assert.equal(record.exit, "Waiting");
+  assert.equal(record.why, said);
+  // With a person in the loop, the run goes on as before: the agent asks before it commits.
+  const hitl = await loopProject(t, { loop: { maxStoriesPerRun: 5 }, stories: [testsOf("S-001"), testsOf("S-002")] });
+  ok(arm(hitl, "S-001", "--feature", "auth"));
+  closeReady(hitl, "S-001");
+  ok(runCli(hitl, ["story", "done", "S-001"]));
+  assert.equal(nextJson(hitl).action, "start");
 });

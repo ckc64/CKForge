@@ -279,12 +279,17 @@ function readPolicy(value: unknown, bad: Bad): Policy {
   if (both) bad("policy", `has "${both}" in both never and approval. Put each rule in one of them.`);
   const standing = policy.standing;
   if (standing !== undefined && !isObject(standing))
-    bad("policy.standing", `must be a set of settings: commit. It is ${describe(standing)}.`);
+    bad("policy.standing", `must be a set of settings: commit and commitOnDefaultBranch. It is ${describe(standing)}.`);
   const granted = (standing ?? {}) as Record<string, unknown>;
-  onlyKnown(granted, ["commit"], "policy.standing", bad);
-  if (granted.commit !== undefined && typeof granted.commit !== "boolean")
-    bad("policy.standing.commit", `must be true or false. It is ${describe(granted.commit)}.`);
-  return { never, approval, standing: { commit: granted.commit === true } };
+  onlyKnown(granted, ["commit", "commitOnDefaultBranch"], "policy.standing", bad);
+  for (const key of ["commit", "commitOnDefaultBranch"])
+    if (granted[key] !== undefined && typeof granted[key] !== "boolean")
+      bad(`policy.standing.${key}`, `must be true or false. It is ${describe(granted[key])}.`);
+  return {
+    never,
+    approval,
+    standing: { commit: granted.commit === true, commitOnDefaultBranch: granted.commitOnDefaultBranch === true },
+  };
 }
 
 // Reads the text of a config file. Throws ConfigError, naming the setting and what is wrong.

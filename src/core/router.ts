@@ -5,7 +5,8 @@
 // The order, from first to last:
 //   1. A command that was interrupted is put right first, since what is on disk may be half written.
 //   2. While a loop is armed, a run that has ended, or has reached a limit, stops (S-017). A loop's record that
-//      cannot be read is for a person, since its limits cannot be counted.
+//      cannot be read is for a person, since its limits cannot be counted. Before that, an unattended run with the
+//      commit authorisation commits the work of the story it closed last, while that is not committed (S-040).
 //   3. A story file that does not read, or local state that cannot be read, is put right next.
 //   4. The started story is finished before another starts: one story is worked on at a time (TD-47 item 46).
 //      Its next step is what stands first between it and Done, as `story done` judges it (S-015), so `next` says
@@ -17,6 +18,7 @@ import { gatesHash, readApprovals } from "./approvals.ts";
 import { CONFIG_PATH } from "./bundle.ts";
 import { type DoneInput, judgeDone, STEPS, type Step } from "./closing.ts";
 import { type RunMode, readConfig } from "./config.ts";
+import { uncommitted } from "./detect.ts";
 import { readDoneInput } from "./done-input.ts";
 import type { Blocker, Checkpoint } from "./evidence.ts";
 import { takeFingerprint } from "./fingerprint.ts";
@@ -44,6 +46,7 @@ export const ACTIONS = [
   "review",
   "signoff",
   "done",
+  "commit",
   "finished",
   "stop",
   "wait",
@@ -71,6 +74,7 @@ export const WHO: Record<ActionName, Who> = {
   review: "agent",
   signoff: "person",
   done: "agent",
+  commit: "agent",
   finished: "agent",
   stop: "agent",
   wait: "person",
@@ -133,15 +137,19 @@ export interface RouterState {
   // While an unattended run is armed, what is wrong with the hooks it relies on, and what puts each right (S-035).
   // The CLI fills it in, since the check reads the agents' settings. Null when nothing is wrong, or not checked.
   unguarded: string | null;
+  // While an unattended run with the commit authorisation is armed, the story it closed last, when its work is not
+  // committed yet and no other story is started (S-040). The tree was clean when the run was armed (S-034), so
+  // what is in it now is the run's work. Null otherwise.
+  commitDue: { story: string; title: string } | null;
 }
 
 // ---------------------------------------------------------------- reading
 
 // The armed loop, whether its run has stopped, and the fix attempts it still allows. The time limit is counted to
 // `nowMs`. A check that has failed n gate runs in a row has used n - 1 fix attempts.
-function readLoopState(root: string, nowMs: number): { loop: LoopState; fixesLeft: number | null } {
+function readLoopState(root: string, nowMs: number): { loop: LoopState; fixesLeft: number | null; done: string[] } {
   const read = readLoop(root);
-  if (read.state !== "armed") return { loop: read, fixesLeft: null };
+  if (read.state !== "armed") return { loop: read, fixesLeft: null, done: [] };
   const { loop } = read;
   const settings = readConfig(root).loop;
   const files = loop.base ? takeFingerprint(root).files : null;
@@ -157,6 +165,7 @@ function readLoopState(root: string, nowMs: number): { loop: LoopState; fixesLef
       stopped: stopped && { why: stopped.why, reason: stopped.reason },
     },
     fixesLeft: Math.max(0, settings.maxFixAttempts - used),
+    done: loop.done,
   };
 }
 
@@ -173,15 +182,17 @@ export function readRouterState(root: string, agentSettings: readonly string[], 
     started: null,
     fixesLeft: null,
     unguarded: null,
+    commitDue: null,
   };
   const recovery = pendingRecovery(root);
   if (recovery) return { ...empty, interrupted: recovery.command };
   const config = readConfig(root);
   const gates = gatesHash(config.gates);
   const ledger = readLedger(root);
+  const { done, ...loopState } = readLoopState(root, nowMs);
   const state: RouterState = {
     ...empty,
-    ...readLoopState(root, nowMs),
+    ...loopState,
     broken: ledger.broken,
     gates: { count: config.gates.length, approved: readApprovals(root).gates?.hash === gates },
   };
@@ -215,8 +226,24 @@ export function readRouterState(root: string, agentSettings: readonly string[], 
     const { input } = readDoneInput(root, started.story, start, gates, agentSettings);
     state.started = { id: started.story.id, done: input };
   }
+  const last = done.at(-1);
+  const closed = last ? ledger.stories.find((file) => file.story.id === last) : undefined;
+  if (
+    !started &&
+    closed &&
+    state.loop.state === "armed" &&
+    state.loop.mode === "unattended" &&
+    config.policy.standing.commit &&
+    (uncommitted(root)?.length ?? 0) > 0
+  )
+    state.commitDue = { story: closed.story.id, title: closed.story.title };
   return state;
 }
+
+// The command that commits a story's work: everything in the tree, which is the run's own work, with the story's id
+// and title as the message. The characters a shell reads inside double quotes are left out of the title.
+export const commitCommand = (id: string, title: string) =>
+  `git add -A && git commit -m "${id}: ${title.replace(/["$`\\]/g, "")}"`;
 
 // ---------------------------------------------------------------- routing
 
@@ -269,9 +296,35 @@ function decide(state: RouterState, goal: Goal): Action {
       "A person looks at what the run did, then removes the record, which disarms the loop.",
       PAUSE_COMMAND,
     );
+  if (loop.state === "armed" && state.commitDue) {
+    const { story, title } = state.commitDue;
+    if (state.unguarded)
+      return make(
+        "stop",
+        story,
+        `The unattended run relies on DOGGO Stack's hooks, and they are not all in place. ${state.unguarded}`,
+        `End the run without committing: disarm the loop, and report that ${story} is Done and its work is not committed, and what is not in place.`,
+        PAUSE_COMMAND,
+      );
+    return make(
+      "commit",
+      story,
+      `${story} is Done, and the commit authorisation, policy.standing.commit, lets this unattended run commit its work, which is not committed yet.`,
+      "Commit the story's work with this command, as it is, and nothing else. Then ask again.",
+      commitCommand(story, title),
+    );
+  }
   if (loop.state === "armed" && loop.stopped) {
     if (loop.stopped.why === "goal")
       return make("finished", null, loop.stopped.reason, "Report that the goal is met, and end the run.");
+    if (loop.stopped.why === "commit")
+      return make(
+        "stop",
+        loop.story,
+        loop.stopped.reason,
+        "End the run: disarm the loop, and report that a person commits the story's work.",
+        PAUSE_COMMAND,
+      );
     return make(
       "stop",
       loop.story,

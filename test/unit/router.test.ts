@@ -51,6 +51,7 @@ function state(stories: StoryState[], extra: Partial<RouterState> = {}): RouterS
     started: null,
     fixesLeft: null,
     unguarded: null,
+    commitDue: null,
     ...extra,
   };
 }
@@ -113,6 +114,27 @@ const CASES: Case[] = [
       loop: armed({ why: "goal", reason: "The goal is met: the story S-001 is Done." }),
     }),
     expect: { action: "finished", story: null, reason: /^The goal is met/ },
+  },
+  {
+    name: "an unattended run with the commit authorisation commits the story it closed, before its end (S-040)",
+    state: state([s("S-001", { status: "Done" }), s("S-002")], {
+      loop: {
+        state: "armed",
+        mode: "unattended",
+        goal: { kind: "story", story: "S-001" },
+        story: null,
+        stopped: { why: "goal", reason: "The goal is met." },
+      },
+      commitDue: { story: "S-001", title: "Reset a password" },
+    }),
+    expect: { action: "commit", story: "S-001", reason: /^S-001 is Done, and the commit authorisation, / },
+  },
+  {
+    name: "a run that ended for a commit a person makes stops (S-040)",
+    state: state([s("S-001", { status: "Done" }), s("S-002")], {
+      loop: armed({ why: "commit", reason: "S-001 is Done, and its work is not committed." }),
+    }),
+    expect: { action: "stop", story: "S-001", reason: /^S-001 is Done, and its work is not committed\.$/ },
   },
   {
     name: "an armed run that has reached no limit goes on with its story",
@@ -521,6 +543,48 @@ test("S-035: while an unattended run is armed, hooks that are not in place stop 
   assert.match(limit.reason, /^The loop's run has reached a limit\./);
   assert.notEqual(route({ ...started(), loop: armed(), unguarded }, { kind: "project" }, "hitl").action, "stop");
   assert.notEqual(route({ ...started(), loop: unattended() }, { kind: "project" }, "unattended").action, "stop");
+});
+
+test("S-040 AC-2: the commit action is the agent's, with the git command that commits the story's work", () => {
+  const loop = (stopped: LoopStopped | null): RouterState["loop"] => ({
+    state: "armed",
+    mode: "unattended",
+    goal: { kind: "feature", feature: "accounts" },
+    story: null,
+    stopped,
+  });
+  const due = (title: string) =>
+    state([s("S-001", { status: "Done" }), s("S-002")], { loop: loop(null), commitDue: { story: "S-001", title } });
+  const commit = route(due("Reset a password"), FEATURE("accounts"), "unattended");
+  assert.equal(commit.action, "commit");
+  assert.equal(commit.who, "agent");
+  assert.equal(commit.story, "S-001");
+  assert.equal(commit.command, 'git add -A && git commit -m "S-001: Reset a password"');
+  assert.match(commit.do, /^Commit the story's work with this command, as it is, and nothing else\./);
+  // What a shell reads inside double quotes is left out of the message.
+  assert.equal(
+    route(due('Say "hi" for $5 with `x` \\ y'), FEATURE("accounts"), "unattended").command,
+    'git add -A && git commit -m "S-001: Say hi for 5 with x  y"',
+  );
+  // The commit comes before the end of a run that has reached a limit, or met its goal.
+  for (const stopped of [TIME_UP, { why: "goal" as const, reason: "The goal is met." }])
+    assert.equal(
+      route({ ...due("Reset a password"), loop: loop(stopped) }, FEATURE("accounts"), "unattended").action,
+      "commit",
+    );
+  // Without the hooks in place the run does not commit: it stops, and says the work is not committed.
+  const unguarded = route(
+    { ...due("Reset a password"), unguarded: "DOGGO Stack's entry is missing. Put it back." },
+    FEATURE("accounts"),
+    "unattended",
+  );
+  assert.equal(unguarded.action, "stop");
+  assert.match(unguarded.do, /^End the run without committing: .*S-001 is Done and its work is not committed/);
+  // Once it is committed, the run goes on as before.
+  assert.notEqual(
+    route({ ...due("Reset a password"), commitDue: null }, FEATURE("accounts"), "unattended").action,
+    "commit",
+  );
 });
 
 test("S-017: while a loop is armed, finished and stop carry the command that disarms it, in both modes", () => {

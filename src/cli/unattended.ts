@@ -9,6 +9,7 @@ import { CONFIG_PATH, RUNTIME_PATH } from "../core/bundle.ts";
 import { standing } from "../core/capabilities.ts";
 import { ConfigError, readConfig } from "../core/config.ts";
 import { installState, uncommitted } from "../core/detect.ts";
+import { commitBranchProblem, gitBranches } from "../core/guard.ts";
 import { checkInstall } from "../core/health.ts";
 import { readLedger } from "../core/ledger.ts";
 import { describeLoop, LOOP_PATH, PAUSE_COMMAND, readLoop } from "../core/loop.ts";
@@ -117,6 +118,36 @@ export function hookProblems(root: string): Refusal[] {
   return findings.map((finding) => ({ reason: finding.text, todo: finding.next }));
 }
 
+// What the commit authorisation lets a run do here (S-040): whether it is on, the branch, and why a commit on it is
+// not covered, when it is not. Null when the config cannot be read, which the approvals' check reports.
+export function commitAuthorisation(
+  root: string,
+): { on: boolean; branch: string | null; problem: string | null } | null {
+  let standing: ReturnType<typeof readConfig>["policy"]["standing"];
+  try {
+    standing = readConfig(root).policy.standing;
+  } catch (error) {
+    if (!(error instanceof ConfigError)) throw error;
+    return null;
+  }
+  const branches = gitBranches(root)("origin");
+  return { on: standing.commit, branch: branches.current, problem: commitBranchProblem(standing, branches) };
+}
+
+// With the commit authorisation on, an unattended run is armed only on a branch it covers, so that the run never
+// commits where it may not. With it off, the run commits nothing, on any branch.
+export function commitBranch(root: string): Refusal | null {
+  const authorisation = commitAuthorisation(root);
+  if (!authorisation?.on || !authorisation.problem) return null;
+  return {
+    reason: `the commit authorisation, policy.standing.commit, is on, and ${authorisation.problem}`,
+    todo:
+      authorisation.branch === null
+        ? "Switch to a branch for the run's work."
+        : `Switch to a branch for the run's work, such as one made with "git switch -c <name>", or turn policy.standing.commitOnDefaultBranch on in ${CONFIG_PATH}.`,
+  };
+}
+
 // No loop is armed in this working tree, since one runs at a time (TD-35 item 1). Arming checks it for every loop,
 // in the same words.
 export function loopFree(root: string): Refusal | null {
@@ -174,9 +205,17 @@ export interface Precondition {
 export function preconditions(root: string): Precondition[] {
   const tree = cleanTree(root);
   const loop = loopFree(root);
+  const branch = commitBranch(root);
+  const authorisation = commitAuthorisation(root);
   const agents = adapters.map((adapter) => `${adapter.name} ${agentVersion(adapter) ?? ""}`.trim()).join(", ");
   return [
     { holds: "the working tree is clean", refusals: tree ? [tree] : [] },
+    {
+      holds: authorisation?.on
+        ? `the commit authorisation, policy.standing.commit, is on, and covers a commit on ${authorisation.branch}, once each story is Done`
+        : "the commit authorisation, policy.standing.commit, is off, so the run commits nothing: it ends after each story is Done, for a person to commit",
+      refusals: branch ? [branch] : [],
+    },
     { holds: "no loop is armed in this working tree", refusals: loop ? [loop] : [] },
     {
       holds: "the gates are approved, and so is every story that says Approved, as they read now",
@@ -194,14 +233,17 @@ export function preconditions(root: string): Precondition[] {
 // Every precondition this module checks that fails, in the order a person would see to them.
 export function unattendedRefusals(root: string): Refusal[] {
   const tree = cleanTree(root);
-  return [...(tree ? [tree] : []), ...agentReady(), ...hookProblems(root)];
+  const branch = commitBranch(root);
+  return [...(tree ? [tree] : []), ...(branch ? [branch] : []), ...agentReady(), ...hookProblems(root)];
 }
 
 // The router's state, with the hook check while an unattended run is armed and still going (S-035): `next`, the
 // stop gate and `status` all answer from it, so they agree. Core reads no agent's settings, so the check is made here.
 export function routerState(root: string): RouterState {
   const state = readRouterState(root, agentSettings);
-  if (state.loop.state !== "armed" || state.loop.mode !== "unattended" || state.loop.stopped) return state;
+  // A commit the run still has to make is checked too, since the guard is what holds the commit to the story's.
+  if (state.loop.state !== "armed" || state.loop.mode !== "unattended") return state;
+  if (state.loop.stopped && !state.commitDue) return state;
   const problems = hookProblems(root);
   return problems.length > 0 ? { ...state, unguarded: refusalText(problems) } : state;
 }

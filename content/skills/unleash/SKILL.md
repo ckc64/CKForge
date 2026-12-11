@@ -37,6 +37,7 @@ Asked only where things stand, run `doggo-stack next` and `doggo-stack status`, 
 | `verify` | Run its `command`, with the test file that shows each test criterion in place of each `<test file>`. |
 | `review` | Start the `watchdog` subagent on the story as `/watchdog` does, with a brief of the story's id and file and nothing more, and record what it finds. |
 | `done` | Run its `command`. Then, before anything else, hand over to `/stay`, even when the run ends here. |
+| `commit` | Run its `command`, as it is, and nothing else. It commits the story's work, which the run may do only with the commit authorisation on. |
 | `recover`, `fix-story` | Do what it says. |
 | `approve-gates`, `approve`, `unblock`, `signoff`, `repair` | Give the person its `command`, to run in their own terminal, and wait until they say it is done. Never run it yourself. |
 | `finished`, `stop`, `wait` | Run its `command` if it has one, and end. |
@@ -62,4 +63,4 @@ When the run ends, say which end it is, and what is left:
 | A choice with a recommended answer | Ask | Take it, and note it under "Loop assumptions" in the story's notes |
 | A person's action | Give the command and wait | `next` says `wait`: end the run, Waiting |
 | A story is Done | Ask whether to go on | Go on, within the loop's limits |
-| Committing the work | Ask first | Do not commit, and say that a commit is needed |
+| Committing the work | Ask first | Only when `next` says `commit`, with its command. Otherwise do not commit, and say that a commit is needed |

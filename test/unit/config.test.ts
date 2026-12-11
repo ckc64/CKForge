@@ -86,7 +86,7 @@ test("AC-1: every setting is read as written, and the gates keep their order", (
       maxGateRuns: 25,
       maxChangedFiles: 80,
     },
-    policy: { never: ["force-push"], approval: ["deploy"], standing: { commit: true } },
+    policy: { never: ["force-push"], approval: ["deploy"], standing: { commit: true, commitOnDefaultBranch: false } },
   });
   // Settings left out keep their defaults, one by one.
   assert.deepEqual(parseConfig(config({ loop: { maxMinutes: 30 } })).loop, { ...LOOP_DEFAULTS, maxMinutes: 30 });
@@ -411,7 +411,11 @@ test("S-029 AC-1: the policy has three classes; a class left out keeps its defau
   assert.ok(moved.never.includes("deploy"));
   assert.ok(!moved.approval.includes("deploy"));
   const off = parseConfig(config({ policy: { approval: ["publish"] } })).policy;
-  assert.deepEqual(off, { never: POLICY_DEFAULTS.never, approval: ["publish"], standing: { commit: false } });
+  assert.deepEqual(off, {
+    never: POLICY_DEFAULTS.never,
+    approval: ["publish"],
+    standing: { commit: false, commitOnDefaultBranch: false },
+  });
   const cases: [object, RegExp][] = [
     [{ policy: [] }, /^"policy" in .* must be a set of settings: never, approval and standing\. It is a list\.$/],
     [
@@ -432,6 +436,10 @@ test("S-029 AC-1: the policy has three classes; a class left out keeps its defau
       /^"policy\.standing\.commit" .* must be true or false\. It is "yes"\.$/,
     ],
     [{ policy: { standing: { push: true } } }, /^"policy\.standing\.push" .* is not a setting\./],
+    [
+      { policy: { standing: { commitOnDefaultBranch: 1 } } },
+      /^"policy\.standing\.commitOnDefaultBranch" .* must be true or false\. It is 1\.$/,
+    ],
   ];
   for (const [settings, message] of cases)
     assert.throws(
@@ -558,4 +566,22 @@ test("an approval is dated with the day it is where the person is, as YYYY-MM-DD
   assert.equal(today(new Date(2026, 0, 5, 23, 59)), "2026-01-05");
   assert.equal(today(new Date(2026, 11, 31, 0, 0)), "2026-12-31");
   assert.match(today(), /^\d{4}-\d{2}-\d{2}$/);
+});
+
+test("S-040 AC-1: the commit authorisation and its default branch setting are read as written, and both are off by default", () => {
+  assert.deepEqual(POLICY_DEFAULTS.standing, { commit: false, commitOnDefaultBranch: false });
+  assert.deepEqual(parseConfig(config({})).policy.standing, { commit: false, commitOnDefaultBranch: false });
+  // A config written before the second setting existed keeps it off.
+  assert.deepEqual(parseConfig(config({ policy: { standing: { commit: true } } })).policy.standing, {
+    commit: true,
+    commitOnDefaultBranch: false,
+  });
+  assert.deepEqual(
+    parseConfig(config({ policy: { standing: { commit: true, commitOnDefaultBranch: true } } })).policy.standing,
+    { commit: true, commitOnDefaultBranch: true },
+  );
+  assert.throws(
+    () => parseConfig(config({ policy: { standing: [] } })),
+    /"policy\.standing" .* must be a set of settings: commit and commitOnDefaultBranch\. It is a list\.$/,
+  );
 });

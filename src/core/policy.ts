@@ -137,8 +137,10 @@ export interface Policy {
   never: RuleId[];
   // Asked about. Denied in unattended mode, where nobody can answer (TD-34).
   approval: RuleId[];
-  // What the project allows an unattended run to do. Off by default. What `commit` lets a run do comes in M3b.
-  standing: { commit: boolean };
+  // What the project allows an unattended run to do. Both off by default (S-040). `commit` lets the run commit each
+  // story's work once it is Done, with the command `next` gives, on a branch that is not a default branch.
+  // `commitOnDefaultBranch` lets it commit on a default branch as well.
+  standing: { commit: boolean; commitOnDefaultBranch: boolean };
 }
 
 export const POLICY_DEFAULTS: Policy = {
@@ -157,7 +159,7 @@ export const POLICY_DEFAULTS: Policy = {
     "ci-config",
     "agent-settings",
   ],
-  standing: { commit: false },
+  standing: { commit: false, commitOnDefaultBranch: false },
 };
 
 // DOGGO Stack's own records: the guard denies the agent a direct edit to each, whatever the policy says, and names

@@ -497,10 +497,64 @@ function gitHits(args: string[], context: GuardContext): Hit[] {
     const deleting = short.has("d") || long.has("--delete") || refspecs.some((spec) => spec.startsWith(":"));
     if (deleting) rule("delete-branch");
     if (pushesDefault(remote ?? "origin", refspecs, long, context)) rule("push-default-branch");
-  } else if (git.sub === "reset" && long.has("--hard")) rule("hard-reset");
+  } else if (COMMITTING.has(git.sub)) return commitHits(git.sub, short, long, context);
+  else if (git.sub === "reset" && long.has("--hard")) rule("hard-reset");
   else if (git.sub === "clean" && !short.has("n") && !long.has("--dry-run")) rule("git-clean");
   else if (git.sub === "branch" && (short.has("d") || short.has("D") || long.has("--delete"))) rule("delete-branch");
   return hits;
+}
+
+// The git subcommands that make a commit on the current branch.
+const COMMITTING = new Set(["commit", "merge", "pull", "rebase", "cherry-pick", "revert", "am", "commit-tree"]);
+
+// In an unattended run, the one commit is the story's own (S-040): the command `next` gives once the story is Done,
+// with the commit authorisation on, on a branch it allows. Every other commit is denied. In human in the loop mode a
+// person is there, and the agent asks before it commits.
+function commitHits(sub: string, short: Set<string>, long: Set<string>, context: GuardContext): Hit[] {
+  if (context.mode !== "unattended") return [];
+  const deny = (why: string): Hit[] => [
+    {
+      kind: "deny",
+      reason:
+        "In an unattended run the agent commits only a story's work, with the command `doggo-stack next` gives once " +
+        `the story is Done. ${why}`,
+    },
+  ];
+  if (sub !== "commit") return deny(`\`git ${sub}\` makes commits of its own, so it is not run.`);
+  if (long.has("--amend")) return deny("`--amend` rewrites a commit that is there already, so it is not run.");
+  if (short.has("n") || long.has("--no-verify"))
+    return deny("`--no-verify` skips the project's own commit checks, so it is not run.");
+  const { standing } = context.policy;
+  if (!standing.commit)
+    return deny(
+      "The commit authorisation, policy.standing.commit, is off, so a person commits: leave the work in the tree, " +
+        "and report that a commit is needed.",
+    );
+  const why = commitBranchProblem(standing, (context.branches ?? gitBranches(context.root))("origin"));
+  if (why) return deny(`${sentence(why)}. Leave the work in the tree, and report that a commit is needed.`);
+  const next = context.run?.next() ?? null;
+  if (next !== "commit")
+    return deny(
+      next === null
+        ? "What `doggo-stack next` says cannot be worked out now, so the commit waits."
+        : `\`doggo-stack next\` says ${next} now, not commit: do that.`,
+    );
+  return [];
+}
+
+const sentence = (text: string) => `${text.charAt(0).toUpperCase()}${text.slice(1)}`;
+
+// Why the commit authorisation does not cover a commit on this branch, or null when it does: never on a detached
+// HEAD, and on a default branch only with `commitOnDefaultBranch` on (S-040). Arming, `doctor` and the guard share it.
+export function commitBranchProblem(
+  standing: Policy["standing"],
+  branches: { current: string | null; defaults: string[] },
+): string | null {
+  const { current, defaults } = branches;
+  if (current === null) return "HEAD is on no branch, so a commit would be on none";
+  if (defaults.includes(current) && !standing.commitOnDefaultBranch)
+    return `the branch ${current} is a default branch, and policy.standing.commitOnDefaultBranch is off`;
+  return null;
 }
 
 // Whether a push reaches a default branch: one named as the destination, all branches, or the current branch when
@@ -520,7 +574,8 @@ function pushesDefault(remote: string, refspecs: string[], long: Set<string>, co
   return targets.some((target) => target !== null && defaults.includes(target));
 }
 
-const gitBranches =
+// The current branch, and the default branches of a remote: main, master and the remote's own HEAD.
+export const gitBranches =
   (root: string) =>
   (remote: string): { current: string | null; defaults: string[] } => {
     const ask = (...args: string[]) => {

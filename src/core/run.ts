@@ -30,9 +30,10 @@ export const EXITS = ["Done", "Blocked", "Waiting", "Budget"] as const;
 export type Exit = (typeof EXITS)[number];
 
 // The end a run's record gives for each way the CLI ends a run: the goal met is Done, a limit of the run is Budget,
-// and a limit that says the story went wrong blocks it.
+// and a limit that says the story went wrong blocks it. A commit that a person has to make is Waiting.
 export function exitOf(why: EndName): Exit {
   if (why === "goal") return "Done";
+  if (why === "commit") return "Waiting";
   return why === "minutes" || why === "stories" ? "Budget" : "Blocked";
 }
 

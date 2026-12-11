@@ -447,3 +447,60 @@ test("S-038 AC-5: a denied call is given as the command, or the kind of change a
   assert.equal(callText(write("src/a.ts")), "write src/a.ts");
   assert.equal(callText(shell(`echo ${"x".repeat(600)}`)).length, 500);
 });
+
+// ---------------------------------------------------------------- S-040: the commit authorisation
+
+const COMMIT = 'git add -A && git commit -m "S-001: Reset a password"';
+const authorised = (commitOnDefaultBranch = false) => ({
+  ...POLICY_DEFAULTS,
+  standing: { commit: true, commitOnDefaultBranch },
+});
+const onBranch = (current: string | null) => () => ({ current, defaults: ["main", "master", "trunk"] });
+
+test("S-040 AC-2: in an unattended run the guard lets through the commit next gives, with the authorisation on", (t) => {
+  const at = context(t, { mode: "unattended", policy: authorised(), run: run({ next: () => "commit" }) });
+  for (const command of [COMMIT, 'git commit -m "S-001: Reset a password"', "git -C . commit -am 'S-001: x'"])
+    assert.equal(decided(shell(command), at), null, command);
+  // On a default branch, with the second setting on too.
+  const onDefault = { mode: "unattended" as const, run: run({ next: () => "commit" }), branches: onBranch("trunk") };
+  assert.equal(decided(shell(COMMIT), context(t, { ...onDefault, policy: authorised(true) })), null);
+  assert.equal(decided(shell(COMMIT), context(t, { ...onDefault, policy: authorised(false) })), "deny");
+  // A person is there in human in the loop mode, and the agent asks before it commits.
+  for (const policy of [POLICY_DEFAULTS, authorised()])
+    assert.equal(decided(shell(COMMIT), context(t, { policy, run: run({ next: () => "build" }) })), null);
+});
+
+test("S-040 AC-3: in an unattended run the guard denies any other commit", (t) => {
+  const deny = (command: string, extra: Partial<GuardContext>, reason: RegExp) => {
+    const verdict = judge(shell(command), context(t, { mode: "unattended", policy: authorised(), ...extra }));
+    assert.equal(verdict?.decision, "deny", command);
+    assert.match(
+      verdict?.reason ?? "",
+      /^In an unattended run the agent commits only a story's work, with the command `doggo-stack next` gives once the story is Done\. /,
+    );
+    assert.match(verdict?.reason ?? "", reason, command);
+  };
+  const due = run({ next: () => "commit" });
+  // Before Done.
+  deny(COMMIT, { run: run({ next: () => "build" }) }, /`doggo-stack next` says build now, not commit: do that\.$/);
+  deny(COMMIT, { run: run({ next: () => null }) }, /cannot be worked out now, so the commit waits\.$/);
+  deny(COMMIT, {}, /cannot be worked out now/);
+  // With the authorisation off.
+  deny(COMMIT, { policy: POLICY_DEFAULTS, run: due }, /policy\.standing\.commit, is off, so a person commits: /);
+  // On a branch the settings do not allow.
+  deny(
+    COMMIT,
+    { run: due, branches: onBranch("main") },
+    /\. The branch main is a default branch, and policy\.standing\.commitOnDefaultBranch is off\. Leave the work in the tree/,
+  );
+  deny(COMMIT, { run: due, branches: onBranch(null) }, /HEAD is on no branch, so a commit would be on none\./);
+  // A commit the command does not give, even when it is due.
+  deny("git commit --amend --no-edit", { run: due }, /`--amend` rewrites a commit that is there already/);
+  deny("git commit -n -m x", { run: due }, /`--no-verify` skips the project's own commit checks/);
+  deny("git commit --no-verify -m x", { run: due }, /`--no-verify`/);
+  for (const sub of ["merge", "pull", "rebase", "cherry-pick", "revert", "am", "commit-tree"])
+    deny(`git ${sub} other`, { run: due }, new RegExp(`\`git ${sub}\` makes commits of its own, so it is not run.$`));
+  // None of these is a commit.
+  for (const command of ["git add -A", "git status", "git log -1", "git diff --stat"])
+    assert.equal(decided(shell(command), context(t, { mode: "unattended", run: run() })), null, command);
+});

@@ -42,11 +42,11 @@ export const LIMITS = ["minutes", "stories", "gate-runs", "fix-attempts", "stall
 export type LimitName = (typeof LIMITS)[number];
 // The limits that say the story has gone wrong. Each blocks the story, for a person to look.
 const BLOCKING: readonly LimitName[] = ["gate-runs", "fix-attempts", "stall", "changed-files"];
-export const blocksStory = (limit: LimitName) => BLOCKING.includes(limit);
+export const blocksStory = (end: EndName): end is LimitName => (BLOCKING as readonly string[]).includes(end);
 
-// Why a run ended: a limit, or its goal met.
-export type EndName = LimitName | "goal";
-const END_NAMES: readonly string[] = [...LIMITS, "goal"];
+// Why a run ended: a limit, its goal met, or a story's work that a person has to commit (S-040).
+export type EndName = LimitName | "goal" | "commit";
+const END_NAMES: readonly string[] = [...LIMITS, "goal", "commit"];
 
 export interface Ended {
   why: EndName;
