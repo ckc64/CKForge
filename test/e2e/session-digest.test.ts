@@ -13,6 +13,7 @@ import { makeRepo, writeFiles } from "../helpers/fixtures.ts";
 import { CONFIG, installedRepo, read, SETTINGS } from "../helpers/install.ts";
 import { plantLock } from "../helpers/lock.ts";
 import { arm, loopProject, ok } from "../helpers/loop.ts";
+import { assertWithinHookBudget } from "../helpers/timing.ts";
 
 const start = (root: string, source = "startup") =>
   runCli(root, ["hook", "claude-code", "SessionStart"], {
@@ -112,12 +113,5 @@ test("AC-4: the hook fails open: on an error of its own it prints nothing and ex
 test("AC-5: it returns in 200 ms or less on the fixtures", (t) => {
   const root = installedRepo("node-agent", t);
   assert.equal(runCli(root, ["story", "new", "Sign in with email"]).status, 0);
-  const times: number[] = [];
-  for (let run = 0; run < 3; run += 1) {
-    const began = performance.now();
-    assert.equal(start(root).status, 0);
-    times.push(performance.now() - began);
-  }
-  // The fastest of three, so that a busy machine does not fail the test on one slow start.
-  assert.ok(Math.min(...times) <= 200, `${times.map((ms) => Math.round(ms)).join(", ")} ms`);
+  assertWithinHookBudget(() => assert.equal(start(root).status, 0));
 });
