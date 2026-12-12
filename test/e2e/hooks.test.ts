@@ -16,6 +16,7 @@ import { CONFIG, installedRepo, MANIFEST, read, SETTINGS } from "../helpers/inst
 import { arm, commitAll, editLoop, loopProject, minutesAgo, nextJson, ok, pause } from "../helpers/loop.ts";
 import { snapshot } from "../helpers/snapshot.ts";
 import { storyPath, writeStory } from "../helpers/stories.ts";
+import { assertWithinHookBudget } from "../helpers/timing.ts";
 
 interface Settings {
   permissions: { deny: string[]; ask: string[]; allow: string[] };
@@ -229,16 +230,7 @@ test("AC-7: it returns in 200 ms or less on the fixtures", async (t) => {
     bash("cd src && npm install left-pad && git push origin feature"),
     editing(`${root}/${storyPath("S-002")}`, "Nothing yet.", "Built."),
   ];
-  for (const call of calls) {
-    const times: number[] = [];
-    for (let run = 0; run < 3; run += 1) {
-      const began = performance.now();
-      assert.equal(guard(root, call).status, 0);
-      times.push(performance.now() - began);
-    }
-    // The fastest of three, so that a busy machine does not fail the test on one slow start.
-    assert.ok(Math.min(...times) <= 200, `${times.map((ms) => Math.round(ms)).join(", ")} ms`);
-  }
+  for (const call of calls) assertWithinHookBudget(() => assert.equal(guard(root, call).status, 0));
 });
 
 // ---------------------------------------------------------------- S-030: the stop gate
@@ -364,13 +356,7 @@ test("S-030 AC-5: loop pause disarms it, and it fails open on its own errors", a
 test("S-030 AC-6: it returns in 200 ms or less on the fixtures", async (t) => {
   const root = await loopProject(t);
   ok(arm(root, "S-001", "--mode", "unattended"));
-  const times: number[] = [];
-  for (let run = 0; run < 3; run += 1) {
-    const began = performance.now();
-    assert.ok(held(stopGate(root).stdout));
-    times.push(performance.now() - began);
-  }
-  assert.ok(Math.min(...times) <= 200, `${times.map((ms) => Math.round(ms)).join(", ")} ms`);
+  assertWithinHookBudget(() => assert.ok(held(stopGate(root).stdout)));
 });
 
 // ---------------------------------------------------------------- S-038: the guard in an unattended run
@@ -497,16 +483,6 @@ test("S-038 AC-5: while a loop is armed, each denial goes into the run's record,
 test("S-038 AC-6: it still returns in 200 ms or less on the fixtures, for a pause and an arming", async (t) => {
   const root = await loopProject(t);
   ok(arm(root, "S-001", "--mode", "unattended"));
-  for (const call of [
-    inSession(bash(`${RUNTIME_CALL} loop pause`)),
-    inSession(unattendedArming("S-001"), "session-2"),
-  ]) {
-    const times: number[] = [];
-    for (let run = 0; run < 3; run += 1) {
-      const began = performance.now();
-      guard(root, call);
-      times.push(performance.now() - began);
-    }
-    assert.ok(Math.min(...times) <= 200, `${times.map((ms) => Math.round(ms)).join(", ")} ms`);
-  }
+  for (const call of [inSession(bash(`${RUNTIME_CALL} loop pause`)), inSession(unattendedArming("S-001"), "session-2")])
+    assertWithinHookBudget(() => guard(root, call));
 });

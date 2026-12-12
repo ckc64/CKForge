@@ -1673,6 +1673,7 @@ None ships in v0.1, and TD-16 stands: an integration is an optional descriptor. 
 53. **The guide names the modes where a refusal was seen from S-039's table, with the version they were seen on,** and a content test reads the table, so a change to the table fails the test until the guide follows it. The bypass mode is named only on the line that says never to use it, as in `doctor --unattended` (item 14), and a test holds that.
 54. **Every `doggo-stack` command the guide names is checked against the help,** as the skills' are (S-021 AC-6). The guide says that the bare name is not on a project's PATH and gives the pinned runtime's path, since how a person runs the CLI is settled in M4 (the M3a sign-off).
 55. **S-027 AC-5's test now checks the offer** (S-044 AC-4): `/unleash` alone among the skills and agents names unattended mode in its description or argument hint, and the help names it. It still checks that the mode is `hitl` when none is given.
+56. **The tests of the hooks' 200 ms budget take the fastest of five runs, not three** (2026-12-12, after M3b, with the founder's go ahead). The macOS CI runners failed one of them on pull requests #33, #35 and #40, with the fastest of three at 203 to 241 ms, and each passed when run again. On a laptop the stop gate takes about 53 ms. The budget is unchanged: one run must still be inside 200 ms. The four tests share one helper, `test/helpers/timing.ts`, so the count is in one place.
 
 ---
 
