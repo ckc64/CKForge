@@ -165,6 +165,8 @@ The order follows risk, not the lifecycle in the brief.
 
 **Size:** 5 to 10 days of elapsed use.
 
+**Stories:** S-045 to S-056 in [stories/](stories/), drafted and approved by the founder on 2026-12-12. Together they cover all five exit criteria below (TD-53).
+
 **Scope:** DOGGO Stack develops itself with DOGGO Stack from here on. One existing project on a different stack runs at least one story through it. `update` is built and tested across two versions. Commands are printed in a form a person can run: in a project, `doggo-stack` is the pinned runtime at `.doggo-stack/bin/doggo-stack.mjs`, not a command on the PATH (found at the M3a sign off). README and quick start are written from what a new user really trips on.
 
 **Exit criteria**
