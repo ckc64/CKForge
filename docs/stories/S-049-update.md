@@ -6,7 +6,7 @@ feature: update
 after: [S-046, S-047]
 priority: 1
 tests: [test/e2e/update.test.ts]
-status: Approved
+status: Done
 approval: { spec: "sha256:0a1035a29976062d554db684dc31689de89a4801ad014cddb58d378152c34602", gates: "sha256:be445a53f1c484d03475ecc92003f13b77f8bc5999a4dc310673a8dd572f488f", date: "2026-12-12" }
 ---
 
@@ -31,4 +31,24 @@ As a developer I want to move my project to a newer DOGGO Stack without losing a
 
 <!-- doggo-stack:record:start -->
 <!-- written by the CLI at Done. Do not edit. -->
+Done on 2026-12-12. Verified on the content with fingerprint sha256:fd3a9ec3e149f1603ad85bf8c4354565159dc44947872d2bf65cc6f875b181c4.
+
+| Check | Result | Exit | Time |
+|---|---|---|---|
+| story tests | pass | 0 | 12.0s |
+| typecheck | pass | 0 | 0.2s |
+| lint | pass | 0 | 0.2s |
+| test | pass | 0 | 118.5s |
+
+| Criterion | Kind | Result |
+|---|---|---|
+| AC-1 | test | test/e2e/update.test.ts, seen failing, then passing |
+| AC-2 | test | test/e2e/update.test.ts, seen failing, then passing |
+| AC-3 | test | test/e2e/update.test.ts, seen failing, then passing |
+| AC-4 | test | test/e2e/update.test.ts, seen failing, then passing |
+| AC-5 | test | test/e2e/update.test.ts, seen failing, then passing |
+| AC-6 | test | test/e2e/update.test.ts, seen failing, then passing |
+
+Review: no open finding at critical or high, and 7 lower.
+Confirmed by a person: test/unit/content.test.ts (changed).
 <!-- doggo-stack:record:end -->

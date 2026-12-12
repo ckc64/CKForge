@@ -13,13 +13,27 @@ import { isExpected } from "./commands/shared.ts";
 import { status } from "./commands/status.ts";
 import { story } from "./commands/story.ts";
 import { uninstall } from "./commands/uninstall.ts";
+import { update } from "./commands/update.ts";
+import { handOver } from "./handover.ts";
 import { EXIT, type Io, stdio, UsageError } from "./io.ts";
 
 export type Command = (args: string[], io: Io) => number | Promise<number>;
 
 // One entry per command. Each lives in its own file under ./commands.
 // `hook` is not in the help: agents call it, people do not.
-const commands: Record<string, Command> = { init, uninstall, doctor, story, gate, next, status, loop, handoff, hook };
+const commands: Record<string, Command> = {
+  init,
+  update,
+  uninstall,
+  doctor,
+  story,
+  gate,
+  next,
+  status,
+  loop,
+  handoff,
+  hook,
+};
 
 // The help. Content tests read the commands and options from it, so it stays the one list of them (S-021 AC-6).
 const help = () => `${named(version())}
@@ -29,6 +43,9 @@ Usage: ${cli("<command> [options]")}
 Commands:
   init        Set DOGGO Stack up in this project
                 --dry-run   show what would be written, and write nothing
+                --yes       do not ask before writing
+  update      Bring DOGGO Stack in this project to the version of the copy that is run, and keep what you changed
+                --dry-run   show what would be replaced, added and kept, and write nothing
                 --yes       do not ask before writing
   uninstall   Take DOGGO Stack out of this project again, once no loop is armed
                 --dry-run   show what would be removed and kept, and remove nothing
@@ -88,9 +105,10 @@ function projectFolder(from: string): string {
 }
 
 export async function main(argv: string[], io: Io = stdio): Promise<number> {
-  giveCommandsIn(argv[0] === "hook" ? null : projectFolder(io.cwd));
+  const project = projectFolder(io.cwd);
+  giveCommandsIn(argv[0] === "hook" ? null : project);
   try {
-    return await run(argv, io);
+    return await handOver(argv, io, () => run(argv, io));
   } finally {
     giveCommandsIn(null);
   }

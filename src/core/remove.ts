@@ -124,7 +124,7 @@ export function planUninstall(root: string, manifest: Manifest, options: { purge
   if (local.files.length > 0) {
     removes.push(...local.files);
     const count = local.files.length === 1 ? "1 file" : `${local.files.length} files`;
-    const note = `DOGGO Stack's local records: ${count} of evidence, checkpoints, cache and the handoff note`;
+    const note = `DOGGO Stack's local records: ${count} of evidence, checkpoints, cache, the handoff note and an update's copies`;
     items.push({ action: "remove", path: `${LOCAL_DIR}/`, class: "state", note });
   }
 

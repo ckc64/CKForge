@@ -12,6 +12,7 @@ import type { Io } from "./io.ts";
 
 const WORDS: Record<Action, string> = {
   create: "create",
+  replace: "replace",
   merge: "merge",
   adopt: "record",
   keep: "ok",
@@ -47,7 +48,8 @@ export function showPlan(io: Io, plan: Plan): void {
   const width = Math.max(...plan.items.map((item) => item.path.length));
   io.out("");
   for (const { item, count } of grouped(plan.items)) {
-    const note = counted(item.note, count);
+    const copy = item.copy === undefined ? "" : `; this version's copy goes to ${item.copy}`;
+    const note = `${counted(item.note, count)}${copy}`;
     io.out(`  ${WORDS[item.action].padEnd(7)} ${item.path.padEnd(width)}  ${item.class.padEnd(7)}  ${note}`);
   }
   io.out("");

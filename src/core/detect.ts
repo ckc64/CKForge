@@ -81,12 +81,24 @@ export function uncommitted(root: string): string[] | null {
   return paths;
 }
 
+// The top folder of the repository this folder is in, or null outside one.
+const topFolder = (cwd: string) => gitRead(cwd, ["rev-parse", "--show-toplevel"]);
+
+// The same for a caller that has nothing to say when git is not there.
+export function repositoryOf(cwd: string): string | null {
+  try {
+    return topFolder(cwd);
+  } catch {
+    return null;
+  }
+}
+
 export function detect(cwd: string, adapters: Adapter[], nodeVersion: string = process.versions.node): Detection {
   let root: string | null = null;
   let gitState: Detection["git"] = "ok";
   let dirty = false;
   try {
-    root = gitRead(cwd, ["rev-parse", "--show-toplevel"]);
+    root = topFolder(cwd);
     if (root === null) gitState = "not-a-repo";
     else dirty = (gitRead(root, ["status", "--porcelain"]) ?? "") !== "";
   } catch {

@@ -15,7 +15,8 @@ import {
   withProject,
 } from "../../core/fsx.ts";
 import { LedgerError } from "../../core/ledger.ts";
-import { ManifestError, SchemaTooNewError } from "../../core/manifest.ts";
+import { describeLoop, LOOP_PATH, readLoop } from "../../core/loop.ts";
+import { ManifestError, SchemaTooNewError, serializeManifest } from "../../core/manifest.ts";
 import { type Plan, planInstall } from "../../core/plan.ts";
 import { runtimeBytes } from "../../core/runtime.ts";
 import { StoryError } from "../../core/story.ts";
@@ -115,6 +116,37 @@ export function needsPerson(
   );
   return true;
 }
+
+// Puts an interrupted run right before anything is planned on top of it, and looks at the project again. A dry run
+// writes nothing, so it only says that there is one.
+export function recoverFirst(io: Io, label: string, found: Detection, dryRun: boolean): Detection {
+  if (!found.interrupted || !found.root) return found;
+  if (dryRun) {
+    io.out(
+      `Note: an earlier "${found.interrupted.command}" was interrupted here. The next doggo-stack command that writes ` +
+        "will first put the project back as it was. This preview shows the project as it is now.",
+    );
+    return found;
+  }
+  reportRecovery(
+    io,
+    withProject(found.root, label, (recovered) => recovered),
+  );
+  return detect(io.cwd, adapters, io.nodeVersion);
+}
+
+// What is armed, in words, or null when no loop is. An armed loop is a run in progress, and its record is what keeps
+// it inside its limits, so nothing changes the install under it (S-017, AC-6).
+export function armedLoop(root: string): string | null {
+  const read = readLoop(root);
+  if (read.state === "none") return null;
+  return read.state === "armed"
+    ? `a loop is armed in this project, ${describeLoop(read.loop)}`
+    : `the loop's record, ${LOOP_PATH}, is here and cannot be read (${read.why})`;
+}
+
+// Two plans are the same when they would do the same and record the same.
+export const signature = (plan: Plan) => JSON.stringify([plan.items, plan.stale]) + serializeManifest(plan.manifest);
 
 // Tells the person that an interrupted run was found and undone (TD-39, item 1).
 export function reportRecovery(io: Io, recovered: Recovery | null): void {
