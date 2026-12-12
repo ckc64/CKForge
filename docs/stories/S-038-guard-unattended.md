@@ -6,7 +6,7 @@ feature: unattended
 after: [S-034, S-037]
 priority: 1
 tests: [test/unit/guard.test.ts, test/e2e/hooks.test.ts, test/unit/adapter.test.ts]
-status: Approved
+status: Done
 ---
 
 ## Story

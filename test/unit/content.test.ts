@@ -3,8 +3,10 @@
 // of the constitution is said again in a skill. Each check is also run on made up content, so it is seen to catch what
 // it is for. Later stories add the checks of their own skills below.
 import assert from "node:assert/strict";
+import { readFileSync } from "node:fs";
 import { test } from "node:test";
 import { claudeCode } from "../../src/adapters/claude-code/index.ts";
+import { MODE_RESULTS } from "../../src/adapters/claude-code/modes.ts";
 import { USAGE } from "../../src/cli/main.ts";
 import { buildBundle } from "../../src/core/bundle.ts";
 import { loadContent } from "../../src/core/content.ts";
@@ -341,12 +343,14 @@ test("S-027 AC-4: the story's tests are written and seen failing with gate --red
   assert.match(UNLEASH, /\| `red` \| Write the story's tests[^|]*`doggo-stack gate --red`[^|]*fail[^|]*before/);
 });
 
-test("S-027 AC-5: the mode is hitl by default, and no description, argument hint or help offers unattended mode", () => {
+// S-044 AC-4 changed this test: until M3b was done it checked that nothing offered unattended mode (TD-41 item 2).
+test("S-027 AC-5: the mode is hitl by default, and unattended mode is offered by /unleash and the help alone", () => {
   for (const key of Object.keys(content).filter((name) => /^(skills\/[^/]+\/SKILL|agents\/[^/]+)\.md$/.test(name))) {
     const { data } = frontMatter(content[key] ?? "");
-    assert.doesNotMatch(`${data.description ?? ""} ${data["argument-hint"] ?? ""}`, /unattended/i, key);
+    const offered = /unattended/i.test(`${data.description ?? ""} ${data["argument-hint"] ?? ""}`);
+    assert.equal(offered, key === "skills/unleash/SKILL.md", key);
   }
-  assert.doesNotMatch(USAGE, /unattended/i);
+  assert.match(USAGE, /unattended/);
   assert.match(UNLEASH, /with none, it is `hitl`/);
 });
 
@@ -399,6 +403,66 @@ test("S-042 AC-5: /unleash unattended, with no goal, takes the word as the mode,
     /or stand alone, as in `\/unleash unattended`: a word that is a mode, `hitl` or `unattended`, is never taken for a goal, and with none, it is `hitl`\./,
   );
   assert.match(start, /`--mode <mode>` for a mode other than `hitl`/);
-  // The argument hint still offers no mode (S-027 AC-5): that waits for S-044.
-  assert.doesNotMatch(String(frontMatter(UNLEASH).data["argument-hint"]), /unattended/);
+});
+
+// ---------------------------------------------------------------- S-044: offering unattended mode
+
+// Read as Unix text: a Windows checkout gives the guide CRLF line endings.
+const GUIDE = readFileSync(new URL("../../docs/UNATTENDED.md", import.meta.url), "utf8").replace(/\r\n/g, "\n");
+const BYPASS = /bypassPermissions|dangerously-skip-permissions|bypass permission mode/;
+
+test("S-044 AC-1: the CLI's help lists the values of --mode, hitl and unattended", () => {
+  assert.match(USAGE, /--mode <mode> {3}the run mode: hitl, by default, or unattended\n/);
+  const start = USAGE.slice(USAGE.indexOf("start <id> --loop [--mode <mode>]"), USAGE.indexOf("block <id>"));
+  assert.match(start, /The mode is hitl, with a person in the loop, by default, or unattended/);
+  assert.match(start, /docs\/UNATTENDED\.md/);
+  assert.ok(surface.commands.get("doctor")?.options.has("--unattended"), "doctor --unattended is not in the help");
+});
+
+test("S-044 AC-2: /unleash's argument hint names unattended mode, and what is always loaded stays inside its budget", () => {
+  const { data } = frontMatter(UNLEASH);
+  assert.match(String(data["argument-hint"]), /\[hitl \| unattended\]/);
+  assert.match(String(data.description), /unattended/);
+  const loaded = alwaysLoaded(content);
+  assert.ok(loaded.descriptions <= BUDGET.descriptions, `skill descriptions: ${loaded.descriptions} tokens`);
+  assert.ok(loaded.total <= BUDGET.alwaysLoaded, `always loaded: ${loaded.total} tokens`);
+});
+
+test("S-044 AC-3: the guide says what a run does and never does, and names what a safe start needs", () => {
+  assert.match(GUIDE, /^## What a run does$/m);
+  assert.match(GUIDE, /^## What a run never does$/m);
+  for (const [what, pattern] of [
+    ["doctor --unattended", /`doggo-stack doctor --unattended`/],
+    ["the commit authorisation", /commit authorisation, `policy\.standing\.commit`/],
+    ["the sandbox", /`"sandbox": \{ "enabled": true \}`/],
+    ["a platform cap for a headless run", /headless run[^\n]*\n+```sh\n[^\n]*--max-budget-usd/],
+  ] as [string, RegExp][])
+    assert.match(GUIDE, pattern, what);
+  // Every mode where a refusal was seen, on the version it was seen on, so the guide follows S-039's table.
+  for (const result of MODE_RESULTS.filter((entry) => entry.refused)) {
+    assert.match(GUIDE, new RegExp(`\`${result.mode}\``), result.mode);
+    assert.ok(GUIDE.includes(`Claude Code ${result.seenOn}`), result.seenOn);
+  }
+  // Every doggo-stack command the guide names is one the CLI has.
+  assert.deepEqual(commandProblems(GUIDE, surface), []);
+});
+
+test("S-044 AC-3: the guide never recommends the bypass permission mode", () => {
+  const lines = GUIDE.split("\n").filter((line) => BYPASS.test(line));
+  assert.ok(lines.length > 0, "the guide does not warn against the bypass mode");
+  for (const line of lines) assert.match(line, /^Never use the bypass permission mode/, line);
+  // The modes it tells a person to start in leave bypass out.
+  const start =
+    GUIDE.split("\n").find((line) => line.startsWith("Start Claude Code in one of these permission modes")) ?? "";
+  assert.ok(start.length > 0);
+  assert.doesNotMatch(start, BYPASS);
+  assert.doesNotMatch(GUIDE, /headless run[^\n]*\n+```sh\n[^\n]*(bypass|dangerously)/);
+});
+
+test("S-044 AC-3: a guide that recommends the bypass mode, or names no cap, is caught", () => {
+  const recommends = GUIDE.replace("`acceptEdits`, `auto`", "`bypassPermissions`, `acceptEdits`, `auto`");
+  const start =
+    recommends.split("\n").find((line) => line.startsWith("Start Claude Code in one of these permission modes")) ?? "";
+  assert.match(start, BYPASS);
+  assert.doesNotMatch(GUIDE.replace(/--max-budget-usd/g, ""), /headless run[^\n]*\n+```sh\n[^\n]*--max-budget-usd/);
 });
