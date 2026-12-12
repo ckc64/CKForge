@@ -79,6 +79,7 @@ Status values used below:
 | TD-50 | Details settled while building M3a: what the constitution says and leaves to the skills, how content tests count tokens and check what a skill names, where the memory files are seeded, and `uninstall --dry-run`. | Decided |
 | TD-51 | M3b as eleven stories: one unattended run for each session, the guard's refusal checked in each permission mode, a record for every run, the agent commits and the CLI checks, and the mode offered last. | Decided. The founder approved the stories on 2026-12-11. |
 | TD-52 | Details settled while building M3b: when and how the preconditions of an unattended run are checked, the hook integrity check, `doctor --unattended`, the run record, the guard in an unattended run, the permission modes, the commit authorisation and its check, and the skills in an unattended run. | Decided |
+| TD-53 | M4 as twelve stories: DOGGO Stack built through its own loop first, the install kept out of a project's linter and formatter, commands that run as printed, the handover of TD-06, `update` and what it removes and migrates, a second project, the README, and what use showed. | Decided. The stories wait for the founder's approval. |
 
 ---
 
@@ -189,6 +190,8 @@ Precedent: the Gradle wrapper, the Maven wrapper and Yarn's committed release fi
 **Cost.** A file of roughly 100 to 300 KB in the user's repo, changed on each update. It runs automatically through hooks, so changes to it in a pull request deserve review. `doctor` verifies its hash.
 
 **Resolved.** Decided as written. This was OQ-04.
+
+**Found on 2026-12-12.** The handover from `npx` was never built. Today the copy that `npx` started does the work itself, whatever version the project has. S-048 builds it (TD-53 item 4).
 
 <a id="td-07"></a>
 ## TD-07. Where state lives
@@ -1674,6 +1677,44 @@ None ships in v0.1, and TD-16 stands: an integration is an optional descriptor. 
 54. **Every `doggo-stack` command the guide names is checked against the help,** as the skills' are (S-021 AC-6). The guide says that the bare name is not on a project's PATH and gives the pinned runtime's path, since how a person runs the CLI is settled in M4 (the M3a sign-off).
 55. **S-027 AC-5's test now checks the offer** (S-044 AC-4): `/unleash` alone among the skills and agents names unattended mode in its description or argument hint, and the help names it. It still checks that the mode is `hitl` when none is given.
 56. **The tests of the hooks' 200 ms budget take the fastest of five runs, not three** (2026-12-12, after M3b, with the founder's go ahead). The macOS CI runners failed one of them on pull requests #33, #35 and #40, with the fastest of three at 203 to 241 ms, and each passed when run again. On a laptop the stop gate takes about 53 ms. The budget is unchanged: one run must still be inside 200 ms. The four tests share one helper, `test/helpers/timing.ts`, so the count is in one place.
+
+<a id="td-53"></a>
+## TD-53. M4 as twelve stories, and what drafting them settled
+
+**Origin.** M3b was done on 2026-12-12. M4's stories were drafted next, for the founder's approval. To ground them, DOGGO Stack was installed on a clone of its own repository, and the code of `init` and `uninstall` was read against what `update` has to do.
+
+**What the trial showed.**
+
+- `init` was clean, `doctor` found no problem, and all 44 stories read as Done. The type check and the tests passed with the install in place, the tests in under two minutes.
+- The linter failed, with 176 errors, nearly all in the pinned runtime. One run of the formatter then changed every managed file, and `doctor` called each of them edited by the user. An `update` would have replaced none of them, and an `uninstall` would have left them all behind.
+- The handover of `npx doggo-stack <command>` to the pinned runtime (TD-06) does not exist.
+- The install plan keeps on record whatever it does not plan, so nothing yet takes out what a later version stops shipping.
+
+**Decision.**
+
+1. **Twelve stories, S-045 to S-056.** In `dogfood`: the install in this repository, a story in a second project, and what use showed. In `installer`: linters and formatters. In `cli`: commands that run as printed, and the handover. In `update`: `update` itself, what it takes out, state of an older shape, and two pre-releases tested from end to end. In `skills`: `/doghouse` and an update. In `docs`: the README. Together they cover the five exit criteria of M4 and each part of its scope.
+2. **This repository comes first** (S-045). Every later story is then built through the loop, which gives exit criterion 1 many more than three. It changes how stories are approved here: from S-046 on the founder approves each one in a terminal with `story approve`, since the CLI takes an approval from nowhere else (T9), and the CLI writes each record at Done.
+3. **The fault with formatters is fixed before `update` is built** (S-046), because `update` decides by whether a file was changed. The project's linter config is the project's, so the CLI says what to add and never edits it.
+4. **The handover leaves out `init` and `update`** (S-048): each is about the copy that was started. `uninstall` is handed over, since the version that made an install knows best how to take it out. A runtime that does not match its record is not run.
+5. **A new version's copy of an edited file goes into `.doggo-stack/local/update/`** and not beside the edited file, as ARCHITECTURE section 11 has it. A second file inside the agent's folders could be loaded as content, linted or committed. The architecture is brought into line when S-049 is built.
+6. **A person starts an update, in a terminal** (S-053). The pinned runtime holds only its own version, so the update has to come through `npx`, which the agent never uses. It also changes the agent's settings, which the policy keeps for a person. `/doghouse` says what to run, and afterwards helps with the files the person had edited.
+7. **State is migrated, and the config is not** (S-051). The manifest and the approved gates are DOGGO Stack's own records, so `update` carries them over and keeps a copy of each. The config is seeded and never touched, so each runtime reads the older schemas of it. Local evidence of an older schema is made again and never read as a pass, which also covers a teammate who pulls an updated install.
+8. **No real migration is due,** since every schema is at 1. The machinery is tested with a schema 2 that only the tests have. The other choice, to wait for the first real change, would put untested code into the first update that matters.
+9. **The two pre-releases are git tags and not npm releases** (S-052). The publish of a first alpha stays the founder's (OQ-34), and nothing in M4 waits for it.
+10. **The list of what went wrong is `docs/FRICTION.md`,** opened by S-045 with the four findings above, and closed by S-056. It also keeps the numbers of each real unattended run, since a run's record lasts only until the next one is armed, and the default limits are reviewed on those numbers (TD-35).
+11. **Six manual criteria, the founder's to sign off:** S-045 AC-5, the three of S-054, S-055 AC-5 and S-056 AC-4. Each is about a real session, another repository, how a page reads, or a choice of numbers.
+
+**Alternatives.**
+
+| Option | Against |
+|---|---|
+| `update` first, and this repository's install after it | The stories that build `update` would miss the loop, and its faults would be met later. |
+| Ignore comments inside the runtime for each linter | Every tool has its own, a formatter's does not cover the skills or the settings, and the list never ends. |
+| Compare managed files by meaning, so that a reformatted one still counts as DOGGO Stack's | The hash is what makes removal safe (TD-39). A looser test could delete someone's edit. |
+| `update` as "uninstall, then init" | It is the cut line in MVP_SCOPE, kept for when the work runs long. It loses the approved gates and every merged entry's place. |
+| Name the second project here | This repository is public, and the project is the founder's own business. |
+
+**Cost.** Twelve stories, about half of them small. The estimate stays at 5 to 10 days of use.
 
 ---
 
