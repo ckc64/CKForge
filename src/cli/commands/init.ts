@@ -9,16 +9,13 @@ import { detect } from "../../core/detect.ts";
 import { type FileChange, withProject } from "../../core/fsx.ts";
 import { LEGACY_FOUND, LEGACY_NEXT } from "../../core/legacy.ts";
 import { linterNotes } from "../../core/linters.ts";
-import { commit, readManifest, serializeManifest } from "../../core/manifest.ts";
-import { type Plan, planInstall } from "../../core/plan.ts";
+import { commit, readManifest } from "../../core/manifest.ts";
+import { planInstall } from "../../core/plan.ts";
 import { version } from "../../core/version.ts";
 import { adapters } from "../adapters.ts";
 import { EXIT, type Io, parseFlags, saidYes } from "../io.ts";
 import { counted, type GateView, gateView, grouped, showGates, showLinters, showPlan } from "../show.ts";
-import { cannotRun, reportRecovery, shippedOps } from "./shared.ts";
-
-// Two plans are the same when they would do the same and record the same.
-const signature = (plan: Plan) => JSON.stringify(plan.items) + serializeManifest(plan.manifest);
+import { cannotRun, recoverFirst, shippedOps, signature } from "./shared.ts";
 
 // The gates can be approved here when there are some, they can be read, and nothing approves them yet.
 const approvable = (view: GateView) => view.gates !== null && view.gates.length > 0 && view.approval.state === "none";
@@ -34,19 +31,7 @@ export function init(args: string[], io: Io): number {
   }
   const root = found.root;
 
-  // Recover first: an interrupted run is undone before anything is planned on top of it.
-  if (found.interrupted && dryRun) {
-    io.out(
-      `Note: an earlier "${found.interrupted.command}" was interrupted here. The next doggo-stack command that writes ` +
-        "will first put the project back as it was. This preview shows the project as it is now.",
-    );
-  } else if (found.interrupted) {
-    reportRecovery(
-      io,
-      withProject(root, "init", (recovered) => recovered),
-    );
-    found = detect(io.cwd, adapters, io.nodeVersion);
-  }
+  found = recoverFirst(io, "init", found, dryRun);
 
   // Installed beside an install made under the earlier name, every hook would run twice (TD-48).
   if (found.legacy) {

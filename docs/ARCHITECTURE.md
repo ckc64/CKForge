@@ -376,8 +376,8 @@ Every file DOGGO Stack touches has exactly one class, recorded in the manifest w
 
 | Class | Meaning | On update | On uninstall |
 |---|---|---|---|
-| Managed | DOGGO Stack owns it. Skills, the reviewer, the constitution, the runtime. | Replaced if the hash on disk matches the manifest. If the user edited it: kept, reported, new version offered beside it. | Deleted if unmodified. If modified: kept and reported. |
-| Seeded | Created once from a template, then the project's. Config, memory files. | Never touched. | Deleted if unchanged since it was written, so the round trip leaves the project as it was. If changed: kept, and deleted only with `--purge` and a second confirmation. |
+| Managed | DOGGO Stack owns it. Skills, the reviewer, the constitution, the runtime. | Replaced if the hash on disk matches the manifest. If the user edited it: kept, reported, and the new version's copy is put in `.doggo-stack/local/update/` to compare. | Deleted if unmodified. If modified: kept and reported. |
+| Seeded | Created once from a template, then the project's. Config, memory files. | Never touched, and not made again once deleted. | Deleted if unchanged since it was written, so the round trip leaves the project as it was. If changed: kept, and deleted only with `--purge` and a second confirmation. |
 | Merged | The user's file, to which DOGGO Stack adds recorded entries. `settings.json`, `.gitignore`. | Only the recorded entries change. | Only the recorded entries are removed. |
 
 DOGGO Stack's own records that change after the install, such as `.doggo-stack/approvals.json`, are not in the manifest. Only the CLI writes them, and uninstall removes them (TD-47).
@@ -409,6 +409,8 @@ detect ─► plan ─► show ─► confirm ─► apply (journal, atomic) ─
 - **Apply** writes each file to a temporary name and renames it. A journal allows rollback if the run is interrupted.
 - The manifest is written last, so an incomplete install is never recorded as complete.
 - A clean working tree is recommended, so the whole install is one reviewable commit and git is the final undo.
+
+`update` goes the same way, with the copy that `npx doggo-stack@latest` fetched. The pinned runtime holds only its own version, so it says what to run and changes nothing.
 
 ### Recovery
 
