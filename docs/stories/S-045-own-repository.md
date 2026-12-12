@@ -26,6 +26,7 @@ As the maintainer I want DOGGO Stack installed in its own repository, so that ev
 - Tried on a clone on 2026-12-12: `init` proposes the `lint` and `test` gates, `doctor` is clean and all 44 stories read as Done. The linter then failed on the installed files, so this repository's Biome settings leave them out (S-046).
 - This story is the last one built without the loop. From S-046 on, each story is approved by the founder in a terminal with `story approve`, and closed by the CLI, which writes the record block below.
 - The pinned runtime here is the last build that was installed, not the code being worked on. Until `update` exists, `init` of the same version replaces it.
+- Built on 2026-12-12. TD-54 items 1 to 5. AC-5 waits for the founder's sign off.
 
 <!-- doggo-stack:record:start -->
 <!-- written by the CLI at Done. Do not edit. -->
