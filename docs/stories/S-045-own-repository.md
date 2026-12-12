@@ -6,7 +6,7 @@ feature: dogfood
 after: []
 priority: 1
 tests: [test/e2e/own-install.test.ts]
-status: Draft
+status: Approved
 ---
 
 ## Story

@@ -79,7 +79,7 @@ Status values used below:
 | TD-50 | Details settled while building M3a: what the constitution says and leaves to the skills, how content tests count tokens and check what a skill names, where the memory files are seeded, and `uninstall --dry-run`. | Decided |
 | TD-51 | M3b as eleven stories: one unattended run for each session, the guard's refusal checked in each permission mode, a record for every run, the agent commits and the CLI checks, and the mode offered last. | Decided. The founder approved the stories on 2026-12-11. |
 | TD-52 | Details settled while building M3b: when and how the preconditions of an unattended run are checked, the hook integrity check, `doctor --unattended`, the run record, the guard in an unattended run, the permission modes, the commit authorisation and its check, and the skills in an unattended run. | Decided |
-| TD-53 | M4 as twelve stories: DOGGO Stack built through its own loop first, the install kept out of a project's linter and formatter, commands that run as printed, the handover of TD-06, `update` and what it removes and migrates, a second project, the README, and what use showed. | Decided. The stories wait for the founder's approval. |
+| TD-53 | M4 as twelve stories: DOGGO Stack built through its own loop first, the install kept out of a project's linter and formatter, commands that run as printed, the handover of TD-06, `update` and what it removes and migrates, a second project, the README, and what use showed. | Decided. The founder approved the stories on 2026-12-12. |
 
 ---
 
@@ -1692,7 +1692,7 @@ None ships in v0.1, and TD-16 stands: an integration is an optional descriptor. 
 
 **Decision.**
 
-1. **Twelve stories, S-045 to S-056.** In `dogfood`: the install in this repository, a story in a second project, and what use showed. In `installer`: linters and formatters. In `cli`: commands that run as printed, and the handover. In `update`: `update` itself, what it takes out, state of an older shape, and two pre-releases tested from end to end. In `skills`: `/doghouse` and an update. In `docs`: the README. Together they cover the five exit criteria of M4 and each part of its scope.
+1. **Twelve stories, S-045 to S-056.** In `dogfood`: the install in this repository, a story in a second project, and what use showed. In `installer`: linters and formatters. In `cli`: commands that run as printed, and the handover. In `update`: `update` itself, what it takes out, state of an older shape, and two pre-releases tested from end to end. In `skills`: `/doghouse` and an update. In `docs`: the README. Together they cover the five exit criteria of M4 and each part of its scope. The founder approved them on 2026-12-12, which is the go ahead for M4. S-045 is marked Approved on that. The others stay in Draft until the founder approves each one in a terminal (item 2).
 2. **This repository comes first** (S-045). Every later story is then built through the loop, which gives exit criterion 1 many more than three. It changes how stories are approved here: from S-046 on the founder approves each one in a terminal with `story approve`, since the CLI takes an approval from nowhere else (T9), and the CLI writes each record at Done.
 3. **The fault with formatters is fixed before `update` is built** (S-046), because `update` decides by whether a file was changed. The project's linter config is the project's, so the CLI says what to add and never edits it.
 4. **The handover leaves out `init` and `update`** (S-048): each is about the copy that was started. `uninstall` is handed over, since the version that made an install knows best how to take it out. A runtime that does not match its record is not run.
@@ -1787,5 +1787,6 @@ Product owner decisions are the founder's. They are listed here so that the tech
 | 2026-12-11 | M3a's five manual criteria are signed off, on the evidence in [M3A_SIGNOFF.md](M3A_SIGNOFF.md). M3a is done. | TD-50 |
 | 2026-12-11 | The eleven M3b stories, S-034 to S-044, are approved. This is the go ahead for M3b. Nothing is published. | TD-51 |
 | 2026-12-12 | S-044 AC-5, the guide to unattended runs, is signed off. M3b is done, and unattended mode is offered. Nothing is published. | TD-52 |
+| 2026-12-12 | The twelve M4 stories, S-045 to S-056, are approved. This is the go ahead for M4. Each story's pull request is merged once the required CI jobs pass, without waiting for the founder between them. Sign offs, publishing and the choice of the second project stay the founder's. | TD-53 |
 
 Still the founder's, every time: each publish or release, any change of vision or large change of scope, and any destructive operation.
