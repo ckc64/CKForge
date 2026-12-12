@@ -6,7 +6,7 @@ feature: unattended
 after: []
 priority: 1
 tests: [test/e2e/loop.test.ts]
-status: Approved
+status: Done
 ---
 
 ## Story

@@ -143,6 +143,8 @@ The order follows risk, not the lifecycle in the brief.
 
 **Stories:** S-034 to S-044 in [stories/](stories/), drafted and approved by the founder on 2026-12-11. Together they cover all five exit criteria below (TD-51).
 
+**Done on 2026-12-12.** Merged into `main` in pull requests #30 to #40. Each exit criterion is checked by a test, smoke scenario D or the platform check of S-039, and scenario D passed on Claude Code 2.1.340, on the subscription, at no cost. CI passed on macOS and Linux with Node 22 and 24. The Windows job, which only reports, is over the 200 ms hook budget there, as in M3a. The founder signed off S-044 AC-5, the guide to unattended runs, [UNATTENDED.md](UNATTENDED.md). Unattended mode is now offered.
+
 **Scope:** the preconditions and `doctor --unattended`, the mechanism that refuses approval class commands, the hook integrity check, the limits wired into the stop gate, the commit authorisation with commit isolation, the run record, the unattended behaviour of `/chew` and `/stay`, smoke scenario D (TD-34, TD-35).
 
 **Exit criteria**

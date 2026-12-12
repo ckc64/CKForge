@@ -6,7 +6,7 @@ feature: unattended
 after: [S-034]
 priority: 1
 tests: [test/e2e/loop.test.ts, test/e2e/hooks.test.ts, test/unit/router.test.ts]
-status: Approved
+status: Done
 ---
 
 ## Story

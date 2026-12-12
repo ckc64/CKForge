@@ -6,7 +6,7 @@ feature: unattended
 after: [S-034, S-035]
 priority: 2
 tests: [test/e2e/doctor.test.ts]
-status: Approved
+status: Done
 ---
 
 ## Story
