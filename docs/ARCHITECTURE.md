@@ -424,7 +424,7 @@ The manifest is the single record of what DOGGO Stack installed. The design ther
 
 ### Why a vendored runtime
 
-Hooks run on every session start and before many tool calls. Calling `npx doggo-stack` each time is slow, needs the network on a cold cache, and lets teammates run different versions. Adding a dev dependency only works in Node projects. So `init` copies one readable JavaScript file into `.doggo-stack/bin/`, pinned to the installed version, and everything calls `node .doggo-stack/bin/doggo-stack.mjs`. This is the Gradle wrapper and Yarn release model. `npx doggo-stack <command>` hands over to the local runtime when one exists. See TD-06.
+Hooks run on every session start and before many tool calls. Calling `npx doggo-stack` each time is slow, needs the network on a cold cache, and lets teammates run different versions. Adding a dev dependency only works in Node projects. So `init` copies one readable JavaScript file into `.doggo-stack/bin/`, pinned to the installed version, and everything calls `node .doggo-stack/bin/doggo-stack.mjs`. This is the Gradle wrapper and Yarn release model. `npx doggo-stack <command>` hands over to the local runtime when it is the one on record in the manifest, for every command but `init` and `update`, which are about the copy that was started, and `hook`, which only the agent calls. The pinned runtime itself never hands over, wherever it is started. A runtime that is missing or was changed is not run, and the command points to `doctor`. See TD-06.
 
 ### Why files, not a plugin
 
@@ -563,7 +563,7 @@ Everything in the first two levels is built test first. Content (skills) cannot 
 
 ## 16. Security notes
 
-- **Hooks run code from the repo.** A change to `.doggo-stack/bin/doggo-stack.mjs` in a pull request deserves the same care as a change to a build script. `doctor` checks its hash against the manifest and can compare it with the published package.
+- **Hooks run code from the repo.** A change to `.doggo-stack/bin/doggo-stack.mjs` in a pull request deserves the same care as a change to a build script. `doctor` checks its hash against the manifest and can compare it with the published package. The manifest is in the repo too, so a change to both passes that check, and `npx doggo-stack <command>`, `doctor` included, then runs the changed runtime: review a change to either file before running anything in a repo you do not trust.
 - **Supply chain.** No runtime dependencies, no install scripts, published with provenance. The bundled libraries are pinned and few.
 - **No network, no secrets.** The runtime never opens a connection and never reads credentials.
 - **Command patterns are heuristics.** See section 10. The sandbox is the boundary.

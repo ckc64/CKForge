@@ -14,6 +14,7 @@ import { status } from "./commands/status.ts";
 import { story } from "./commands/story.ts";
 import { uninstall } from "./commands/uninstall.ts";
 import { update } from "./commands/update.ts";
+import { handOver } from "./handover.ts";
 import { EXIT, type Io, stdio, UsageError } from "./io.ts";
 
 export type Command = (args: string[], io: Io) => number | Promise<number>;
@@ -104,9 +105,10 @@ function projectFolder(from: string): string {
 }
 
 export async function main(argv: string[], io: Io = stdio): Promise<number> {
-  giveCommandsIn(argv[0] === "hook" ? null : projectFolder(io.cwd));
+  const project = projectFolder(io.cwd);
+  giveCommandsIn(argv[0] === "hook" ? null : project);
   try {
-    return await run(argv, io);
+    return await handOver(argv, io, () => run(argv, io));
   } finally {
     giveCommandsIn(null);
   }
