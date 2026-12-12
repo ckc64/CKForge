@@ -64,7 +64,7 @@ test("AC-2: where it finds no gate to propose, init proposes none, and the plan 
     assert.match(result.stdout, new RegExp(`^ {2}Gates: none\\. ${why.source}`, "m"));
     assert.match(
       result.stdout,
-      /^ {2}To add one, put it under "gates" in \.doggo-stack\/config\.json, then run "doggo-stack gate approve" in a terminal\.$/m,
+      /^ {2}To add one, put it under "gates" in \.doggo-stack\/config\.json, then run "npx doggo-stack gate approve" in a terminal\.$/m,
     );
     assert.deepEqual(readConfig(root).gates, []);
     assert.ok(!/gates are not approved/.test(result.stdout), "nothing to approve, so nothing is said about approving");
@@ -108,11 +108,11 @@ test("AC-3: with --yes the gates are written but not approved, and the output sa
     assert.equal(result.status, 0, result.stderr);
     assert.match(
       result.stdout,
-      /^ {2}With --yes they are written but not approved, because approving needs a person at a terminal\. Run "doggo-stack gate approve" there\.$/m,
+      /^ {2}With --yes they are written but not approved, because approving needs a person at a terminal\. Run "npx doggo-stack gate approve" there\.$/m,
     );
     assert.match(
       result.stdout,
-      /^The gates are not approved yet\. Run "doggo-stack gate approve" in a terminal before you approve a story\.$/m,
+      /^The gates are not approved yet\. Run "node \.doggo-stack\/bin\/doggo-stack\.mjs gate approve" in a terminal before you approve a story\.$/m,
     );
     assert.deepEqual(readConfig(root).gates, PROPOSED);
     assert.ok(!approved(root));
@@ -120,7 +120,7 @@ test("AC-3: with --yes the gates are written but not approved, and the output sa
     const again = runCli(root, ["init"]);
     assert.match(
       again.stdout,
-      /already set up here\. Nothing to do\.\nThe gates are not approved as they stand\. Run "doggo-stack gate approve"/,
+      /already set up here\. Nothing to do\.\nThe gates are not approved as they stand\. Run "node \.doggo-stack\/bin\/doggo-stack\.mjs gate approve"/,
     );
   }
 });
@@ -132,7 +132,7 @@ test("AC-3: a yes that does not come from a terminal writes the plan and approve
   assert.equal(result.status, 0, result.stderr);
   assert.match(
     result.stdout,
-    /^ {2}This is not a terminal, so they are written but not approved\. Run "doggo-stack gate approve" in a terminal\.$/m,
+    /^ {2}This is not a terminal, so they are written but not approved\. Run "npx doggo-stack gate approve" in a terminal\.$/m,
   );
   assert.match(result.stdout, /The gates are not approved yet\./);
   assert.deepEqual(readConfig(root).gates, PROPOSED);
@@ -202,7 +202,7 @@ test("AC-3: init approves only where nothing is approved: it never replaces an a
   assert.match(
     changed.stdout,
     new RegExp(
-      `^ {2}They differ from the gates approved on ${today()}\\. Run "doggo-stack gate approve" in a terminal to see how, and to approve them\\.$`,
+      `^ {2}They differ from the gates approved on ${today()}\\. Run "node .doggo-stack/bin/doggo-stack.mjs gate approve" in a terminal to see how, and to approve them\\.$`,
       "m",
     ),
   );
@@ -210,7 +210,7 @@ test("AC-3: init approves only where nothing is approved: it never replaces an a
   assert.equal(read(root, APPROVALS_PATH), record, "the approval is as it was");
   assert.match(
     (await atTerminal(root, ["init"])).stdout,
-    /Nothing to do\.\nThe gates are not approved as they stand\. Run "doggo-stack gate approve" in a terminal to review them\./,
+    /Nothing to do\.\nThe gates are not approved as they stand\. Run "node \.doggo-stack\/bin\/doggo-stack\.mjs gate approve" in a terminal to review them\./,
   );
 });
 

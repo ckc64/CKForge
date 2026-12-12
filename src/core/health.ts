@@ -1,11 +1,12 @@
 // Whether what the manifest records is still in place (S-009). Only reads.
 import { execFileSync } from "node:child_process";
 import { RUNTIME_PATH } from "./bundle.ts";
-import { gitRead } from "./detect.ts";
+import { cli, npx } from "./command.ts";
+import { gitRead, installState } from "./detect.ts";
 import { readProjectFile, UnsafePathError } from "./fsx.ts";
 import { shellWord } from "./gates.ts";
 import { hashContent } from "./hash.ts";
-import type { Entry, FileEntry, Manifest, MergedEntry } from "./manifest.ts";
+import { type Entry, type FileEntry, type Manifest, type MergedEntry, readManifest } from "./manifest.ts";
 import { type MergeOp, merge } from "./merge.ts";
 
 // One thing that is wrong, and the one thing to do about it.
@@ -13,8 +14,6 @@ export interface Finding {
   text: string;
   next: string;
 }
-
-const INIT = 'Run "doggo-stack init" to put it back.';
 
 function readText(root: string, path: string): { text: string | null; why: string | null } {
   try {
@@ -35,7 +34,7 @@ function partName(op: MergeOp): string {
   return typeof op.value === "string" ? `${JSON.stringify(op.value)} in ${where}` : `the one in ${where}`;
 }
 
-function checkMerged(root: string, entry: MergedEntry): Finding[] {
+function checkMerged(root: string, entry: MergedEntry, init: string): Finding[] {
   const { text, why } = readText(root, entry.path);
   if (why)
     return [
@@ -44,19 +43,19 @@ function checkMerged(root: string, entry: MergedEntry): Finding[] {
         next: "Fix or replace the file. DOGGO Stack leaves it alone until then.",
       },
     ];
-  if (text === null) return [{ text: `missing: ${entry.path}, which holds DOGGO Stack's entry`, next: INIT }];
+  if (text === null) return [{ text: `missing: ${entry.path}, which holds DOGGO Stack's entry`, next: putBack(init) }];
   const findings: Finding[] = [];
   for (const part of entry.parts) {
     const result = merge(text, part.op);
     if (result.status === "added")
       findings.push({
         text: `DOGGO Stack's entry is missing from ${entry.path}: ${partName(part.op)}`,
-        next: 'Run "doggo-stack init" to add it again.',
+        next: `Run "${init}" to add it again.`,
       });
     else if (result.status === "modified")
       findings.push({
         text: `DOGGO Stack's entry in ${entry.path} was changed: ${partName(part.op)}`,
-        next: 'It is left as it is, by uninstall too. To get DOGGO Stack\'s entry back, delete the changed one and run "doggo-stack init".',
+        next: `It is left as it is, by uninstall too. To get DOGGO Stack's entry back, delete the changed one and run "${init}".`,
       });
     else if (result.status === "blocked")
       findings.push({
@@ -80,22 +79,38 @@ function committed(root: string, path: string): Buffer | null {
   }
 }
 
+// Whether a managed file is there and differs from the copy on record, or null when it cannot be read safely.
+function differs(root: string, entry: FileEntry): boolean | null {
+  try {
+    const content = readProjectFile(root, entry.path)?.content;
+    return content !== undefined && hashContent(content) !== entry.hash;
+  } catch (error) {
+    if (error instanceof UnsafePathError) return null;
+    throw error;
+  }
+}
+
+const managedFiles = (manifest: Manifest): FileEntry[] =>
+  manifest.entries.filter((entry): entry is FileEntry => entry.class === "managed");
+
 // The managed files a formatter or a linter's fixes changed, as far as that can be told, or none (S-046 AC-4). Such a
 // run rewrites the runtime, which nobody edits by hand, and most of the other files with it. It leaves a file that is
 // already as it would write it, so that every one differs is not asked.
 function reformatted(root: string, manifest: Manifest): FileEntry[] {
-  const managed = manifest.entries.filter((entry): entry is FileEntry => entry.class === "managed");
-  const changed = managed.filter((entry) => {
-    try {
-      const content = readProjectFile(root, entry.path)?.content;
-      return content !== undefined && hashContent(content) !== entry.hash;
-    } catch (error) {
-      if (error instanceof UnsafePathError) return false;
-      throw error;
-    }
-  });
+  const managed = managedFiles(manifest);
+  const changed = managed.filter((entry) => differs(root, entry) === true);
   const likely = changed.length > 1 && changed.length * 2 > managed.length;
   return likely && changed.some((entry) => entry.path === RUNTIME_PATH) ? changed : [];
+}
+
+// A command that puts the install back, as it is given. A runtime that is there and is not the one on record, or cannot
+// be told to be, has no say in what the install should hold, so the package does it, at the version on record. Every
+// other command names the runtime as ever: it is the project's, and the one the agent may run.
+export function restoreCommand(root: string, args: string): string {
+  const { state } = installState(root);
+  const manifest = state === "current" || state === "older" ? readManifest(root) : null;
+  const runtime = manifest && managedFiles(manifest).find((entry) => entry.path === RUNTIME_PATH);
+  return manifest && runtime && differs(root, runtime) !== false ? npx(args, manifest.runtime) : cli(args);
 }
 
 // A path as it goes into a command a person copies. The manifest may come from anyone, so one with anything in it that
@@ -110,10 +125,11 @@ function word(path: string): string {
   }
 }
 
+const putBack = (init: string) => `Run "${init}" to put it back.`;
+
 // What puts a deleted runtime back. It cannot do so itself, so another copy has to: the version on record, since init
 // refuses to bring an older install up to date.
-const reinstall = (runtime: string) =>
-  `npx doggo-stack${/^\d+\.\d+\.\d+(-[\w.-]+)?$/.test(runtime) ? `@${runtime}` : ""} init`;
+const reinstall = (runtime: string) => npx("init", runtime);
 
 // The files that git ignores, which no commit would hold. A file that git tracks is none, whatever .gitignore says.
 function ignoredByGit(root: string, paths: string[]): string[] {
@@ -154,13 +170,14 @@ function reformattedFinding(root: string, runtime: string, changed: FileEntry[])
 
 export function checkInstall(root: string, manifest: Manifest): Finding[] {
   const findings: Finding[] = [];
+  const init = restoreCommand(root, "init");
   const changed = reformatted(root, manifest);
   if (changed.length > 0) findings.push(reformattedFinding(root, manifest.runtime, changed));
   const said = new Set<Entry>(changed);
   for (const entry of manifest.entries) {
     if (said.has(entry)) continue;
     if (entry.class === "merged") {
-      findings.push(...checkMerged(root, entry));
+      findings.push(...checkMerged(root, entry, init));
       continue;
     }
     let content: Buffer | null;
@@ -174,7 +191,7 @@ export function checkInstall(root: string, manifest: Manifest): Finding[] {
       });
       continue;
     }
-    if (content === null) findings.push({ text: `missing: ${entry.path}`, next: INIT });
+    if (content === null) findings.push({ text: `missing: ${entry.path}`, next: putBack(init) });
     else if (entry.class === "seeded" || hashContent(content) === entry.hash) continue;
     else if (entry.path === RUNTIME_PATH)
       findings.push({
@@ -184,7 +201,7 @@ export function checkInstall(root: string, manifest: Manifest): Finding[] {
     else
       findings.push({
         text: `modified: ${entry.path} differs from DOGGO Stack's copy`,
-        next: 'It is kept as yours, by uninstall too. To get DOGGO Stack\'s copy back, delete it and run "doggo-stack init".',
+        next: `It is kept as yours, by uninstall too. To get DOGGO Stack's copy back, delete it and run "${init}".`,
       });
   }
   return findings;

@@ -1,9 +1,11 @@
 // `doggo-stack hook <agent> <event>`: what the hook entries that DOGGO Stack installs call.
 // Hooks fail open (TD-02): whatever happens here, the agent's session goes on. So this never fails and never throws.
 // The one exception is the reviewer's guard, below.
+
 import { existsSync, readFileSync } from "node:fs";
 import { dirname, join } from "node:path";
 import type { Adapter } from "../../core/adapter.ts";
+import { cli } from "../../core/command.ts";
 import { DEFAULT_SECRET_PATHS, DEFAULT_WORKSPACE, type RunMode, readConfig } from "../../core/config.ts";
 import { detect } from "../../core/detect.ts";
 import {
@@ -102,8 +104,8 @@ function sessionStart(io: Io): string[] {
     ? null
     : view.loop.state === "armed"
       ? "The context was compacted. Before the next action, hand over to /stay: it saves the note and asks whether " +
-        "to clear. Then route from disk: run `doggo-stack next`, since the files hold what the context lost."
-      : "The context was compacted. Route from disk: run `doggo-stack next` for the next action, since the files " +
+        `to clear. Then route from disk: run \`${cli("next")}\`, since the files hold what the context lost.`
+      : `The context was compacted. Route from disk: run \`${cli("next")}\` for the next action, since the files ` +
         "hold what the context lost, and consider a clear, with /stay first.";
   const lines = word
     ? [word, ...briefText(view, BRIEF_TOKENS - estimateTokens(word) - 1)]

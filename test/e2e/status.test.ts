@@ -50,13 +50,21 @@ test("AC-1: status lists every story with its phase, any blocker, and what needs
   assert.match(text, /^5 stories, 1 Done\.\n/);
   assert.ok(
     text.includes(
-      "  - S-003: It is blocked: The API key is missing. What to do: Add it to .env. Then unblock it. Run: doggo-stack story unblock S-003",
+      "  - S-003: It is blocked: The API key is missing. What to do: Add it to .env. Then unblock it. Run: node .doggo-stack/bin/doggo-stack.mjs story unblock S-003",
     ),
     text,
   );
-  assert.ok(text.includes("  - S-004: Read its criteria and approve them. Run: doggo-stack story approve S-004"), text);
+  assert.ok(
+    text.includes(
+      "  - S-004: Read its criteria and approve them. Run: node .doggo-stack/bin/doggo-stack.mjs story approve S-004",
+    ),
+    text,
+  );
   assert.ok(text.includes("  - S-005: Its approval is out of date. Read its criteria and approve them again."), text);
-  assert.match(text, /\nLoop: none armed\.\nNext: red S-001, by the agent\. Run: doggo-stack gate --red\n$/);
+  assert.match(
+    text,
+    /\nLoop: none armed\.\nNext: red S-001, by the agent\. Run: node \.doggo-stack\/bin\/doggo-stack\.mjs gate --red\n$/,
+  );
 });
 
 test("AC-1: stories are listed by number, and one whose checkpoint is damaged stays on the board and needs a person", async (t) => {
@@ -91,13 +99,16 @@ test("AC-1: a story at sign off needs a person, and so do gates that are not app
   assert.match(row(root, "S-001"), /signoff .*started, needs you$/);
   assert.match(
     status(root).stdout,
-    /- S-001: Check each manual criterion, and any changes listed, and sign off\. Run: doggo-stack story signoff S-001/,
+    /- S-001: Check each manual criterion, and any changes listed, and sign off\. Run: node \.doggo-stack\/bin\/doggo-stack\.mjs story signoff S-001/,
   );
   assert.ok((await steps.signoff(root)).status === 0);
   assert.match(row(root, "S-001"), /close .*started$/);
   assert.match(status(root).stdout, /Nothing needs you now\./);
   setGates(root, GATES.slice(0, 1), { approved: false });
-  assert.match(status(root).stdout, /- The gates are not the ones a person approved\..*Run: doggo-stack gate approve/);
+  assert.match(
+    status(root).stdout,
+    /- The gates are not the ones a person approved\..*Run: node \.doggo-stack\/bin\/doggo-stack\.mjs gate approve/,
+  );
 });
 
 test("AC-2: progress per feature and for the project, by points only where every story in scope has them, and says which", async (t) => {
@@ -170,9 +181,9 @@ test("AC-4: status --brief gives the active story, its phase, the last gate, the
     [
       "Active: S-001, phase verify: Sign in with email",
       `Last gate: passed, on the code as it is, at ${passed.at}.`,
-      `Next: verify S-001, by the agent: ${next.reason} Run: doggo-stack story verify S-001 AC-1:<test file>`,
+      `Next: verify S-001, by the agent: ${next.reason} Run: node .doggo-stack/bin/doggo-stack.mjs story verify S-001 AC-1:<test file>`,
       // S-002's approval is counted, not spelled out: status lists it.
-      'Needs a person: 1 thing. "doggo-stack status" lists them.',
+      'Needs a person: 1 thing. "node .doggo-stack/bin/doggo-stack.mjs status" lists them.',
       "",
     ].join("\n"),
   );
@@ -252,14 +263,18 @@ test("AC-6: status --json carries schema 1 and exactly the fields it promises", 
     phase: "draft",
     started: false,
     blocked: null,
-    needs: { action: "approve", do: "Read its criteria and approve them.", command: "doggo-stack story approve S-002" },
+    needs: {
+      action: "approve",
+      do: "Read its criteria and approve them.",
+      command: "node .doggo-stack/bin/doggo-stack.mjs story approve S-002",
+    },
   });
   assert.deepEqual(data.needs, [
     {
       action: "approve",
       story: "S-002",
       do: "Read its criteria and approve them.",
-      command: "doggo-stack story approve S-002",
+      command: "node .doggo-stack/bin/doggo-stack.mjs story approve S-002",
     },
   ]);
   assert.deepEqual(data.lastGate, { state: "missing", outcome: null, at: null });
@@ -305,7 +320,10 @@ test("AC-6: the loop's goal picks the next story, and a run that reached a limit
   const data = json(root);
   assert.deepEqual(data.next, JSON.parse(ok(runCli(root, ["next", "--json"])).stdout));
   assert.equal((data.next as { action: string; story: string }).story, "S-003");
-  assert.match(status(root).stdout, /\nNext: start S-003, by the agent\. Run: doggo-stack story start S-003\n$/);
+  assert.match(
+    status(root).stdout,
+    /\nNext: start S-003, by the agent\. Run: node \.doggo-stack\/bin\/doggo-stack\.mjs story start S-003\n$/,
+  );
   // The run is on no story between stories: S-001 is Done, and S-003 not yet started.
   assert.match(status(root).stdout, /\nLoop: armed in hitl mode, with the goal every story of the feature auth\.\n/);
 
@@ -314,14 +332,14 @@ test("AC-6: the loop's goal picks the next story, and a run that reached a limit
   });
   assert.match(
     status(root).stdout,
-    /\nLoop: armed in hitl mode, with the goal every story of the feature auth\. Stopped: The run has gone on for \d+ minutes since it was armed, and loop\.maxMinutes is 60\.\nNext: stop, by the agent\. Run: doggo-stack loop pause\n$/,
+    /\nLoop: armed in hitl mode, with the goal every story of the feature auth\. Stopped: The run has gone on for \d+ minutes since it was armed, and loop\.maxMinutes is 60\.\nNext: stop, by the agent\. Run: node \.doggo-stack\/bin\/doggo-stack\.mjs loop pause\n$/,
   );
 
   // A record that cannot be read is not "none armed": a run may be in progress.
   writeFiles(root, { [LOOP_PATH]: "{ not json" });
   assert.match(
     status(root).stdout,
-    /\nLoop: its record cannot be read \(it is not valid JSON\)\.\nNext: repair, by a person\. Run: doggo-stack loop pause\n$/,
+    /\nLoop: its record cannot be read \(it is not valid JSON\)\.\nNext: repair, by a person\. Run: node \.doggo-stack\/bin\/doggo-stack\.mjs loop pause\n$/,
   );
   assert.deepEqual(json(root).loop, { state: "unreadable", why: "it is not valid JSON" });
 });
@@ -341,6 +359,6 @@ test("usage errors name what status takes", (t) => {
   }
   assert.equal(
     status(root).stdout,
-    'No stories yet.\n\nNothing needs you now.\n\nLoop: none armed.\nNext: plan, by the agent. Run: doggo-stack story new "<title>"\n',
+    'No stories yet.\n\nNothing needs you now.\n\nLoop: none armed.\nNext: plan, by the agent. Run: node .doggo-stack/bin/doggo-stack.mjs story new "<title>"\n',
   );
 });

@@ -1,6 +1,7 @@
 // What the commands have in common.
 import { ApprovalsError } from "../../core/approvals.ts";
 import { desiredOps } from "../../core/bundle.ts";
+import { cli, named } from "../../core/command.ts";
 import { ConfigError, configSeed, type Proposal, policyInForce, propose, workspaceInForce } from "../../core/config.ts";
 import { loadContent } from "../../core/content.ts";
 import { type Detection, detect, MIN_NODE_MAJOR } from "../../core/detect.ts";
@@ -52,14 +53,14 @@ export const shippedOps = (root: string, proposal: Proposal = propose(root)) =>
 // Why a command cannot run here at all, or null when it can.
 export function cannotRun(command: string, found: Detection): string | null {
   if (found.git === "not-installed")
-    return `doggo-stack ${command}: git was not found on this machine. DOGGO Stack needs git. Install it, then try again.`;
+    return `${named(command)}: git was not found on this machine. DOGGO Stack needs git. Install it, then try again.`;
   if (!found.root)
     return (
-      `doggo-stack ${command}: this folder is not inside a git repository.\n` +
-      `DOGGO Stack relies on git to show you what it changed and to undo it. Run "git init" first, then "doggo-stack ${command}" again.`
+      `${named(command)}: this folder is not inside a git repository.\n` +
+      `DOGGO Stack relies on git to show you what it changed and to undo it. Run "git init" first, then "${cli(command)}" again.`
     );
   if (!found.node.ok)
-    return `doggo-stack ${command}: DOGGO Stack needs Node ${MIN_NODE_MAJOR} or later, and this is Node ${found.node.version}. Nothing was changed.`;
+    return `${named(command)}: DOGGO Stack needs Node ${MIN_NODE_MAJOR} or later, and this is Node ${found.node.version}. Nothing was changed.`;
   return null;
 }
 
@@ -74,11 +75,11 @@ export function findProject(io: Io, label: string): { root: string; interrupted:
   }
   const install = found.install;
   if (install.state === "none") {
-    io.err(`doggo-stack ${label}: DOGGO Stack is not set up in this project. Run "doggo-stack init" first.`);
+    io.err(`${named(label)}: DOGGO Stack is not set up in this project. Run "${cli("init")}" first.`);
     return null;
   }
   if (install.state === "newer" || install.state === "unreadable") {
-    io.err(`doggo-stack ${label}: ${install.why}`);
+    io.err(`${named(label)}: ${install.why}`);
     return null;
   }
   return { root: found.root as string, interrupted: found.interrupted !== null };
@@ -109,8 +110,8 @@ export function needsPerson(
 ): boolean {
   if (io.terminal) return false;
   io.err(
-    `doggo-stack ${label}: ${doing} needs a person at a terminal, and this is not one. ${nothing} ` +
-      `Run "doggo-stack ${command}" yourself, in a terminal.`,
+    `${named(label)}: ${doing} needs a person at a terminal, and this is not one. ${nothing} ` +
+      `Run "${cli(command)}" yourself, in a terminal.`,
   );
   return true;
 }

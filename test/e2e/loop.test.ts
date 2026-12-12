@@ -14,7 +14,7 @@ import { currentClaude, fakeClaude } from "../helpers/agent.ts";
 import { runCli } from "../helpers/cli.ts";
 import { git, writeFiles } from "../helpers/fixtures.ts";
 import { gateCli } from "../helpers/gates.ts";
-import { CONFIG, RUNTIME, read, SETTINGS } from "../helpers/install.ts";
+import { CONFIG, MANIFEST, RUNTIME, read, SETTINGS } from "../helpers/install.ts";
 import { arm, commitAll, loopFile, loopProject, nextJson, ok, pause, says } from "../helpers/loop.ts";
 import { firstDifference, snapshot } from "../helpers/snapshot.ts";
 import { checkpointFile, storyPath } from "../helpers/stories.ts";
@@ -40,7 +40,7 @@ test("AC-1: story start --loop arms a loop in hitl mode with the story as its go
   const armed = ok(arm(root));
   assert.match(armed.stdout, /^Started S-001\./);
   assert.match(armed.stdout, /Armed a loop in hitl mode, with the goal the story S-001\./);
-  assert.match(armed.stdout, /Disarm it with "doggo-stack loop pause"\./);
+  assert.match(armed.stdout, /Disarm it with "node \.doggo-stack\/bin\/doggo-stack\.mjs loop pause"\./);
   const record = loopFile(root) as Record<string, unknown>;
   assert.equal(record.mode, "hitl");
   assert.deepEqual(record.goal, { kind: "story", story: "S-001" });
@@ -104,7 +104,7 @@ test("AC-1: a second loop in the same working tree is refused, naming the first,
     assert.equal(second.status, 1);
     assert.match(
       second.stderr,
-      /^doggo-stack story start: a loop is armed already in this working tree, armed at \S+ in unattended mode, with the goal the story S-001, on S-001\. One loop runs at a time\. Disarm it with "doggo-stack loop pause" first\.\n$/,
+      /^doggo-stack story start: a loop is armed already in this working tree, armed at \S+ in unattended mode, with the goal the story S-001, on S-001\. One loop runs at a time\. Disarm it with "node \.doggo-stack\/bin\/doggo-stack\.mjs loop pause" first\.\n$/,
     );
   }
   assert.equal(firstDifference(before, snapshot(root)), null);
@@ -148,7 +148,7 @@ test("AC-1: while a loop is armed, a story outside its goal does not start, and 
   assert.equal(outside.status, 1);
   assert.match(
     outside.stderr,
-    /a loop is armed with the goal every story of the feature auth, and S-003 is not part of it\. Disarm the loop with "doggo-stack loop pause" first, or start a story of its goal\./,
+    /a loop is armed with the goal every story of the feature auth, and S-003 is not part of it\. Disarm the loop with "node \.doggo-stack\/bin\/doggo-stack\.mjs loop pause" first, or start a story of its goal\./,
   );
   assert.equal(checkpointFile(root, "S-003"), null);
 
@@ -183,7 +183,7 @@ test("AC-5: the run ends after loop.maxStoriesPerRun stories are Done, and next 
   const stop = nextJson(root);
   assert.equal(stop.action, "stop");
   assert.equal(stop.who, "agent");
-  assert.equal(stop.command, "doggo-stack loop pause");
+  assert.equal(stop.command, "node .doggo-stack/bin/doggo-stack.mjs loop pause");
   assert.match(stop.reason as string, /2 stories are Done in this run/);
   // A stopped run starts nothing more, and no story is blocked: the run did what it was armed for.
   const third = runCli(root, ["story", "start", "S-003"]);
@@ -206,7 +206,7 @@ test("AC-5: with one story as the goal, Done ends the run with the goal met, and
   assert.match(done.stdout, /The goal is met: the story S-001 is Done\. The run has ended\./);
   const finished = nextJson(root);
   assert.equal(finished.action, "finished");
-  assert.equal(finished.command, "doggo-stack loop pause");
+  assert.equal(finished.command, "node .doggo-stack/bin/doggo-stack.mjs loop pause");
   assert.match(ok(pause(root)).stdout, /It ended with its goal met: the story S-001\./);
 });
 
@@ -218,7 +218,7 @@ test("AC-6: uninstall refuses while a loop is armed, says how to disarm it, and 
   assert.equal(refused.status, 1);
   assert.match(
     refused.stderr,
-    /^doggo-stack uninstall: a loop is armed in this project, armed at \S+ in hitl mode, with the goal the story S-001, on S-001\. Nothing was removed\. Disarm it with "doggo-stack loop pause", then run "doggo-stack uninstall" again\.\n$/,
+    /^doggo-stack uninstall: a loop is armed in this project, armed at \S+ in hitl mode, with the goal the story S-001, on S-001\. Nothing was removed\. Disarm it with "node \.doggo-stack\/bin\/doggo-stack\.mjs loop pause", then run "node \.doggo-stack\/bin\/doggo-stack\.mjs uninstall" again\.\n$/,
   );
   assert.equal(firstDifference(before, snapshot(root)), null);
 
@@ -237,11 +237,14 @@ test("AC-1: a loop's record that cannot be read is for a person, and nothing wor
   writeFiles(root, { [LOOP_PATH]: `${JSON.stringify({ schema: 1, mode: "hitl" })}\n` });
   const next = nextJson(root);
   assert.equal(next.action, "repair");
-  assert.equal(next.command, "doggo-stack loop pause");
+  assert.equal(next.command, "node .doggo-stack/bin/doggo-stack.mjs loop pause");
   assert.match(next.reason as string, /cannot be read \(it has no "goal"\)/);
   const gate = gateCli(root);
   assert.equal(gate.status, 1);
-  assert.match(gate.stderr, /its limits cannot be counted\. Remove it with "doggo-stack loop pause"/);
+  assert.match(
+    gate.stderr,
+    /its limits cannot be counted\. Remove it with "node \.doggo-stack\/bin\/doggo-stack\.mjs loop pause"/,
+  );
   const second = arm(root);
   assert.equal(second.status, 1);
   assert.match(second.stderr, /is here and cannot be read/);
@@ -326,7 +329,7 @@ test("S-034 AC-2: an unattended run is not armed while another loop is, which it
   assert.equal(second.status, 1);
   assert.match(
     second.stderr,
-    /a loop is armed already in this working tree, armed at \S+ in hitl mode, with the goal the story S-001, on S-001\. One loop runs at a time\. Disarm it with "doggo-stack loop pause" first\./,
+    /a loop is armed already in this working tree, armed at \S+ in hitl mode, with the goal the story S-001, on S-001\. One loop runs at a time\. Disarm it with "node \.doggo-stack\/bin\/doggo-stack\.mjs loop pause" first\./,
   );
   assert.equal(firstDifference(before, snapshot(root)), null);
 });
@@ -368,7 +371,7 @@ test("S-034 AC-4: an unattended run is not armed on an approval that no longer m
   assert.equal(stale.status, 1);
   assert.match(
     stale.stderr,
-    /S-001's approval is out of date: .*Approve it in a terminal with "doggo-stack story approve S-001"\./,
+    /S-001's approval is out of date: .*Approve it in a terminal with "node \.doggo-stack\/bin\/doggo-stack\.mjs story approve S-001"\./,
   );
   assert.equal(firstDifference(before, snapshot(root)), null);
 
@@ -381,7 +384,7 @@ test("S-034 AC-4: an unattended run is not armed on an approval that no longer m
   assert.equal(moved.status, 1);
   assert.match(
     moved.stderr,
-    /S-001's approval is out of date: the gate settings changed after it was approved on \S+\. Approve it in a terminal with "doggo-stack story approve S-001"\./,
+    /S-001's approval is out of date: the gate settings changed after it was approved on \S+\. Approve it in a terminal with "node \.doggo-stack\/bin\/doggo-stack\.mjs story approve S-001"\./,
   );
 });
 
@@ -436,12 +439,12 @@ function editSettings(root: string, change: (settings: Settings) => void, path =
 }
 
 const STOP_MISSING =
-  'DOGGO Stack\'s entry is missing from .claude/settings.json: the one in hooks.Stop. Run "doggo-stack init" to add it again.';
+  'DOGGO Stack\'s entry is missing from .claude/settings.json: the one in hooks.Stop. Run "node .doggo-stack/bin/doggo-stack.mjs init" to add it again.';
 
 const WARNING = [
   "Warning: DOGGO Stack's hooks are not all in place, so this run is not guarded as it should be:",
   `  - ${STOP_MISSING}`,
-  'Run "doggo-stack doctor" to see the install as a whole. An unattended run would refuse to start or go on.',
+  'Run "node .doggo-stack/bin/doggo-stack.mjs doctor" to see the install as a whole. An unattended run would refuse to start or go on.',
 ].join("\n");
 
 test("S-035 AC-1: an unattended run is not armed without DOGGO Stack's hook entries, permission rules and runtime as doctor finds them, each named with what puts it right", async (t) => {
@@ -458,13 +461,13 @@ test("S-035 AC-1: an unattended run is not armed without DOGGO Stack's hook entr
   commitAll(root);
   const before = snapshot(root);
   const stderr = refusedWith(unattended(root, currentClaude()));
-  assert.ok(stderr.includes(STOP_MISSING), stderr);
-  assert.ok(
-    stderr.includes(
-      'DOGGO Stack\'s entry is missing from .claude/settings.json: "Bash(gh pr merge *)" in permissions.deny. Run "doggo-stack init" to add it again.',
-    ),
-    stderr,
-  );
+  // The runtime was changed, so nobody is told to run it: the package puts each entry back.
+  const { runtime: installed } = JSON.parse(read(root, MANIFEST)) as { runtime: string };
+  const init = `Run "npx doggo-stack@${installed} init" to add it again.`;
+  const missing = "DOGGO Stack's entry is missing from .claude/settings.json:";
+  assert.ok(stderr.includes(`${missing} the one in hooks.Stop. ${init}`), stderr);
+  assert.ok(stderr.includes(`${missing} "Bash(gh pr merge *)" in permissions.deny. ${init}`), stderr);
+  assert.doesNotMatch(stderr, /node \.doggo-stack/);
   assert.ok(
     stderr.includes(
       "DOGGO Stack's entry in .claude/settings.json was changed: the one in hooks.PreToolUse. It is left as it is",
@@ -523,7 +526,7 @@ test("S-035 AC-3: while an unattended run is armed, next says stop and Done clos
     stopped.reason,
     `The unattended run relies on DOGGO Stack's hooks, and they are not all in place. ${STOP_MISSING}`,
   );
-  assert.equal(stopped.command, "doggo-stack loop pause");
+  assert.equal(stopped.command, "node .doggo-stack/bin/doggo-stack.mjs loop pause");
   const before = snapshot(root);
   const refused = runCli(root, ["story", "done", "S-001"]);
   assert.equal(refused.status, 1, refused.stdout);

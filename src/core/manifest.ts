@@ -1,7 +1,9 @@
 // The manifest: the exact record of what DOGGO Stack put in a project (TD-05, TD-39).
 // Update and uninstall work from it, so DOGGO Stack can change and remove its own files and never the user's.
+
 import { existsSync, readFileSync } from "node:fs";
 import { join } from "node:path";
+import { cli } from "./command.ts";
 import { applyTransaction, pathProblem, type Transaction } from "./fsx.ts";
 import { hashContent } from "./hash.ts";
 import type { MergeOp } from "./merge.ts";
@@ -65,7 +67,7 @@ export interface Manifest {
 export class ManifestError extends Error {
   constructor(why: string) {
     super(
-      `The manifest at ${MANIFEST_PATH} cannot be understood (${why}). Nothing was changed. Run "doggo-stack doctor --repair" to rebuild it.`,
+      `The manifest at ${MANIFEST_PATH} cannot be understood (${why}). Nothing was changed. Run "${cli("doctor --repair")}" to rebuild it.`,
     );
     this.name = "ManifestError";
   }

@@ -119,7 +119,10 @@ test("a file that was missing when the manifest was rebuilt is reported, and ini
   runCli(root, ["doctor", "--repair"]);
   const report = runCli(root, ["doctor"]);
   assert.equal(report.status, 1);
-  assert.match(report.stdout, /problem\s+not set up: \.claude\/skills\/doghouse\/SKILL\.md\. Next: .*doggo-stack init/);
+  assert.match(
+    report.stdout,
+    /problem\s+not set up: \.claude\/skills\/doghouse\/SKILL\.md\. Next: .*node \.doggo-stack\/bin\/doggo-stack\.mjs init/,
+  );
   assert.equal(runCli(root, ["init", "--yes"]).status, 0);
   assert.equal(runCli(root, ["doctor"]).status, 0);
 });

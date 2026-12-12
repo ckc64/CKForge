@@ -68,7 +68,7 @@ test("AC-3: the budget holds with many checks and notes, and with lines far wide
   const checks = Array.from({ length: 12 }, (_, index) => check(`check-${index + 1}`, "pass", run("", { exit: 0 })));
   checks.push(check("last", "fail", run(`${"error: ".padEnd(5000, "x")}\n`.repeat(50))));
   const notes = [
-    'These gates are not approved, so this result cannot close a story. Approve them in a terminal with "doggo-stack gate approve".',
+    'These gates are not approved, so this result cannot close a story. Approve them in a terminal with "node .doggo-stack/bin/doggo-stack.mjs gate approve".',
     "The checks changed src/a.js, src/b.js, src/c.js and 4 more, so this result is out of date already. Make the checks leave files alone, then run the gate again.",
   ];
   const text = renderSummary({ headline: "Gate failed for S-013.", checks, notes }).join("\n");

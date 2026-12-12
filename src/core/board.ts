@@ -2,7 +2,9 @@
 // progress for each feature and for the project. It is worked out from the files each time and stored nowhere
 // (TD-08). `status` shows it, `status --brief` gives the session digest, and `status --json` the versioned shape a
 // dashboard reads (TD-48 item 7). This module is pure: `readBoard` reads, and the rest works from what it read.
+
 import { judgeDone, STEPS, type Step } from "./closing.ts";
+import { cli } from "./command.ts";
 import type { RunMode } from "./config.ts";
 import { bindingsNow, type EvidenceRead, readEvidence } from "./evidence.ts";
 import { takeFingerprint } from "./fingerprint.ts";
@@ -115,28 +117,28 @@ function needFor(entry: StoryState, phase: Phase): Need | null {
       action: "unblock",
       story: id,
       do: `It is blocked: ${entry.blocker.reason} What to do: ${entry.blocker.do} Then unblock it.`,
-      command: `doggo-stack story unblock ${id}`,
+      command: cli(`story unblock ${id}`),
     };
   if (status === "Draft")
     return {
       action: "approve",
       story: id,
       do: "Read its criteria and approve them.",
-      command: `doggo-stack story approve ${id}`,
+      command: cli(`story approve ${id}`),
     };
   if (entry.approval.state !== "current")
     return {
       action: "approve",
       story: id,
       do: "Its approval is out of date. Read its criteria and approve them again.",
-      command: `doggo-stack story approve ${id}`,
+      command: cli(`story approve ${id}`),
     };
   if (phase === "signoff")
     return {
       action: "signoff",
       story: id,
       do: "Check each manual criterion, and any changes listed, and sign off.",
-      command: `doggo-stack story signoff ${id}`,
+      command: cli(`story signoff ${id}`),
     };
   return null;
 }
@@ -176,7 +178,7 @@ export function board(input: BoardInput, goal: Goal, mode: RunMode): Board {
       action: "approve-gates",
       story: null,
       do: "The gates are not the ones a person approved. Read how they differ, and approve them.",
-      command: "doggo-stack gate approve",
+      command: cli("gate approve"),
     });
   if (state.damaged) needs.push({ action: "repair", story: null, do: sentence(state.damaged), command: null });
   for (const row of rows) if (row.needs) needs.push(row.needs);

@@ -244,7 +244,7 @@ test("on a repo with an older DOGGO Stack install init changes nothing and point
   const result = runCli(root, ["init", "--yes"]);
   assert.equal(result.status, 1);
   assert.match(result.stderr, /0\.0\.0-alpha\.1/);
-  assert.match(result.stderr, /doggo-stack update/);
+  assert.match(result.stderr, /Moving an install to a newer version is the job of "npx doggo-stack@latest update"\./);
   assert.equal(firstDifference(before, snapshot(root)), null);
 });
 

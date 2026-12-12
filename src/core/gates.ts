@@ -4,6 +4,7 @@
 // through the shell in a process group of its own, so that a time limit or Ctrl-C stops everything the check started.
 // Its output is kept for the log on disk, and the agent sees only a summary inside a budget of 300 tokens.
 import { spawn, spawnSync } from "node:child_process";
+import { commandsIn, cutText } from "./command.ts";
 import { FILES_PLACEHOLDER } from "./config.ts";
 
 // ---------------------------------------------------------------- running one check
@@ -250,40 +251,70 @@ export interface GateSummary {
   notes: string[];
 }
 
-// The summary, inside its token budget. The table, the notes and the log's path are always there. The failing lines
-// of the first failed check fill what is left.
-export function renderSummary(summary: GateSummary, budget = GATE_SUMMARY_TOKENS): string[] {
-  const width = Math.max(...summary.checks.map((check) => check.name.length), 0);
-  const table = summary.checks.map((check) => {
+// The table, one line a check. Short, the checks that passed share a line, and so do the ones that did not run.
+function tableLines(checks: CheckSummary[], short: boolean): string[] {
+  const width = Math.max(...checks.map((check) => check.name.length), 0);
+  const line = (check: CheckSummary) => {
     const after = check.result === "baseline" ? ", as in the baseline" : "";
     return `  ${MARK[check.result].padEnd(4)}  ${check.name.padEnd(width)}  ${howItEnded(check)}${after}`;
-  });
-  const failed = summary.checks.find((check) => check.result === "fail" && check.run);
-  const lines = [summary.headline, ...table];
-  if (summary.checks.some((check) => check.result === "not-run") && failed)
-    lines.push("The gate stops at the first failure, so the checks after it did not run.");
-  lines.push(...summary.notes);
-  if (!failed?.run) return lines;
+  };
+  if (!short) return checks.map(line);
+  const together = (result: CheckResult, after = "") => {
+    const names = checks.filter((check) => check.result === result).map((check) => check.name);
+    return names.length > 0 ? [`  ${MARK[result].padEnd(4)}  ${clip(names.join(", "))}${after}`] : [];
+  };
+  const alone = checks.filter((check) => check.result === "fail" || check.result === "baseline");
+  return [...together("pass"), ...alone.map(line), ...together("not-run", "  not run")];
+}
 
-  const output = outputLines(failed.run.output);
+// A note with its words no longer than `most`. A command is never cut, and never lost: one that the cut left out comes
+// after it, since `next` does not give each of them.
+function noteLine(note: string, most: number): string {
+  const cut = cutText(note, most);
+  const lost = commandsIn(note).slice(commandsIn(cut).length);
+  return lost.length > 0 ? `${cut} Its command: ${lost.join(", ")}.` : cut;
+}
+
+// The summary, inside its token budget. The table, the notes and the log's path are always there, shorter when they
+// would not fit. The failing lines of the first failed check fill what is left.
+export function renderSummary(summary: GateSummary, budget = GATE_SUMMARY_TOKENS): string[] {
+  const failed = summary.checks.find((check) => check.result === "fail" && check.run);
+  const stopped = summary.checks.some((check) => check.result === "not-run") && failed;
+  const fits = (candidate: string[]) => estimateTokens(candidate.join("\n")) <= budget;
+  const output = failed?.run ? outputLines(failed.run.output) : [];
   const { matched, shown } = failingLines(output);
   const count = output.length === 1 ? "1 line" : `${output.length} lines`;
-  const heading =
-    output.length === 0
-      ? `${failed.name} printed nothing.`
+  const heading = !failed
+    ? []
+    : output.length === 0
+      ? [`${failed.name} printed nothing.`]
       : matched > 0
-        ? `${failed.name}: ${count} of output, ${matched === 1 ? "1 that looks like a failure" : `${matched} that look like failures`}. The first:`
-        : `${failed.name}: ${count} of output, none that looks like a failure. The last:`;
-  const footer = failed.log ? [`Full log: ${failed.log}`] : [];
-  const fits = (candidate: string[]) => estimateTokens(candidate.join("\n")) <= budget;
+        ? [
+            `${failed.name}: ${count} of output, ${matched === 1 ? "1 that looks like a failure" : `${matched} that look like failures`}. The first:`,
+          ]
+        : [`${failed.name}: ${count} of output, none that looks like a failure. The last:`];
+  const footer = failed?.log ? [`Full log: ${failed.log}`] : [];
+  const said = (short: boolean, most: number) => [
+    summary.headline,
+    ...tableLines(summary.checks, short),
+    ...(stopped && !short ? ["The gate stops at the first failure, so the checks after it did not run."] : []),
+    ...summary.notes.map((note) => noteLine(note, most)),
+  ];
+  let lines = said(false, Number.POSITIVE_INFINITY);
+  for (const most of [Number.POSITIVE_INFINITY, 240, 120, 60, 30]) {
+    if (fits([...lines, ...heading, ...footer])) break;
+    lines = said(true, most);
+  }
+  if (!failed) return lines;
+
   const detail: string[] = [];
   for (const line of shown) {
     const next = `    ${clip(line.trim())}`;
-    if (!fits([...lines, heading, ...detail, next, ...footer])) break;
+    if (!fits([...lines, ...heading, ...detail, next, ...footer])) break;
     detail.push(next);
   }
   const left = shown.length - detail.length;
   const more = left > 0 ? [`    (${left} more in the log)`] : [];
-  const withMore = fits([...lines, heading, ...detail, ...more, ...footer]) ? more : [];
-  return [...lines, heading, ...detail, ...withMore, ...footer];
+  const withMore = fits([...lines, ...heading, ...detail, ...more, ...footer]) ? more : [];
+  return [...lines, ...heading, ...detail, ...withMore, ...footer];
 }

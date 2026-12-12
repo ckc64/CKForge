@@ -41,7 +41,10 @@ test("S-022: uninstall --dry-run shows what it would remove and keep, asks nothi
   for (const path of [RUNTIME, RULE, SKILL, IGNORE]) assert.match(result.stdout, line("remove", path));
   assert.match(result.stdout, line("keep", CONFIG));
   assert.doesNotMatch(result.stdout, /\[y\/N\]/);
-  assert.match(result.stdout, /^Dry run: nothing was removed\. Run "doggo-stack uninstall" to remove it\.$/m);
+  assert.match(
+    result.stdout,
+    /^Dry run: nothing was removed\. Run "node \.doggo-stack\/bin\/doggo-stack\.mjs uninstall" to remove it\.$/m,
+  );
   assert.equal(firstDifference(before, snapshot(root)), null);
 
   // With --purge it also names what the purge would delete, and still deletes nothing.

@@ -2,6 +2,7 @@
 // Only the CLI writes this file, and only after a person confirms at a terminal. It is committed, so the approval
 // travels with the repo. It keeps the approved gates themselves, not only their hash, so that a later change can be
 // shown as a difference before anyone approves it.
+import { cli } from "./command.ts";
 import type { Gate } from "./config.ts";
 import { readProjectFile } from "./fsx.ts";
 import { hashContent } from "./hash.ts";
@@ -19,7 +20,7 @@ export interface GateApproval {
 export class ApprovalsError extends Error {
   constructor(why: string) {
     super(
-      `${APPROVALS_PATH} cannot be read (${why}). Approve the gates again with "doggo-stack gate approve" in a terminal.`,
+      `${APPROVALS_PATH} cannot be read (${why}). Approve the gates again with "${cli("gate approve")}" in a terminal.`,
     );
     this.name = "ApprovalsError";
   }

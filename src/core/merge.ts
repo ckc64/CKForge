@@ -7,7 +7,9 @@
 //      a block of lines by its start and end comments.
 //
 // Everything in this file is a pure function of text. Nothing here reads or writes a file.
+
 import { getNodeValue, type Node, type ParseError, parseTree } from "jsonc-parser";
+import { pinned } from "./command.ts";
 
 export type MergeOp =
   // One value appended to the list at `pointer` in a JSON file. Missing parents are created.
@@ -298,7 +300,7 @@ const endMark = (op: BlockOp) => `${op.comment} doggo-stack:end ${op.id}`;
 // Then that line ending can go with the block, even when there is no record of it.
 const EOL_FLAG = "+eol";
 const startLine = (op: BlockOp, broughtEol: boolean) =>
-  `${startMark(op)}${broughtEol ? ` ${EOL_FLAG}` : ""} (added by DOGGO Stack, removed by "doggo-stack uninstall")`;
+  `${startMark(op)}${broughtEol ? ` ${EOL_FLAG}` : ""} (added by DOGGO Stack, removed by "${pinned("uninstall")}")`;
 
 function blockText(op: BlockOp, eol: string, broughtEol = false): string {
   return [startLine(op, broughtEol), ...op.lines, endMark(op)].join(eol) + eol;

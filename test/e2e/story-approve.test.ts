@@ -18,7 +18,7 @@ type T = Parameters<typeof gateRepo>[0];
 const GATES = [gate("lint", step("lint")), gate("test", step("test"))];
 const QUESTION = "Approve S-001? [y/N] ";
 const NO_TERMINAL =
-  'doggo-stack story approve: approving a story needs a person at a terminal, and this is not one. Nothing was changed. Run "doggo-stack story approve S-001" yourself, in a terminal.\n';
+  'doggo-stack story approve: approving a story needs a person at a terminal, and this is not one. Nothing was changed. Run "node .doggo-stack/bin/doggo-stack.mjs story approve S-001" yourself, in a terminal.\n';
 
 // A project whose gates are approved, holding one Draft story.
 function project(t: T, options: Parameters<typeof writeStory>[1] = {}): string {
@@ -116,10 +116,13 @@ test("AC-3: it refuses while the gates are not approved, names gate approve, and
   assert.deepEqual(result.asked, []);
   assert.equal(
     result.stderr,
-    'doggo-stack story approve: no gates are approved in this project yet, and a story\'s approval binds the approved gates. Approve them first, in a terminal, with "doggo-stack gate approve".',
+    'doggo-stack story approve: no gates are approved in this project yet, and a story\'s approval binds the approved gates. Approve them first, in a terminal, with "node .doggo-stack/bin/doggo-stack.mjs gate approve".',
   );
   // The check comes before the terminal's, so an agent is told the same.
-  assert.match(runCli(root, ["story", "approve", "S-001"]).stderr, /"doggo-stack gate approve"/);
+  assert.match(
+    runCli(root, ["story", "approve", "S-001"]).stderr,
+    /"node \.doggo-stack\/bin\/doggo-stack\.mjs gate approve"/,
+  );
   assert.equal(firstDifference(before, snapshot(root)), null);
 });
 
@@ -130,7 +133,7 @@ test("AC-3: gates changed since their approval are not approved either", async (
   assert.equal(result.status, 1);
   assert.match(
     result.stderr,
-    /the gates in \.doggo-stack\/config\.json differ from the ones approved on 2026-12-10, .*"doggo-stack gate approve"/,
+    /the gates in \.doggo-stack\/config\.json differ from the ones approved on 2026-12-10, .*"node \.doggo-stack\/bin\/doggo-stack\.mjs gate approve"/,
   );
   assert.equal(story(root).status, "Draft");
 });
@@ -152,7 +155,7 @@ test("AC-4: confirming writes status Approved and the approval, and changes noth
   assert.equal(result.status, 0, result.stderr);
   assert.match(
     result.stdout,
-    /\nApproved S-001\. docs\/stories\/S-001-the-story\.md now records the approval: commit it with the story\.\nNext: start it with "doggo-stack story start S-001"\.$/,
+    /\nApproved S-001\. docs\/stories\/S-001-the-story\.md now records the approval: commit it with the story\.\nNext: start it with "node \.doggo-stack\/bin\/doggo-stack\.mjs story start S-001"\.$/,
   );
   const spec = specHash(parseStory(storyText(), "x"));
   const expected = storyText({ status: "Approved" }).replace(
@@ -251,7 +254,7 @@ test("AC-4: a Done story, a story with no criteria and a story that is not there
 test("AC-4: an id that is not one, a second id or an option is a usage error", (t) => {
   const root = project(t);
   for (const [args, message] of [
-    [[], /say which story, for example: doggo-stack story approve S-001/],
+    [[], /say which story, for example: node \.doggo-stack\/bin\/doggo-stack\.mjs story approve S-001/],
     [["s-1"], /"s-1" is not a story id\./],
     [["S-001", "S-002"], /it takes one story id, and was given S-001, S-002\./],
     [["S-001", "--yes"], /unknown option "--yes"\./],
@@ -316,7 +319,7 @@ test("AC-5: changing a criterion, its kind, its id, their order or the type make
     assert.match(
       start.stderr,
       new RegExp(
-        `S-001's approval is out of date: its criteria, their kinds or its type changed after it was approved on ${today()}\\. Approve it in a terminal with "doggo-stack story approve S-001"\\.`,
+        `S-001's approval is out of date: its criteria, their kinds or its type changed after it was approved on ${today()}\\. Approve it in a terminal with "node .doggo-stack/bin/doggo-stack.mjs story approve S-001"\\.`,
       ),
     );
   }

@@ -2,6 +2,7 @@
 // Each version is the earliest release whose entry in Claude Code's changelog adds the feature, or shows it already
 // there. Where no entry says, it is the version a real session was seen to have it on, which TD-52 records, and
 // otherwise null, and doctor says it is not on record: never a guess. TD-50 lists the changelog line behind each.
+
 import { spawnSync } from "node:child_process";
 import type { Capability } from "../../core/adapter.ts";
 
@@ -32,7 +33,7 @@ export const CAPABILITIES: Capability[] = [
     name: "the session start hook",
     since: "1.0.62",
     use: "the digest at the start of a session",
-    without: 'no digest when a session starts. "doggo-stack status" says the same',
+    without: "no digest when a session starts. The status command says the same",
   },
   {
     id: "stop-hold",

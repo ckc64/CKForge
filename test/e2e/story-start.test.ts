@@ -49,7 +49,7 @@ test("AC-6: an approved story starts: the fingerprint, every file's hash and the
     result.stdout,
     [
       `Started S-001. The content of the project's ${before.files.size} files is recorded, so that Done can tell what the story changed.`,
-      'Next: write its tests, name them in its "tests" field, and run "doggo-stack gate --red" to see them fail before the code is written.',
+      'Next: write its tests, name them in its "tests" field, and run "node .doggo-stack/bin/doggo-stack.mjs gate --red" to see them fail before the code is written.',
       "",
     ].join("\n"),
   );
@@ -89,7 +89,7 @@ test("AC-6: a story whose type needs no red is told to run the gate", async (t) 
   assert.equal(result.status, 0, result.stderr);
   assert.match(
     result.stdout,
-    /\nNext: make the change, then run "doggo-stack gate"\. A refactor needs no failing tests first\.\n$/,
+    /\nNext: make the change, then run "node \.doggo-stack\/bin\/doggo-stack\.mjs gate"\. A refactor needs no failing tests first\.\n$/,
   );
 });
 
@@ -97,7 +97,7 @@ test("AC-6: a Draft, a Done story and one approved by hand are refused, and noth
   const cases: [StoryOptions & { approved?: boolean }, RegExp][] = [
     [
       { approved: false },
-      /S-001 is in Draft, and only an approved story can start\. Approve it in a terminal with "doggo-stack story approve S-001"\./,
+      /S-001 is in Draft, and only an approved story can start\. Approve it in a terminal with "node \.doggo-stack\/bin\/doggo-stack\.mjs story approve S-001"\./,
     ],
     [{ approved: false, status: "Approved" }, /S-001 says Approved, and no approval is recorded in it\./],
     [{ approved: false, status: "Done" }, /S-001 is Done\./],
@@ -187,7 +187,7 @@ test("AC-7: block records the reason and what to do, and an agent may do it with
     [
       "Blocked S-001: The API key is missing.",
       "What a person should do: Add API_KEY to .env.",
-      'Once that is done, a person unblocks it in a terminal with "doggo-stack story unblock S-001".',
+      'Once that is done, a person unblocks it in a terminal with "node .doggo-stack/bin/doggo-stack.mjs story unblock S-001".',
       "",
     ].join("\n"),
   );
@@ -244,7 +244,7 @@ test("AC-7: a story can be blocked before it starts, and a blocked story does no
   assert.equal(refused.status, 1);
   assert.match(
     refused.stderr,
-    /S-001 is blocked: The API key is missing\. What to do: Add API_KEY to \.env\. Once that is done, a person unblocks it with "doggo-stack story unblock S-001"\./,
+    /S-001 is blocked: The API key is missing\. What to do: Add API_KEY to \.env\. Once that is done, a person unblocks it with "node \.doggo-stack\/bin\/doggo-stack\.mjs story unblock S-001"\./,
   );
   assert.equal(checkpoint(root)?.start, null);
   assert.equal((await unblock(root)).status, 0);
@@ -261,7 +261,7 @@ test("AC-7: unblock needs a person at a terminal, and only a yes clears the bloc
   assert.match(piped.stdout, /^S-001 is blocked, since \S+: The API key is missing\.\n/);
   assert.equal(
     piped.stderr,
-    'doggo-stack story unblock: unblocking a story needs a person at a terminal, and this is not one. Nothing was changed. Run "doggo-stack story unblock S-001" yourself, in a terminal.\n',
+    'doggo-stack story unblock: unblocking a story needs a person at a terminal, and this is not one. Nothing was changed. Run "node .doggo-stack/bin/doggo-stack.mjs story unblock S-001" yourself, in a terminal.\n',
   );
   for (const answer of ["n", "", null]) {
     const result = await unblock(root, [answer]);
@@ -313,7 +313,7 @@ test("AC-7: block needs one line of reason and one of what to do", async (t) => 
   const cases: [string[], RegExp][] = [
     [
       ["S-001", "--reason", "Why."],
-      /say why, and what a person should do, for example: doggo-stack story block S-001 --reason/,
+      /say why, and what a person should do, for example: node \.doggo-stack\/bin\/doggo-stack\.mjs story block S-001 --reason/,
     ],
     [["S-001", "--do", "What."], /say why, and what a person should do/],
     [["S-001", "--reason", " ", "--do", "What."], /--reason is empty\./],

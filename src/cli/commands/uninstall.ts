@@ -1,9 +1,11 @@
 // `doggo-stack uninstall`: remove what DOGGO Stack put in, and only that (S-008).
+
 import { RUNTIME_PATH } from "../../core/bundle.ts";
+import { cli, named } from "../../core/command.ts";
 import { detect } from "../../core/detect.ts";
 import { withProject } from "../../core/fsx.ts";
 import { LEGACY_FOUND, LEGACY_NEXT } from "../../core/legacy.ts";
-import { describeLoop, LOOP_PATH, PAUSE_COMMAND, readLoop } from "../../core/loop.ts";
+import { describeLoop, LOOP_PATH, pauseCommand, readLoop } from "../../core/loop.ts";
 import { commit, type Manifest, readManifest } from "../../core/manifest.ts";
 import { planUninstall, type Removal } from "../../core/remove.ts";
 import { adapters } from "../adapters.ts";
@@ -57,7 +59,7 @@ export function uninstall(args: string[], io: Io): number {
     found = detect(io.cwd, adapters, io.nodeVersion);
   }
   if (found.install.state === "newer" || found.install.state === "unreadable") {
-    io.err(`doggo-stack uninstall: ${found.install.why}`);
+    io.err(`${named("uninstall")}: ${found.install.why}`);
     return EXIT.failed;
   }
 
@@ -65,7 +67,7 @@ export function uninstall(args: string[], io: Io): number {
   const armed = armedLoop(root);
   if (armed) {
     io.err(
-      `doggo-stack uninstall: ${armed}. Nothing was removed. Disarm it with "${PAUSE_COMMAND}", then run "doggo-stack uninstall" again.`,
+      `${named("uninstall")}: ${armed}. Nothing was removed. Disarm it with "${pauseCommand()}", then run "${cli("uninstall")}" again.`,
     );
     return EXIT.failed;
   }
@@ -95,7 +97,7 @@ export function uninstall(args: string[], io: Io): number {
       if (theirs.length > 0)
         io.out(`--purge would also delete what you made yourself: ${theirs.map((item) => item.path).join(", ")}`);
     }
-    io.out('Dry run: nothing was removed. Run "doggo-stack uninstall" to remove it.');
+    io.out(`Dry run: nothing was removed. Run "${cli("uninstall")}" to remove it.`);
     return EXIT.ok;
   }
   if (!flags.has("--yes") && !saidYes(io.ask("Remove DOGGO Stack from this project? [y/N] "))) {
@@ -130,7 +132,7 @@ export function uninstall(args: string[], io: Io): number {
   });
   if (!done) {
     io.err(
-      'doggo-stack uninstall: the project changed while the list was on screen. Nothing was removed. Run "doggo-stack uninstall" again.',
+      `${named("uninstall")}: the project changed while the list was on screen. Nothing was removed. Run "${cli("uninstall")}" again.`,
     );
     return EXIT.failed;
   }

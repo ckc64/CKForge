@@ -1,11 +1,11 @@
 // `doggo-stack doctor`: is this install healthy, and what to do about each finding (S-009).
 // It changes nothing, unless `--repair` is given: then it puts right an interrupted run and rebuilds a lost manifest.
 
-import { RUNTIME_PATH } from "../../core/bundle.ts";
 import { standing } from "../../core/capabilities.ts";
+import { cli, npx } from "../../core/command.ts";
 import { type Detection, detect, installState, MIN_NODE_MAJOR } from "../../core/detect.ts";
 import { withProject } from "../../core/fsx.ts";
-import { checkInstall, type Finding } from "../../core/health.ts";
+import { checkInstall, type Finding, restoreCommand } from "../../core/health.ts";
 import { LEGACY_FOUND, LEGACY_NEXT } from "../../core/legacy.ts";
 import { linterNotes } from "../../core/linters.ts";
 import { commit, type Manifest, readManifest } from "../../core/manifest.ts";
@@ -18,8 +18,6 @@ import { showLinters } from "../show.ts";
 import { agentVersion, preconditions } from "../unattended.ts";
 import { rebuildRecord, reportRecovery, shippedOps } from "./shared.ts";
 
-const REPAIR = 'Run "doggo-stack doctor --repair".';
-
 function environment(found: Detection): Finding[] {
   const findings: Finding[] = [];
   if (found.git === "not-installed")
@@ -27,7 +25,7 @@ function environment(found: Detection): Finding[] {
   else if (!found.root)
     findings.push({
       text: "this folder is not inside a git repository",
-      next: 'Run doggo-stack from inside your project\'s repository, or "git init" to make one here.',
+      next: 'Go to your project\'s repository, or run "git init" to make one here.',
     });
   if (!found.node.ok)
     findings.push({
@@ -49,6 +47,7 @@ function unrecorded(root: string, manifest: Manifest): { findings: Finding[]; no
     ),
   );
   const findings: Finding[] = [];
+  const init = restoreCommand(root, "init");
   const notes: string[] = [];
   // Many entries in one file are many items, and a problem with the file is one finding.
   const said = new Set<string>();
@@ -62,16 +61,16 @@ function unrecorded(root: string, manifest: Manifest): { findings: Finding[]; no
       continue;
     }
     if (item.action === "create" || item.action === "merge")
-      findings.push({ text: `not set up: ${item.path}`, next: 'Run "doggo-stack init" to add it.' });
+      findings.push({ text: `not set up: ${item.path}`, next: `Run "${init}" to add it.` });
     else if (item.action === "collision")
       findings.push({
         text: `${item.path} is not DOGGO Stack's content, so it is treated as yours and init will not overwrite it`,
-        next: 'If it is not yours, delete it and run "doggo-stack init".',
+        next: `If it is not yours, delete it and run "${init}".`,
       });
     else if (item.action === "skip")
       findings.push({
         text: `${item.path} was left out: ${item.note}`,
-        next: 'Fix what is noted, then run "doggo-stack init".',
+        next: `Fix what is noted, then run "${init}".`,
       });
   }
   return { findings, notes };
@@ -139,7 +138,7 @@ function unattendedReport(io: Io, root: string | null): boolean {
     if (condition.refusals.length > 0) ready = false;
   }
   for (const adapter of adapters) {
-    const view = adapter.unattendedView(root, permissionsOf(POLICY_DEFAULTS, RUNTIME_PATH));
+    const view = adapter.unattendedView(root, permissionsOf(POLICY_DEFAULTS));
     io.out(`What ${adapter.name} would still stop to ask about, from the project's settings:`);
     for (const ask of view.asks) line(io, ask.state, `${ask.text}.`);
     io.out("What cannot be seen from here:");
@@ -188,28 +187,29 @@ function install(repair: boolean, io: Io): { status: number; root: string | null
   const findings = environment(found);
   if (found.legacy) findings.push({ text: LEGACY_FOUND, next: LEGACY_NEXT });
   const base = root ?? io.cwd;
+  const install = found.install;
+  const repairs = `Run "${restoreCommand(base, "doctor --repair")}".`;
   if (found.interrupted)
     findings.push({
       text: `an earlier "${found.interrupted.command}" was interrupted, and the project may be half changed`,
-      next: `${REPAIR} It puts the project back as it was.`,
+      next: `${repairs} It puts the project back as it was.`,
     });
 
-  const install = found.install;
   if (install.state === "newer")
     findings.push({ text: install.why.replace(/\.$/, ""), next: "Use that newer DOGGO Stack here." });
   else if (install.state === "unreadable")
     findings.push({
       text: `the manifest at .doggo-stack/manifest.json cannot be read`,
-      next: `${REPAIR} It rebuilds the manifest.`,
+      next: `${repairs} It rebuilds the manifest.`,
     });
   else if (install.state === "none") {
     if (root && rebuildRecord(root))
       findings.push({
         text: "DOGGO Stack's files are here, but its manifest is missing",
-        next: `${REPAIR} It rebuilds the manifest.`,
+        next: `${repairs} It rebuilds the manifest.`,
       });
     else if (findings.length === 0) {
-      io.out('DOGGO Stack is not installed in this project. Run "doggo-stack init" to set it up.');
+      io.out(`DOGGO Stack is not installed in this project. Run "${cli("init")}" to set it up.`);
       if (root) for (const note of inTheWay(root)) io.out(`  note     ${note}`);
       return { status: EXIT.ok, root };
     }
@@ -225,7 +225,7 @@ function install(repair: boolean, io: Io): { status: number; root: string | null
     if (manifest) showLinters(io, linterNotes(base, manifest.entries), "  note     ");
     if (install.state === "older")
       io.out(
-        `  note     installed by DOGGO Stack ${install.version}; this is ${version()}. "doggo-stack update" will move it across.`,
+        `  note     installed by DOGGO Stack ${install.version}; this is ${version()}. "${npx("update", "latest")}" will move it across.`,
       );
   }
 

@@ -1,10 +1,12 @@
 // The Claude Code adapter (TD-40). It knows where Claude Code keeps things and what it calls its events.
 // It returns a plan and writes nothing: core applies the plan, records it and reverses it.
+
 import { existsSync } from "node:fs";
 import { join } from "node:path";
 import type { Adapter, Bundle, FileOp, NeutralEvent, UnattendedView } from "../../core/adapter.ts";
 import { readProjectFile, UnsafePathError } from "../../core/fsx.ts";
 import type { ToolCall } from "../../core/guard.ts";
+import { restoreCommand } from "../../core/health.ts";
 import { dataOf } from "../../core/merge.ts";
 import type { Permission } from "../../core/policy.ts";
 import { CAPABILITIES, CAVEATS, installedVersion } from "./capabilities.ts";
@@ -208,7 +210,7 @@ export const claudeCode: Adapter = {
       else if (!allowed.has(rule))
         asks.push({
           state: "warning",
-          text: `DOGGO Stack's runtime is not allowed: no allow rule ${rule} is in the project's settings, so its commands ask. Run "doggo-stack init" to add it`,
+          text: `DOGGO Stack's runtime is not allowed: no allow rule ${rule} is in the project's settings, so its commands ask. Run "${restoreCommand(root, "init")}" to add it`,
         });
       else asks.push({ state: "ok", text: `DOGGO Stack's runtime is allowed by ${rule}, so its commands do not ask` });
     }

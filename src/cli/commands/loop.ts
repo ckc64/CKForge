@@ -1,6 +1,7 @@
 // `doggo-stack loop pause` (S-017): disarms the armed loop and says how its run went. Also the check that each
 // command doing a story's work makes first while a loop is armed: the limits are counted by the CLI, on every call,
 // and not left to the model (TD-35 item 2).
+import { cli, named } from "../../core/command.ts";
 import { checkCommit, headCommit } from "../../core/commit.ts";
 import { readConfig } from "../../core/config.ts";
 import { BLOCKER_TEXT_MAX, checkpointChange } from "../../core/evidence.ts";
@@ -19,7 +20,7 @@ import {
   limitBlocker,
   limitReached,
   loopChange,
-  PAUSE_COMMAND,
+  pauseCommand,
   type Reached,
   readLoop,
 } from "../../core/loop.ts";
@@ -36,14 +37,14 @@ const subcommands: Record<string, Subcommand> = { pause: loopPause };
 export function loop(args: string[], io: Io): number {
   const [name, ...rest] = args;
   const names = Object.keys(subcommands).join(", ");
-  if (name === undefined) throw new UsageError(`doggo-stack loop: say what to do. It takes: ${names}.`);
+  if (name === undefined) throw new UsageError(`${named("loop")}: say what to do. It takes: ${names}.`);
   const run = Object.hasOwn(subcommands, name) ? subcommands[name] : undefined;
-  if (!run) throw new UsageError(`doggo-stack loop: unknown subcommand "${name}". It takes: ${names}.`);
+  if (!run) throw new UsageError(`${named("loop")}: unknown subcommand "${name}". It takes: ${names}.`);
   try {
     return run(rest, io);
   } catch (error) {
     if (!isExpected(error)) throw error;
-    io.err(`doggo-stack loop ${name}: ${error.message}`);
+    io.err(`${named(`loop ${name}`)}: ${error.message}`);
     return EXIT.failed;
   }
 }
@@ -95,7 +96,7 @@ function commitFailure(root: string, loop: Loop): { why: string; todo: string; b
 function blockedNote(root: string, loop: Loop): string | null {
   if (!loop.story || startedStory(root)?.story.id !== loop.story) return null;
   if (!checkpointOf(root, loop.story).blocked) return null;
-  return `${loop.story} is blocked for a person to look. Once that is done, a person unblocks it in a terminal with "doggo-stack story unblock ${loop.story}".`;
+  return `${loop.story} is blocked for a person to look. Once that is done, a person unblocks it in a terminal with "${cli(`story unblock ${loop.story}`)}".`;
 }
 
 // What a command that cannot go on says about the run.
@@ -104,7 +105,7 @@ function endedWhy(root: string, loop: Loop, reason: string): string {
   return (
     `the loop's run has ended. ${reason}` +
     (blocked ? ` ${blocked}` : "") +
-    ` Disarm the loop with "${PAUSE_COMMAND}", then go on by hand or arm a new run.`
+    ` Disarm the loop with "${pauseCommand()}", then go on by hand or arm a new run.`
   );
 }
 
@@ -120,7 +121,7 @@ export function runGoesOn(root: string, label: string, options: { gateRun?: bool
   if (read.state === "unreadable")
     throw new LedgerError(
       `the loop's record, ${LOOP_PATH}, cannot be read (${read.why}), so its limits cannot be counted. ` +
-        `Remove it with "${PAUSE_COMMAND}", which disarms the loop.`,
+        `Remove it with "${pauseCommand()}", which disarms the loop.`,
     );
   const armed = read.loop;
   if (armed.ended) throw new LedgerError(endedWhy(root, armed, armed.ended.reason));
@@ -139,7 +140,7 @@ export function runGoesOn(root: string, label: string, options: { gateRun?: bool
   }
   if (armed.commit && checkCommit(root, armed.commit, readConfig(root).paths.secrets).state === "due")
     throw new LedgerError(
-      `${armed.commit.story} is Done, and its work is not committed yet, so nothing else goes on until it is: run the commit that "doggo-stack next" gives.`,
+      `${armed.commit.story} is Done, and its work is not committed yet, so nothing else goes on until it is: run the commit that "${cli("next")}" gives.`,
     );
   const reached = limitReached(armed, readConfig(root).loop, Date.now(), filesNow(root, armed), options.gateRun);
   if (!reached) return armed;
@@ -196,19 +197,19 @@ export function doneInLoop(
     const reason = `The goal is met: ${goalText(goal)} is Done.${commitNote ? ` ${commitNote}` : ""}`;
     return {
       writes: ending("goal", reason),
-      note: `${reason} The run has ended. Disarm the loop with "${PAUSE_COMMAND}".`,
+      note: `${reason} The run has ended. Disarm the loop with "${pauseCommand()}".`,
     };
   }
   if (commitNote)
     return {
       writes: ending("commit", commitNote),
-      note: `${commitNote} The run has ended. Disarm the loop with "${PAUSE_COMMAND}".`,
+      note: `${commitNote} The run has ended. Disarm the loop with "${pauseCommand()}".`,
     };
   const reached = limitReached(loop, config.loop, Date.now(), null);
   if (!reached) return { writes: [loopChange(loop)], note: null };
   return {
     writes: ending(reached.limit, reached.reason),
-    note: `A limit of the loop was reached. ${reached.reason} The run has ended. Disarm the loop with "${PAUSE_COMMAND}".`,
+    note: `A limit of the loop was reached. ${reached.reason} The run has ended. Disarm the loop with "${pauseCommand()}".`,
   };
 }
 

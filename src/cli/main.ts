@@ -1,3 +1,6 @@
+import { existsSync } from "node:fs";
+import { dirname, join } from "node:path";
+import { cli, giveCommandsIn, named } from "../core/command.ts";
 import { version } from "../core/version.ts";
 import { doctor } from "./commands/doctor.ts";
 import { gate } from "./commands/gate.ts";
@@ -19,9 +22,9 @@ export type Command = (args: string[], io: Io) => number | Promise<number>;
 const commands: Record<string, Command> = { init, uninstall, doctor, story, gate, next, status, loop, handoff, hook };
 
 // The help. Content tests read the commands and options from it, so it stays the one list of them (S-021 AC-6).
-export const USAGE = `doggo-stack ${version()}
+const help = () => `${named(version())}
 
-Usage: doggo-stack <command> [options]
+Usage: ${cli("<command> [options]")}
 
 Commands:
   init        Set DOGGO Stack up in this project
@@ -73,21 +76,40 @@ Commands:
 Options:
   --version   Print the version
   --help      Print this help`;
+export const USAGE = help();
+
+// The top folder of the project a command is run in, which the commands it gives are to be run from: the nearest one
+// up from here that git keeps, or this one when there is none. It asks git nothing, so it costs a command nothing.
+function projectFolder(from: string): string {
+  for (let dir = from; ; dir = dirname(dir)) {
+    if (existsSync(join(dir, ".git"))) return dir;
+    if (dirname(dir) === dir) return from;
+  }
+}
 
 export async function main(argv: string[], io: Io = stdio): Promise<number> {
+  giveCommandsIn(argv[0] === "hook" ? null : projectFolder(io.cwd));
+  try {
+    return await run(argv, io);
+  } finally {
+    giveCommandsIn(null);
+  }
+}
+
+async function run(argv: string[], io: Io): Promise<number> {
   const [first, ...rest] = argv;
   if (first === "--version" || first === "-v") {
     io.out(version());
     return EXIT.ok;
   }
   if (first === undefined || first === "--help" || first === "-h" || first === "help") {
-    io.out(USAGE);
+    io.out(help());
     return EXIT.ok;
   }
   // Only the table's own names: every object also answers to names such as "constructor".
   const command = Object.hasOwn(commands, first) ? commands[first] : undefined;
   if (!command) {
-    io.err(`doggo-stack: unknown command "${first}". Run "doggo-stack --help" for the list.`);
+    io.err(`doggo-stack: unknown command "${first}". Run "${cli("--help")}" for the list.`);
     return EXIT.usage;
   }
   try {
@@ -98,7 +120,7 @@ export async function main(argv: string[], io: Io = stdio): Promise<number> {
       return EXIT.usage;
     }
     if (isExpected(error)) {
-      io.err(`doggo-stack ${first}: ${error.message}`);
+      io.err(`${named(first)}: ${error.message}`);
       return EXIT.failed;
     }
     throw error;

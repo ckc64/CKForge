@@ -17,7 +17,7 @@ test("AC-6: creates S-001 as a Draft in the stories folder of a project with no 
   assert.equal(result.status, 0, result.stderr);
   const path = "docs/stories/S-001-sign-in-with-email.md";
   assert.match(result.stdout, new RegExp(`Created ${path}, story S-001, in Draft\\.`));
-  assert.match(result.stdout, /Next: .*"doggo-stack story approve S-001"/);
+  assert.match(result.stdout, /Next: .*"node \.doggo-stack\/bin\/doggo-stack\.mjs story approve S-001"/);
   const created = parseStory(read(root, path), path);
   assert.equal(created.id, "S-001");
   assert.equal(created.title, "Sign in with email");
@@ -65,7 +65,7 @@ test("a call that is wrong exits with 2 and writes nothing", (t) => {
     [["story", "constructor"], /doggo-stack story: unknown subcommand "constructor"/],
     [
       ["story", "new"],
-      /doggo-stack story new: give the story a title, for example: doggo-stack story new "Sign in with email"/,
+      /doggo-stack story new: give the story a title, for example: node \.doggo-stack\/bin\/doggo-stack\.mjs story new "Sign in with email"/,
     ],
     [["story", "new", "   "], /give the story a title/],
     [["story", "new", "--force", "x"], /doggo-stack story new: unknown option "--force"/],
@@ -84,7 +84,7 @@ test("refuses in a project where DOGGO Stack is not set up, and writes nothing",
   const before = snapshot(root);
   const result = newStory(root, "Too early");
   assert.equal(result.status, 1);
-  assert.match(result.stderr, /DOGGO Stack is not set up in this project\. Run "doggo-stack init" first/);
+  assert.match(result.stderr, /DOGGO Stack is not set up in this project\. Run "npx doggo-stack init" first/);
   assert.equal(firstDifference(before, snapshot(root)), null);
 });
 

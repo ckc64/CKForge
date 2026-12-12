@@ -1,6 +1,7 @@
 // `doggo-stack next` (S-016): the one next action, and why, as text or as JSON. It only reads, so a hook or a skill
 // can ask it at any time, and the same files always give the same answer (TD-08).
 
+import { named } from "../../core/command.ts";
 import type { RunMode } from "../../core/config.ts";
 import { type Action, type Goal, route } from "../../core/router.ts";
 import { EXIT, type Io, UsageError } from "../io.ts";
@@ -12,7 +13,7 @@ import { STORY_ID } from "./story-shared.ts";
 // (TD-48 item 7). test/e2e/next.test.ts pins the fields that each number promises.
 export const NEXT_SCHEMA = 1;
 
-const LABEL = "doggo-stack next";
+const LABEL = named("next");
 const FEATURE = /^[a-z0-9]+(?:-[a-z0-9]+)*$/;
 
 // The mode and the goal are null when they are not given: an armed loop's then apply, or else hitl and the project.

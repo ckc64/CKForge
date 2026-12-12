@@ -2,9 +2,9 @@
 // still names an action the agent can take, so that a run does not end half way. It never traps anyone. It is
 // silent with no loop armed, it lets the session end at stop, finished, wait and any action that is a person's, and
 // it fails open. `doggo-stack loop pause` disarms it, and the agent's own limit on continuations stays in force.
+import { cli, givesCommand } from "./command.ts";
 import type { RunMode } from "./config.ts";
-import { estimateTokens } from "./gates.ts";
-import { PAUSE_COMMAND } from "./loop.ts";
+import { pauseCommand } from "./loop.ts";
 import type { Action } from "./router.ts";
 
 // A held stop's reason is read by the agent at every hold, so it is kept short.
@@ -25,17 +25,29 @@ export function holdReason(action: Action, mode: RunMode, lastMessage: string | 
   if (mode === "hitl" && (lastMessage === null || asksPerson(lastMessage))) return null;
   const subject = action.story ? ` ${action.story}` : "";
   const head = `The armed loop has an action left: ${action.action}${subject}.`;
-  const run = action.command ? ` Run: ${action.command}` : "";
-  const tail =
-    mode === "hitl"
-      ? " Ask the person before you go on, and end your message with the question."
-      : ` Take it, then ask doggo-stack next again. To end the run instead: ${PAUSE_COMMAND}.`;
+  const run = action.command ? ` Run: \`${action.command}\`.` : "";
+  const next = `\`${cli("next")}\``;
+  const ask = " Ask the person before you go on, and end your message with the question.";
+  const end = ` To end the run instead: \`${pauseCommand()}\`.`;
   const budget = STOP_REASON_TOKENS * 3;
-  const fixed = `${head}${run}${tail}`;
-  // What to do, in words, fills what the budget leaves, cut at a word if it must be.
-  const room = budget - fixed.length - 2;
-  let todo = room > 20 ? action.do : "";
-  if (todo.length > room) todo = `${todo.slice(0, Math.max(0, room - 3)).replace(/\s+\S*$/, "")}...`;
-  const reason = todo ? `${head} ${todo}${run}${tail}` : fixed;
-  return estimateTokens(reason) <= STOP_REASON_TOKENS ? reason : fixed.slice(0, budget);
+  let fixed = `${head}${run}${mode === "hitl" ? ask : ` Take it, then ask ${next} again.${end}`}`;
+  // What to do, in words, fills what the budget leaves. It matters more than being told to ask again, which the next
+  // hold does anyway, so that goes first when both do not fit.
+  if (mode !== "hitl" && fixed.length + 1 + action.do.length > budget) fixed = `${head}${run}${end}`;
+  const room = budget - fixed.length - 1;
+  // A command is given whole or not at all. One too long for the budget, or in words that are, as a review's command
+  // is, is left for `next` to give.
+  if (fixed.length > budget || (action.do.length > room && givesCommand(action.do)))
+    return `${head} ${next} gives its command.${mode === "hitl" ? ask : ` Take it, then ask again.${end}`}`;
+  const todo = cutWords(action.do, room);
+  return todo ? `${head} ${todo}${fixed.slice(head.length)}` : fixed;
+}
+
+// As many whole sentences of a text as fit, so that none loses its end. When not even the first does, it is cut at a
+// word, and nothing is given where that would leave only a few.
+function cutWords(text: string, most: number): string {
+  if (text.length <= most) return text;
+  const sentences = /^.*[.!?](?=\s)/s.exec(text.slice(0, Math.max(0, most) + 1))?.[0];
+  if (sentences) return sentences;
+  return most > 20 ? `${text.slice(0, most - 3).replace(/\s+\S*$/, "")}...` : "";
 }

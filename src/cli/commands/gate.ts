@@ -2,9 +2,11 @@
 // `gate` runs them and records what it saw. `gate --red` runs the started story's test files and records that they
 // failed. `gate baseline` records, in a terminal, the checks that fail before any story starts. `gate approve` shows
 // how the gates differ from the approved ones and approves them, in a terminal.
+
 import { APPROVALS_PATH, ApprovalsError, approvalsText, gatesHash, readApprovals } from "../../core/approvals.ts";
 import { CONFIG_PATH } from "../../core/bundle.ts";
 import { today } from "../../core/clock.ts";
+import { cli, named } from "../../core/command.ts";
 import { type Gate, readConfig } from "../../core/config.ts";
 import {
   type Bindings,
@@ -26,6 +28,7 @@ import {
   renderSummary,
   runCheck,
 } from "../../core/gates.ts";
+import { restoreCommand } from "../../core/health.ts";
 import { checkpointOf, LedgerError, type StoryFile, startedStory } from "../../core/ledger.ts";
 import {
   blocksStory,
@@ -34,7 +37,7 @@ import {
   type GateSeen,
   limitReached,
   loopChange,
-  PAUSE_COMMAND,
+  pauseCommand,
   type Reached,
   readLoop,
   stallReason,
@@ -54,14 +57,14 @@ export async function gate(args: string[], io: Io): Promise<number> {
   const sub = name !== undefined && Object.hasOwn(subcommands, name) ? subcommands[name] : undefined;
   if (name !== undefined && !name.startsWith("-") && !sub)
     throw new UsageError(
-      `doggo-stack gate: unknown subcommand "${name}". It takes: ${Object.keys(subcommands).join(", ")}, or --red.`,
+      `${named("gate")}: unknown subcommand "${name}". It takes: ${Object.keys(subcommands).join(", ")}, or --red.`,
     );
   const label = sub ? `gate ${name}` : "gate";
   try {
     return sub ? await sub(rest, io) : await gateRun(args, io);
   } catch (error) {
     if (!isExpected(error)) throw error;
-    io.err(`doggo-stack ${label}: ${error.message}`);
+    io.err(`${named(label)}: ${error.message}`);
     return EXIT.failed;
   }
 }
@@ -109,14 +112,14 @@ function gateApprove(args: string[], io: Io): number {
   if (!root) return EXIT.failed;
   if (!readProjectFile(root, CONFIG_PATH)) {
     io.err(
-      `doggo-stack gate approve: ${CONFIG_PATH} is missing. Run "doggo-stack init" to put it back, then try again.`,
+      `${named("gate approve")}: ${CONFIG_PATH} is missing. Run "${restoreCommand(root, "init")}" to put it back, then try again.`,
     );
     return EXIT.failed;
   }
   const { gates } = readConfig(root);
   if (gates.length === 0) {
     io.err(
-      `doggo-stack gate approve: there are no gates in ${CONFIG_PATH} to approve. Add one under "gates", ` +
+      `${named("gate approve")}: there are no gates in ${CONFIG_PATH} to approve. Add one under "gates", ` +
         'such as { "name": "test", "command": "npm test", "timeoutMinutes": 10 }, then run this again.',
     );
     return EXIT.failed;
@@ -163,7 +166,7 @@ function gateApprove(args: string[], io: Io): number {
     // What was approved must be what was shown.
     if (gatesHash(readConfig(root).gates) !== hash) {
       io.err(
-        'doggo-stack gate approve: the gates changed while they were on screen. Nothing was approved. Run "doggo-stack gate approve" again.',
+        `${named("gate approve")}: the gates changed while they were on screen. Nothing was approved. Run "${cli("gate approve")}" again.`,
       );
       return EXIT.failed;
     }
@@ -234,7 +237,7 @@ function filesGate(gates: Gate[], story: StoryFile): Gate {
   if (!found)
     throw new LedgerError(
       `${story.story.id} lists test files, and no gate in ${CONFIG_PATH} says how to run some test files. ` +
-        'Add "files" to the test gate, such as "files": "npm test {files}", then approve the gates with "doggo-stack gate approve".',
+        `Add "files" to the test gate, such as "files": "npm test {files}", then approve the gates with "${cli("gate approve")}".`,
     );
   return found;
 }
@@ -243,7 +246,7 @@ function filesGate(gates: Gate[], story: StoryFile): Gate {
 function baselineNow(root: string, gates: string): { failing: Set<string>; note: string | null } {
   const read = readEvidence(root, null, "baseline", { fingerprint: "", gates, spec: null });
   if (read.state === "missing") return { failing: new Set(), note: null };
-  const again = 'Take it again in a terminal with "doggo-stack gate baseline".';
+  const again = `Take it again in a terminal with "${cli("gate baseline")}".`;
   if (read.state === "unreadable")
     return { failing: new Set(), note: `The baseline cannot be read (${read.why}), so it is not used. ${again}` };
   // It was taken on other content, which is what a baseline is. Only other gates make it out of date.
@@ -264,7 +267,7 @@ function approvalNote(root: string, hash: string): string[] {
   }
   if (approved === hash) return [];
   return [
-    'These gates are not approved, so this result cannot close a story. Approve them in a terminal with "doggo-stack gate approve".',
+    `These gates are not approved, so this result cannot close a story. Approve them in a terminal with "${cli("gate approve")}".`,
   ];
 }
 
@@ -286,7 +289,7 @@ function countInLoop(root: string, story: string | null, seen: GateSeen | null) 
   const note =
     `A limit of the loop was reached. ${reached.reason} The run has ended` +
     (blocked && blocksStory(reached.limit) ? `, and ${story} is blocked for a person to look` : "") +
-    `. Disarm the loop with "${PAUSE_COMMAND}".`;
+    `. Disarm the loop with "${pauseCommand()}".`;
   return { writes, note };
 }
 
@@ -322,7 +325,7 @@ const gateSeen = (checks: CheckSummary[]): GateSeen => {
 
 const interruptedRun = (io: Io, checks: CheckSummary[]) => {
   if (!checks.some((check) => check.run?.interrupted)) return false;
-  io.err("doggo-stack gate: interrupted. The checks were stopped, and nothing was recorded.");
+  io.err(`${named("gate")}: interrupted. The checks were stopped, and nothing was recorded.`);
   return true;
 };
 
@@ -359,7 +362,7 @@ async function gateRun(args: string[], io: Io): Promise<number> {
     };
     record(root, "gate", evidence, [], now);
     io.out(`Gate not run for ${subject}: no checks are set in ${CONFIG_PATH}, so nothing here can count as a pass.`);
-    io.out('Add the project\'s checks under "gates", then approve them with "doggo-stack gate approve".');
+    io.out(`Add the project's checks under "gates", then approve them with "${cli("gate approve")}".`);
     return EXIT.failed;
   }
 
@@ -459,7 +462,7 @@ async function gateRed(root: string, io: Io): Promise<number> {
   const started = startedStory(root);
   if (!started)
     throw new LedgerError(
-      'no story is started, so there are no tests to see fail. Start one with "doggo-stack story start <id>".',
+      `no story is started, so there are no tests to see fail. Start one with "${cli("story start <id>")}".`,
     );
   const { id, type, tests } = started.story;
   if (!RED_TYPES.includes(type)) {
@@ -590,7 +593,7 @@ async function gateBaseline(args: string[], io: Io): Promise<number> {
   }
   if (gatesHash(readConfig(root).gates) !== hash) {
     io.err(
-      'doggo-stack gate baseline: the gates changed while the checks ran. Nothing was recorded. Run "doggo-stack gate baseline" again.',
+      `${named("gate baseline")}: the gates changed while the checks ran. Nothing was recorded. Run "${cli("gate baseline")}" again.`,
     );
     return EXIT.failed;
   }

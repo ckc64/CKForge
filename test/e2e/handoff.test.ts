@@ -122,7 +122,7 @@ test("S-042 AC-1: in an armed unattended run, handoff ends the run at the contex
   const saved = ok(handoff(root, ...NOTE));
   assert.match(
     saved.stdout,
-    /\nThe context budget was reached: the agent saved a handoff note, and the next session carries on from it\. The unattended run has ended there, as Budget: "doggo-stack next" says what is left, then disarm the loop with "doggo-stack loop pause"\.\n$/,
+    /\nThe context budget was reached: the agent saved a handoff note, and the next session carries on from it\. The unattended run has ended there, as Budget: "node \.doggo-stack\/bin\/doggo-stack\.mjs next" says what is left, then disarm the loop with "node \.doggo-stack\/bin\/doggo-stack\.mjs loop pause"\.\n$/,
   );
   const next = nextJson(root);
   assert.equal(next.action, "stop");

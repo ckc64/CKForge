@@ -6,7 +6,7 @@ feature: cli
 after: [S-045]
 priority: 1
 tests: [test/e2e/printed-commands.test.ts, test/unit/content.test.ts]
-status: Approved
+status: Done
 approval: { spec: "sha256:1f17bc2649de9d79727bb124bf2a311b6eb168514c2a0a24b4a5a554165d0fd0", gates: "sha256:be445a53f1c484d03475ecc92003f13b77f8bc5999a4dc310673a8dd572f488f", date: "2026-12-12" }
 ---
 
@@ -30,4 +30,23 @@ As a developer or an agent I want every command DOGGO Stack gives me to work as 
 
 <!-- doggo-stack:record:start -->
 <!-- written by the CLI at Done. Do not edit. -->
+Done on 2026-12-12. Verified on the content with fingerprint sha256:be86f568cfae8590e2390045298979a3f226d9277c2be2a6a65f6388dcee5860.
+
+| Check | Result | Exit | Time |
+|---|---|---|---|
+| story tests | pass | 0 | 23.4s |
+| typecheck | pass | 0 | 0.2s |
+| lint | pass | 0 | 0.2s |
+| test | pass | 0 | 112.7s |
+
+| Criterion | Kind | Result |
+|---|---|---|
+| AC-1 | test | test/e2e/printed-commands.test.ts, seen failing, then passing |
+| AC-2 | test | test/e2e/printed-commands.test.ts, seen failing, then passing |
+| AC-3 | test | test/e2e/printed-commands.test.ts, seen failing, then passing |
+| AC-4 | test | test/e2e/printed-commands.test.ts, seen failing, then passing |
+| AC-5 | test | test/e2e/printed-commands.test.ts, seen failing, then passing |
+
+Review: no open finding at critical or high, and 3 lower.
+Confirmed by a person: test/e2e/doctor.test.ts (changed), test/e2e/gate-approve.test.ts (changed), test/e2e/gate.test.ts (changed), test/e2e/handoff.test.ts (changed), test/e2e/hooks.test.ts (changed), test/e2e/init-gates.test.ts (changed), test/e2e/init.test.ts (changed), test/e2e/limits.test.ts (changed), test/e2e/loop.test.ts (changed), test/e2e/manifest-loss.test.ts (changed), test/e2e/next.test.ts (changed), test/e2e/protected-changes.test.ts (changed), test/e2e/session-digest.test.ts (changed), test/e2e/status.test.ts (changed), test/e2e/story-approve.test.ts (changed), test/e2e/story-by-hand.test.ts (changed), test/e2e/story-done.test.ts (changed), test/e2e/story-new.test.ts (changed), test/e2e/story-start.test.ts (changed), test/e2e/uninstall.test.ts (changed), test/unit/closing.test.ts (changed), test/unit/config.test.ts (changed), test/unit/content.test.ts (changed), test/unit/gate-summary.test.ts (changed), test/unit/guard.test.ts (changed), test/unit/router.test.ts (changed).
 <!-- doggo-stack:record:end -->

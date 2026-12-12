@@ -1,5 +1,7 @@
 // Everything the CLI says, asks or reads about its surroundings goes through this, so tests can stand in for it.
+
 import { readSync } from "node:fs";
+import { named } from "../core/command.ts";
 
 export interface Io {
   out(text: string): void;
@@ -120,7 +122,7 @@ export function parseFlags(command: string, args: string[], allowed: string[]): 
     if (!allowed.includes(arg)) {
       const kind = arg.startsWith("-") ? "option" : "argument";
       const known = allowed.length > 0 ? ` It takes: ${allowed.join(", ")}.` : "";
-      throw new UsageError(`doggo-stack ${command}: unknown ${kind} "${arg}".${known}`);
+      throw new UsageError(`${named(command)}: unknown ${kind} "${arg}".${known}`);
     }
   }
   return new Set(args);
