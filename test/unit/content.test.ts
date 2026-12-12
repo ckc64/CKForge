@@ -144,7 +144,7 @@ test("AC-6: a command, subcommand or option that the CLI does not have is caught
 test("AC-6: the CLI's list comes from its help, and has each command with its subcommands and options", () => {
   assert.deepEqual(
     [...surface.commands.keys()],
-    ["init", "uninstall", "doctor", "story", "gate", "next", "status", "loop", "handoff"],
+    ["init", "update", "uninstall", "doctor", "story", "gate", "next", "status", "loop", "handoff"],
   );
   assert.ok(surface.commands.get("story")?.subcommands.has("signoff"));
   assert.ok(surface.commands.get("gate")?.options.has("--red"));

@@ -5,21 +5,12 @@ import { cli, named } from "../../core/command.ts";
 import { detect } from "../../core/detect.ts";
 import { withProject } from "../../core/fsx.ts";
 import { LEGACY_FOUND, LEGACY_NEXT } from "../../core/legacy.ts";
-import { describeLoop, LOOP_PATH, pauseCommand, readLoop } from "../../core/loop.ts";
+import { pauseCommand } from "../../core/loop.ts";
 import { commit, type Manifest, readManifest } from "../../core/manifest.ts";
 import { planUninstall, type Removal } from "../../core/remove.ts";
 import { adapters } from "../adapters.ts";
 import { EXIT, type Io, parseFlags, saidYes } from "../io.ts";
-import { cannotRun, notOurs, rebuildRecord, reportRecovery } from "./shared.ts";
-
-// What is armed, in words, or null when no loop is.
-function armedLoop(root: string): string | null {
-  const read = readLoop(root);
-  if (read.state === "none") return null;
-  return read.state === "armed"
-    ? `a loop is armed in this project, ${describeLoop(read.loop)}`
-    : `the loop's record, ${LOOP_PATH}, is here and cannot be read (${read.why})`;
-}
+import { armedLoop, cannotRun, notOurs, rebuildRecord, recoverFirst } from "./shared.ts";
 
 function show(io: Io, removal: Removal): void {
   const width = Math.max(...removal.items.map((item) => item.path.length));
@@ -44,26 +35,12 @@ export function uninstall(args: string[], io: Io): number {
   }
   const root = found.root;
 
-  // Recover first: an interrupted run is undone before anything is planned on top of it. A dry run writes nothing, so
-  // it only says so, as `init --dry-run` does.
-  if (found.interrupted && dryRun) {
-    io.out(
-      `Note: an earlier "${found.interrupted.command}" was interrupted here. The next doggo-stack command that writes ` +
-        "will first put the project back as it was. This preview shows the project as it is now.",
-    );
-  } else if (found.interrupted) {
-    reportRecovery(
-      io,
-      withProject(root, "uninstall", (recovered) => recovered),
-    );
-    found = detect(io.cwd, adapters, io.nodeVersion);
-  }
+  found = recoverFirst(io, "uninstall", found, dryRun);
   if (found.install.state === "newer" || found.install.state === "unreadable") {
     io.err(`${named("uninstall")}: ${found.install.why}`);
     return EXIT.failed;
   }
 
-  // An armed loop is a run in progress, and its record is what keeps it inside its limits (S-017, AC-6).
   const armed = armedLoop(root);
   if (armed) {
     io.err(

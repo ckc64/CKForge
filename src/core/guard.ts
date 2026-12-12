@@ -394,12 +394,12 @@ function runtimeHits(args: string[], context: GuardContext): Hit[] {
       },
     ];
   }
-  if ((plain[0] === "init" || plain[0] === "uninstall") && !args.includes("--dry-run"))
+  if (["init", "update", "uninstall"].includes(plain[0] ?? "") && !args.includes("--dry-run"))
     return [
       {
         kind: "rule",
         id: "agent-settings",
-        subject: `\`${cli(plain[0])}\` changes the agent's settings, so it`,
+        subject: `\`${cli(plain[0] as string)}\` changes the agent's settings, so it`,
       },
     ];
   return [];

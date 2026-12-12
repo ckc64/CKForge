@@ -4,22 +4,27 @@
 import { existsSync, lstatSync, readdirSync } from "node:fs";
 import { join } from "node:path";
 import type { TaggedOp } from "./adapter.ts";
+import { UPDATE_DIR, updateCopies } from "./evidence.ts";
 import { type FileChange, readProjectFile, type Transaction, UnsafePathError } from "./fsx.ts";
 import { hashContent } from "./hash.ts";
 import {
   type Entry,
   fileEntry,
   type Manifest,
+  type MergedPart,
   type MergedPartInput,
   mergedEntry,
   newManifest,
   serializeManifest,
 } from "./manifest.ts";
 import { merge, selfMarked, unmerge } from "./merge.ts";
+import { version } from "./version.ts";
 
 export type Action =
   // The file is not there and will be written.
   | "create"
+  // DOGGO Stack's own earlier copy, which the person has not changed, gives way to this version's.
+  | "replace"
   // The user's file gains one entry.
   | "merge"
   // Already there with DOGGO Stack's content, and not yet on record. It is recorded and not rewritten.
@@ -43,6 +48,8 @@ export interface PlanItem {
   part?: string;
   // True for an entry found in place as the user's own, which is fine as it is.
   theirs?: true;
+  // In an update, for a file the person changed: where this version's copy is put, for them to compare.
+  copy?: string;
 }
 
 export interface Plan {
@@ -52,6 +59,8 @@ export interface Plan {
   // The record of the install as it will be once `tx` is applied.
   manifest: Manifest;
   collisions: PlanItem[];
+  // In an update: what an earlier one left in the local folder to compare, and this one takes out or writes over.
+  stale: string[];
   // False when the files and the record are already as wanted.
   changes: boolean;
 }
@@ -103,17 +112,19 @@ function holdsOnlyOurs(text: string | null, parts: MergedPartInput[]): boolean {
   return rest === null;
 }
 
-// `mode` "rebuild" works out the record of an install that is already there, and plans no change (TD-39, item 5).
-export function planInstall(
-  root: string,
-  ops: TaggedOp[],
-  current: Manifest | null,
-  mode: "install" | "rebuild" = "install",
-): Plan {
-  const install = mode === "install";
+// "rebuild" works out the record of an install that is already there, and plans no change (TD-39, item 5). "update"
+// brings an install to this version (S-049). It differs from an install in three ways: a seeded file that was deleted
+// is not made again, the copy of a file the person changed is put in the local folder, and the record of such a file
+// is this version's, so that the file is DOGGO Stack's again once the person takes the copy.
+export type PlanMode = "install" | "rebuild" | "update";
+
+export function planInstall(root: string, ops: TaggedOp[], current: Manifest | null, mode: PlanMode = "install"): Plan {
+  const install = mode !== "rebuild";
+  const update = mode === "update";
   const recorded = new Map((current?.entries ?? []).map((entry) => [keyOf(entry.adapter, entry.path), entry]));
   const items: PlanItem[] = [];
   const writes: FileChange[] = [];
+  const copies = new Map<string, string | Uint8Array>();
   const entries = new Map<string, Entry>();
   const dirs = new Set(current?.dirs ?? []);
 
@@ -158,10 +169,25 @@ export function planInstall(
     const before = recorded.get(key);
 
     if (op.kind === "file") {
-      const item = (action: Action, note: string) =>
-        items.push({ action, path: op.path, class: op.class, adapter: op.adapter, note });
+      const item = (action: Action, note: string, copy?: string) =>
+        items.push({
+          action,
+          path: op.path,
+          class: op.class,
+          adapter: op.adapter,
+          note,
+          ...(copy === undefined ? {} : { copy }),
+        });
       const record = before && before.class !== "merged" ? before : undefined;
       const fresh = fileEntry(op.path, op.class, op.adapter, op.content);
+      // In an update, what the person has in the place of a managed file stays, and this version's copy goes into the
+      // local folder. The file is on record as this version has it.
+      const offer = (note: string) => {
+        const copy = `${UPDATE_DIR}/${op.path}`;
+        copies.set(copy, op.content);
+        entries.set(key, fresh);
+        item("skip", note, copy);
+      };
       const write = () => {
         writes.push({ path: op.path, content: op.content, ...(op.mode === undefined ? {} : { mode: op.mode }) });
         noteDirs(op.path, false);
@@ -174,13 +200,20 @@ export function planInstall(
         disk = readProjectFile(root, op.path);
       } catch (error) {
         if (!(error instanceof UnsafePathError)) throw error;
+        if (record && update && op.class === "managed") {
+          offer(`${error.why}; not touched`);
+          continue;
+        }
         if (record) entries.set(key, record);
         item(record ? "skip" : "collision", `${error.why}; not touched`);
         continue;
       }
 
       if (!disk) {
-        if (install) {
+        if (update && record && op.class === "seeded") {
+          entries.set(key, record);
+          item("keep", "you deleted it; it is not made again");
+        } else if (install) {
           write();
           item("create", op.note);
         } else item("absent", "not there");
@@ -188,7 +221,7 @@ export function planInstall(
       }
       const onDisk = hashContent(disk.content);
       if (onDisk === fresh.hash) {
-        entries.set(key, record ?? fresh);
+        entries.set(key, update && op.class === "managed" ? fresh : (record ?? fresh));
         owned.add(op.path);
         if (!record) noteDirs(op.path, true);
         item(record ? "keep" : "adopt", record ? "already in place" : "already here with DOGGO Stack's content");
@@ -201,13 +234,15 @@ export function planInstall(
       } else if (record && onDisk === record.hash) {
         if (install) {
           write();
-          item("create", "replaces DOGGO Stack's own earlier copy, which you had not changed");
+          const versions = current && current.runtime !== version() ? `, ${current.runtime} to ${version()}` : "";
+          item("replace", `DOGGO Stack's own earlier copy, which you had not changed${versions}`);
         } else {
           entries.set(key, record);
           owned.add(op.path);
           item("keep", "already in place");
         }
-      } else if (record) {
+      } else if (record && update) offer("you changed this file; it is kept as yours");
+      else if (record) {
         entries.set(key, record);
         item("skip", "you changed this file; it is kept as yours");
       } else if (install) item("collision", "a file of yours is already at this path");
@@ -277,16 +312,32 @@ export function planInstall(
   }
 
   for (const [key, draft] of drafts) {
-    if (draft.parts.length === 0) continue;
     const target = targets.get(draft.path);
     const before = recorded.get(key);
+    // An entry on record that this plan does not have stays on record, in its place, while it is still in the file: a
+    // rule the policy has dropped, or every rule when the config cannot be read (TD-50 item 37). One that the person
+    // took out of the file too is nobody's any more.
+    const there = (part: MergedPart) =>
+      target === undefined ||
+      target.unsafe !== null ||
+      (target.original !== null &&
+        unmerge(target.original, part.op, { created: false, recorded: part }).status !== "missing");
+    const planned = new Set(
+      ops.flatMap((op) => (op.kind === "merge" && keyOf(op.adapter, op.path) === key ? [op.id] : [])),
+    );
+    const was = before?.class === "merged" ? before.parts.filter((part) => planned.has(part.id) || there(part)) : [];
+    const parts: MergedPartInput[] = [
+      ...was.map((part) => draft.parts.find((item) => item.id === part.id) ?? part),
+      ...draft.parts.filter((item) => !was.some((part) => part.id === item.id)),
+    ];
+    if (parts.length === 0) continue;
     let created = false;
     if (before?.class === "merged") created = before.created;
     else if (target?.original === null) created = true;
     else if (draft.adopted && !draft.added) created = holdsOnlyOurs(target?.text ?? null, draft.parts);
     if (created) owned.add(draft.path);
     if (draft.adopted) noteDirs(draft.path, true);
-    entries.set(key, mergedEntry(draft.path, draft.adapter, created, draft.parts));
+    entries.set(key, mergedEntry(draft.path, draft.adapter, created, parts));
   }
   for (const [path, target] of targets) {
     if (target.unsafe || target.text === null || target.text === target.original) continue;
@@ -318,13 +369,26 @@ export function planInstall(
   const planned = new Set(ops.map((op) => keyOf(op.adapter, op.path)));
   for (const [key, entry] of recorded) if (!planned.has(key)) entries.set(key, entry);
 
+  // The local folder holds the last update's copies and no earlier one's. A copy that is there already is not written
+  // again, and to clear it is no reason for an update: an install with nothing else to do is as it should be.
+  const earlier = update ? updateCopies(root) : { files: [], folders: [] };
+  const removes = earlier.files.filter((path) => !copies.has(path));
+  const stale = [...removes];
+  for (const [path, content] of copies) {
+    const disk = readProjectFile(root, path);
+    if (disk?.content.equals(Buffer.from(content))) continue;
+    writes.push({ path, content });
+    if (disk) stale.push(path);
+  }
+
   const manifest = newManifest([...entries.values()], [...dirs]);
   const sameRecord = current !== null && serializeManifest(current) === serializeManifest(manifest);
   return {
     items,
-    tx: { writes },
+    tx: removes.length > 0 ? { writes, removes, pruneDirs: earlier.folders } : { writes },
     manifest,
     collisions: items.filter((entry) => entry.action === "collision"),
+    stale,
     changes: writes.length > 0 || !sameRecord,
   };
 }

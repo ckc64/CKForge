@@ -18,6 +18,8 @@ import { type Story, specHash } from "./story.ts";
 
 export const LOCAL_DIR = ".doggo-stack/local";
 export const EVIDENCE_DIR = `${LOCAL_DIR}/evidence`;
+// Where `update` puts the new version's copy of each file the person has changed, at the file's own path (S-049).
+export const UPDATE_DIR = `${LOCAL_DIR}/update`;
 export const CHECKPOINTS_DIR = `${LOCAL_DIR}/checkpoints`;
 const RECORD_SCHEMA = 1;
 // The folder of evidence that is about the project as a whole, such as the baseline, and not about one story.
@@ -371,5 +373,25 @@ export function localRecords(root: string): { files: string[]; folders: string[]
     }
     folders.push(EVIDENCE_DIR);
   }
+  const copies = updateCopies(root);
+  files.push(...copies.files);
+  folders.push(...copies.folders);
   return { files: files.sort(), folders };
+}
+
+// The copies the last update left, and their folders, children first. Only `update` writes there.
+export function updateCopies(root: string): { files: string[]; folders: string[] } {
+  const files: string[] = [];
+  const folders: string[] = [];
+  const walk = (folder: string) => {
+    const entries = folderNames(root, folder);
+    if (!entries) return;
+    for (const entry of entries) {
+      if (entry.folder) walk(`${folder}/${entry.name}`);
+      else if (entry.file) files.push(`${folder}/${entry.name}`);
+    }
+    folders.push(folder);
+  };
+  walk(UPDATE_DIR);
+  return { files, folders };
 }
