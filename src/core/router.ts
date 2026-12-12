@@ -16,7 +16,8 @@
 //   6. When none is eligible, the router names what a person must do, or that the goal waits on something else.
 import { gatesHash, readApprovals } from "./approvals.ts";
 import { CONFIG_PATH } from "./bundle.ts";
-import { type DoneInput, judgeDone, STEPS, type Step } from "./closing.ts";
+import { type DoneInput, judgeDone, reviewCommand, STEPS, type Step, verifyCommand } from "./closing.ts";
+import { cli } from "./command.ts";
 import { checkCommit } from "./commit.ts";
 import { type RunMode, readConfig } from "./config.ts";
 import { readDoneInput } from "./done-input.ts";
@@ -31,7 +32,7 @@ import {
   LOOP_PATH,
   type LoopGoal,
   limitReached,
-  PAUSE_COMMAND,
+  pauseCommand,
   readLoop,
 } from "./loop.ts";
 import { type ApprovalCheck, checkApproval, type Story, staleWhy } from "./story.ts";
@@ -279,7 +280,7 @@ export function route(state: RouterState, goal: Goal, mode: RunMode): Action {
     action = {
       ...action,
       do: "Disarm the loop, report that the goal is met, and end the run.",
-      command: PAUSE_COMMAND,
+      command: pauseCommand(),
     };
   if (mode !== "unattended" || action.who !== "person" || action.action === "wait") return action;
   return {
@@ -298,7 +299,7 @@ function decide(state: RouterState, goal: Goal): Action {
       null,
       `An earlier doggo-stack command, ${state.interrupted}, was interrupted, so what is on disk may be half written.`,
       "Put it right before anything else.",
-      "doggo-stack doctor --repair",
+      cli("doctor --repair"),
     );
   const loop = state.loop;
   if (loop.state === "unreadable")
@@ -307,7 +308,7 @@ function decide(state: RouterState, goal: Goal): Action {
       null,
       `The loop's record, ${LOOP_PATH}, cannot be read (${loop.why}), so the limits of its run cannot be counted.`,
       "A person looks at what the run did, then removes the record, which disarms the loop.",
-      PAUSE_COMMAND,
+      pauseCommand(),
     );
   if (loop.state === "armed" && state.commit) {
     const { story, title, failed } = state.commit;
@@ -317,7 +318,7 @@ function decide(state: RouterState, goal: Goal): Action {
         story,
         `${sentence(failed.reason)}.`,
         `End the run: disarm the loop, which blocks ${story} for a person, and report it. ${failed.todo}`,
-        PAUSE_COMMAND,
+        pauseCommand(),
       );
     if (state.unguarded)
       return make(
@@ -325,7 +326,7 @@ function decide(state: RouterState, goal: Goal): Action {
         story,
         `The unattended run relies on DOGGO Stack's hooks, and they are not all in place. ${state.unguarded}`,
         `End the run without committing: disarm the loop, and report that ${story} is Done and its work is not committed, and what is not in place.`,
-        PAUSE_COMMAND,
+        pauseCommand(),
       );
     return make(
       "commit",
@@ -344,14 +345,14 @@ function decide(state: RouterState, goal: Goal): Action {
         loop.story,
         loop.stopped.reason,
         "End the run: disarm the loop, and report that a person commits the story's work.",
-        PAUSE_COMMAND,
+        pauseCommand(),
       );
     return make(
       "stop",
       loop.story,
       `The loop's run has reached a limit. ${loop.stopped.reason}`,
       "End the run: disarm the loop, and report why it stopped and what is left to do.",
-      PAUSE_COMMAND,
+      pauseCommand(),
     );
   }
   if (loop.state === "armed" && loop.mode === "unattended" && state.unguarded)
@@ -360,7 +361,7 @@ function decide(state: RouterState, goal: Goal): Action {
       loop.story,
       `The unattended run relies on DOGGO Stack's hooks, and they are not all in place. ${state.unguarded}`,
       "End the run: disarm the loop, and report what is not in place and what puts it right.",
-      PAUSE_COMMAND,
+      pauseCommand(),
     );
   if (state.broken)
     return make(
@@ -405,7 +406,7 @@ function gatesNeed(state: RouterState): Action | null {
       null,
       `The gates in ${CONFIG_PATH} are not the ones a person approved, and stories are approved and closed against approved gates only.`,
       "A person reads how they differ from the approved ones, and approves them in a terminal.",
-      "doggo-stack gate approve",
+      cli("gate approve"),
     );
   return null;
 }
@@ -418,7 +419,7 @@ function unblock(entry: StoryState): Action {
     id,
     `${id} is blocked: ${blocker.reason}`,
     `${blocker.do} Then a person unblocks it in a terminal.`,
-    `doggo-stack story unblock ${id}`,
+    cli(`story unblock ${id}`),
   );
 }
 
@@ -436,7 +437,7 @@ function approve(entry: StoryState): Action {
     id,
     reason,
     "A person reads its criteria and approves them in a terminal.",
-    `doggo-stack story approve ${id}`,
+    cli(`story approve ${id}`),
   );
 }
 
@@ -463,10 +464,10 @@ function routeStarted(state: RouterState, entry: StoryState, done: DoneInput): A
       id,
       `Every criterion of ${id} has its evidence on the current code.`,
       "Close it. Done is written with its record.",
-      `doggo-stack story done ${id}`,
+      cli(`story done ${id}`),
     );
   const reason = (first(step) as { text: string }).text;
-  const gate = "doggo-stack gate";
+  const gate = cli("gate");
   switch (step) {
     case "red":
       return make(
@@ -474,7 +475,7 @@ function routeStarted(state: RouterState, entry: StoryState, done: DoneInput): A
         id,
         reason,
         `Write ${id}'s tests for its test criteria, if they are not written yet, and run them before its code is written. They must fail.`,
-        "doggo-stack gate --red",
+        cli("gate --red"),
       );
     case "gate-unapproved":
       return gatesNeed({ ...state, gates: { ...state.gates, approved: false } }) as Action;
@@ -501,15 +502,12 @@ function routeStarted(state: RouterState, entry: StoryState, done: DoneInput): A
         gate,
       );
     case "verify": {
-      const pairs = entry.story.criteria
-        .filter((criterion) => criterion.kind === "test")
-        .map((criterion) => `${criterion.id}:<test file>`);
       return make(
         "verify",
         id,
         reason,
         "Name the test file that shows each test criterion.",
-        `doggo-stack story verify ${id} ${pairs.join(" ")}`,
+        verifyCommand(entry.story),
       );
     }
     case "review":
@@ -518,7 +516,7 @@ function routeStarted(state: RouterState, entry: StoryState, done: DoneInput): A
         id,
         reason,
         `Review the current code against ${id}'s criteria, with fresh eyes, and record what the review found with ` +
-          `"doggo-stack story review ${id}": --finding "<severity>: <what>" for each finding, or --clean for none.`,
+          `${reviewCommand(id)}.`,
       );
     case "signoff":
       return make(
@@ -526,7 +524,7 @@ function routeStarted(state: RouterState, entry: StoryState, done: DoneInput): A
         id,
         reason,
         "A person checks each manual criterion, and any changes listed, and signs off in a terminal.",
-        `doggo-stack story signoff ${id}`,
+        cli(`story signoff ${id}`),
       );
   }
 }
@@ -539,7 +537,7 @@ function byOrder(a: StoryState, b: StoryState): number {
 }
 
 // How a story is drafted, by a person or by the agent's planning skill (S-023). The title is the reader's to fill in.
-const PLAN_COMMAND = 'doggo-stack story new "<title>"';
+const planCommand = (): string => cli('story new "<title>"');
 
 // With nothing started: the next story to start, or what stands in the way.
 function routeNext(state: RouterState, byId: Map<string, StoryState>, goal: Goal): Action {
@@ -549,7 +547,7 @@ function routeNext(state: RouterState, byId: Map<string, StoryState>, goal: Goal
       null,
       "There are no stories yet.",
       "Draft stories, each with criteria that can be checked, from the idea or the requirements. They start in Draft, for a person to approve.",
-      PLAN_COMMAND,
+      planCommand(),
     );
   const scope = state.stories.filter((entry) => inGoal(entry.story, goal));
   if (goal.kind === "feature" && scope.length === 0)
@@ -558,7 +556,7 @@ function routeNext(state: RouterState, byId: Map<string, StoryState>, goal: Goal
       null,
       `No story has the feature ${goal.feature}.`,
       `Draft its stories, with "feature: ${goal.feature}" in each. They start in Draft, for a person to approve.`,
-      PLAN_COMMAND,
+      planCommand(),
     );
   const isDone = (id: string) => byId.get(id)?.story.status === "Done";
   const remaining = scope.filter((entry) => entry.story.status !== "Done").sort(byOrder);
@@ -569,7 +567,7 @@ function routeNext(state: RouterState, byId: Map<string, StoryState>, goal: Goal
         null,
         "Every story is Done.",
         "Draft the next stories, if there is more to build.",
-        PLAN_COMMAND,
+        planCommand(),
       );
     const met = goal.kind === "story" ? `${goal.story} is Done` : `Every story of the feature ${goal.feature} is Done`;
     return make("finished", null, `${met}, which was the goal.`, "Report that the goal is met, and end the run.");
@@ -589,7 +587,7 @@ function routeNext(state: RouterState, byId: Map<string, StoryState>, goal: Goal
       id,
       `${id} is approved, every story it comes after is Done, and it comes first by priority, then by id.`,
       "Start it. The start records the content it starts from.",
-      `doggo-stack story start ${id}`,
+      cli(`story start ${id}`),
     );
   }
   const next = remaining.find(ready);

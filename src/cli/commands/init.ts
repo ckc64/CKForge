@@ -1,7 +1,9 @@
 // `doggo-stack init`: detect, plan, show, confirm, apply (S-005, S-006). It also proposes the gates and the workspace,
 // and confirming the plan in a terminal approves the gates it showed (S-011, TD-46 item 2).
+
 import { APPROVALS_PATH, approvalsText, gatesHash } from "../../core/approvals.ts";
 import { today } from "../../core/clock.ts";
+import { cli, named, npx } from "../../core/command.ts";
 import { propose } from "../../core/config.ts";
 import { detect } from "../../core/detect.ts";
 import { type FileChange, withProject } from "../../core/fsx.ts";
@@ -49,19 +51,19 @@ export function init(args: string[], io: Io): number {
   // Installed beside an install made under the earlier name, every hook would run twice (TD-48).
   if (found.legacy) {
     io.err(
-      `doggo-stack init: ${LEGACY_FOUND}. Nothing was changed, because two installs would run every hook twice.\n` +
-        `${LEGACY_NEXT} Then run "doggo-stack init" again.`,
+      `${named("init")}: ${LEGACY_FOUND}. Nothing was changed, because two installs would run every hook twice.\n` +
+        `${LEGACY_NEXT} Then run "${cli("init")}" again.`,
     );
     return EXIT.failed;
   }
   if (found.install.state === "newer" || found.install.state === "unreadable") {
-    io.err(`doggo-stack init: ${found.install.why}`);
+    io.err(`${named("init")}: ${found.install.why}`);
     return EXIT.failed;
   }
   if (found.install.state === "older") {
     io.err(
-      `doggo-stack init: this project has DOGGO Stack ${found.install.version}, and this is ${version()}. Nothing was changed.\n` +
-        'Moving an install to a newer version is the job of "doggo-stack update".',
+      `${named("init")}: this project has DOGGO Stack ${found.install.version}, and this is ${version()}. Nothing was changed.\n` +
+        `Moving an install to a newer version is the job of "${npx("update", "latest")}".`,
     );
     return EXIT.failed;
   }
@@ -80,7 +82,7 @@ export function init(args: string[], io: Io): number {
   if (!plan.changes) {
     io.out(`DOGGO Stack ${version()} is already set up here. Nothing to do.`);
     if (approvable(gates) || gates.approval.state === "differs")
-      io.out('The gates are not approved as they stand. Run "doggo-stack gate approve" in a terminal to review them.');
+      io.out(`The gates are not approved as they stand. Run "${cli("gate approve")}" in a terminal to review them.`);
     return EXIT.ok;
   }
   showPlan(io, plan);
@@ -92,14 +94,14 @@ export function init(args: string[], io: Io): number {
   showGates(io, gates, how);
 
   if (plan.collisions.length > 0) {
-    for (const item of plan.collisions) io.err(`doggo-stack init: ${item.path} is in the way (${item.note}).`);
+    for (const item of plan.collisions) io.err(`${named("init")}: ${item.path} is in the way (${item.note}).`);
     io.err(
-      'DOGGO Stack never overwrites your files. Nothing was written. Move or rename what is in the way, then run "doggo-stack init" again.',
+      `DOGGO Stack never overwrites your files. Nothing was written. Move or rename what is in the way, then run "${cli("init")}" again.`,
     );
     return EXIT.failed;
   }
   if (dryRun) {
-    io.out('Dry run: nothing was written. Run "doggo-stack init" to apply this plan.');
+    io.out(`Dry run: nothing was written. Run "${cli("init")}" to apply this plan.`);
     return EXIT.ok;
   }
 
@@ -131,7 +133,7 @@ export function init(args: string[], io: Io): number {
   });
   if (written === null) {
     io.err(
-      'doggo-stack init: the project changed while the plan was on screen. Nothing was written. Run "doggo-stack init" again.',
+      `${named("init")}: the project changed while the plan was on screen. Nothing was written. Run "${cli("init")}" again.`,
     );
     return EXIT.failed;
   }
@@ -142,9 +144,9 @@ export function init(args: string[], io: Io): number {
   }
   if (approve) io.out("The gates are approved, so stories can be approved against them.");
   else if (approvable(gates))
-    io.out('The gates are not approved yet. Run "doggo-stack gate approve" in a terminal before you approve a story.');
+    io.out(`The gates are not approved yet. Run "${cli("gate approve")}" in a terminal before you approve a story.`);
   io.out(
-    'Commit these files so that everyone on the project gets the same setup. To take DOGGO Stack out again: "doggo-stack uninstall".',
+    `Commit these files so that everyone on the project gets the same setup. To take DOGGO Stack out again: "${cli("uninstall")}".`,
   );
   // From here a person works in the agent, through the skills (TD-48 item 3).
   io.out("Next, in Claude Code: type /doghouse to finish setting up, then /unleash to start work.");

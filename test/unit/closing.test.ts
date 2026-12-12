@@ -99,7 +99,9 @@ test("AC-1: a gate that ran no checks, or did not run a test file the story list
     problems((input) => {
       input.story.tests = [TEST, "test/other.test.js"];
     }),
-    ['The gate did not run test/other.test.js, which S-001 lists now. Run "doggo-stack gate".'],
+    [
+      'The gate did not run test/other.test.js, which S-001 lists now. Run "node .doggo-stack/bin/doggo-stack.mjs gate".',
+    ],
   );
 });
 
@@ -171,7 +173,7 @@ test("AC-3: the mapping holds for its criteria, whatever the code and gates did 
       input.verify = stale(input.verify, "spec");
     }),
     [
-      'AC-1 has no test named for it. Map each to one of S-001\'s tests with "doggo-stack story verify S-001 AC-1:<test file>".',
+      'AC-1 has no test named for it. Map each to one of S-001\'s tests with "node .doggo-stack/bin/doggo-stack.mjs story verify S-001 AC-1:<test file>".',
     ],
   );
 });
@@ -197,7 +199,7 @@ test("AC-4 and AC-5: a sign off and a confirmation hold only for the content the
     }),
     [
       "S-001 changed files that a person must see: test/greet.test.js (deleted). A sign off was given, and the code changed after it, so it no longer counts. " +
-        'A person confirms them in a terminal with "doggo-stack story signoff S-001".',
+        'A person confirms them in a terminal with "node .doggo-stack/bin/doggo-stack.mjs story signoff S-001".',
     ],
   );
   assert.deepEqual(
@@ -206,7 +208,7 @@ test("AC-4 and AC-5: a sign off and a confirmation hold only for the content the
     }),
     [
       "AC-2 is not signed off. A sign off was given, and the code changed after it, so it no longer counts. " +
-        'A person signs off in a terminal with "doggo-stack story signoff S-001".',
+        'A person signs off in a terminal with "node .doggo-stack/bin/doggo-stack.mjs story signoff S-001".',
     ],
   );
 });
@@ -223,7 +225,7 @@ test("AC-5: a confirmation of other changes than those found now does not count"
     }),
     [
       "S-001 changed files that a person must see: test/greet.test.js (deleted), package.json (changed). " +
-        'A person confirms them in a terminal with "doggo-stack story signoff S-001".',
+        'A person confirms them in a terminal with "node .doggo-stack/bin/doggo-stack.mjs story signoff S-001".',
     ],
   );
 });

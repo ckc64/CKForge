@@ -339,5 +339,5 @@ test("gate needs DOGGO Stack set up in the project", (t) => {
   const root = makeRepo("node-agent", t);
   const result = gateCli(root);
   assert.equal(result.status, 1);
-  assert.match(result.stderr, /DOGGO Stack is not set up in this project\. Run "doggo-stack init" first\./);
+  assert.match(result.stderr, /DOGGO Stack is not set up in this project\. Run "npx doggo-stack init" first\./);
 });

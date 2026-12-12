@@ -71,7 +71,10 @@ test("AC-1: with every step taken, Done is written", async (t) => {
 test("AC-1: the gate not run is refused, then allowed once it runs", async (t) => {
   const root = await startedProject(t);
   await takeSteps(root, ["gate"]);
-  const said = refused(root, /^The gate was not run for S-001\. Run "doggo-stack gate"\.$/);
+  const said = refused(
+    root,
+    /^The gate was not run for S-001\. Run "node \.doggo-stack\/bin\/doggo-stack\.mjs gate"\.$/,
+  );
   assert.equal(said.length, 1, said.join("\n"));
   steps.gate(root);
   allowed(root);
@@ -83,7 +86,10 @@ test("AC-1: a failed gate is refused, then allowed once it passes", async (t) =>
   // The code breaks, and the gate fails on it.
   writeFiles(root, { [CODE]: code(false) });
   assert.equal(runCli(root, ["gate"]).status, 1);
-  refused(root, /^The gate failed: story tests\. Fix the cause, then run "doggo-stack gate"\.$/);
+  refused(
+    root,
+    /^The gate failed: story tests\. Fix the cause, then run "node \.doggo-stack\/bin\/doggo-stack\.mjs gate"\.$/,
+  );
   // Fixed: the code is what the review and the sign off saw, and the gate passes on it.
   writeFiles(root, { [CODE]: code(true) });
   steps.gate(root);
@@ -96,7 +102,7 @@ test("AC-1: code changed after the gate is refused, then allowed once the gate r
   writeFiles(root, { [CODE]: `${code(true)}// tidied\n` });
   const said = refused(
     root,
-    /^The gate's result is out of date: the code changed after it ran\. Run "doggo-stack gate"\.$/,
+    /^The gate's result is out of date: the code changed after it ran\. Run "node \.doggo-stack\/bin\/doggo-stack\.mjs gate"\.$/,
   );
   // What a person and a reviewer saw is out of date as well.
   assert.ok(said.some((line) => /^The review is out of date: the code changed after it\./.test(line)));
@@ -129,8 +135,8 @@ test("AC-1: a criterion with no resolution is refused, then allowed once it has 
   await takeSteps(root, ["verify", "signoff"]);
   refused(
     root,
-    /^AC-1 has no test named for it\. Map each to one of S-001's tests with "doggo-stack story verify S-001 AC-1:<test file>"\.$/,
-    /^AC-2 is not signed off\. A person signs off in a terminal with "doggo-stack story signoff S-001"\.$/,
+    /^AC-1 has no test named for it\. Map each to one of S-001's tests with "node \.doggo-stack\/bin\/doggo-stack\.mjs story verify S-001 AC-1:<test file>"\.$/,
+    /^AC-2 is not signed off\. A person signs off in a terminal with "node \.doggo-stack\/bin\/doggo-stack\.mjs story signoff S-001"\.$/,
   );
   steps.verify(root);
   refused(root, /^AC-2 is not signed off\./);
@@ -225,7 +231,7 @@ test("AC-3: usage errors name the form a pair takes", async (t) => {
   for (const [args, message] of [
     [
       [],
-      /name a test for each test criterion, for example: doggo-stack story verify S-001 AC-1:test\/sign-in\.test\.ts/,
+      /name a test for each test criterion, for example: node \.doggo-stack\/bin\/doggo-stack\.mjs story verify S-001 AC-1:test\/sign-in\.test\.ts/,
     ],
     [["AC-1"], /"AC-1" is not a criterion and a test file, such as AC-1:test\/sign-in\.test\.ts\./],
     [["AC-1=a.js", "AC-1=b.js"], /AC-1 is given twice\./],
@@ -339,7 +345,10 @@ test("AC-1: a test file added to the story after the gate ran is refused, then a
       `tests: [${TEST_FILE}, test/sign-out.test.js]`,
     ),
   });
-  refused(root, /^The gate did not run test\/sign-out\.test\.js, which S-001 lists now\. Run "doggo-stack gate"\.$/);
+  refused(
+    root,
+    /^The gate did not run test\/sign-out\.test\.js, which S-001 lists now\. Run "node \.doggo-stack\/bin\/doggo-stack\.mjs gate"\.$/,
+  );
   steps.gate(root);
   allowed(root);
 });
@@ -378,7 +387,7 @@ test("AC-4: without a terminal, sign off is refused and nothing is recorded", as
   assert.equal(result.status, 1);
   assert.equal(
     result.stderr,
-    'doggo-stack story signoff: signing off a story needs a person at a terminal, and this is not one. Nothing was changed. Run "doggo-stack story signoff S-001" yourself, in a terminal.\n',
+    'doggo-stack story signoff: signing off a story needs a person at a terminal, and this is not one. Nothing was changed. Run "node .doggo-stack/bin/doggo-stack.mjs story signoff S-001" yourself, in a terminal.\n',
   );
   assert.equal(firstDifference(before, snapshot(root)), null);
 });
@@ -501,7 +510,7 @@ test("AC-6: no review, or a stale one, is refused", async (t) => {
   await takeSteps(root, ["review"]);
   refused(
     root,
-    /^No review of S-001 is recorded\. Record a review of the current code with "doggo-stack story review S-001"\.$/,
+    /^No review of S-001 is recorded\. Record a review of the current code with "node \.doggo-stack\/bin\/doggo-stack\.mjs story review S-001 <findings>", where <findings> is --finding "<severity>: <what>" for each one, or --clean for none\.$/,
   );
   steps.review(root);
   allowed(root);

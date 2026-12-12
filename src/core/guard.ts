@@ -4,9 +4,11 @@
 //
 // It is feedback, not enforcement (TD-02): the CLI checks every record itself. So the guard leans towards saying
 // nothing. A call it cannot read, a file it cannot work out and an error of its own all give no objection.
+
 import { spawnSync } from "node:child_process";
 import { readFileSync } from "node:fs";
 import { isAbsolute, relative, resolve, sep } from "node:path";
+import { cli } from "./command.ts";
 import { secretsAmong } from "./commit.ts";
 import { DEFAULT_SECRET_PATHS, type RunMode } from "./config.ts";
 import { uncommitted } from "./detect.ts";
@@ -90,7 +92,7 @@ function verdictOf(hit: Hit, context: GuardContext): Verdict | null {
     context.mode === "unattended"
       ? "this run is unattended, so nobody can approve it"
       : "the armed loop's record cannot be read, so it is not known that a person is there";
-  const block = `doggo-stack story block ${context.story ?? "<id>"} --reason "<why>" --do "<what a person should do>"`;
+  const block = cli(`story block ${context.story ?? "<id>"} --reason "<why>" --do "<what a person should do>"`);
   return {
     decision: "deny",
     reason: `${subject} needs a person's approval, and ${who}. Block the story with \`${block}\`.`,
@@ -242,25 +244,27 @@ function storyHits(path: string, before: string | null, changed: string): Hit[] 
   if (!now) return [];
   const was = before === null ? null : read(before);
   const id = now.id;
-  const cli =
+  const theirs =
     `A story's status, approval and record are written by the CLI: a person approves it with ` +
-    `\`doggo-stack story approve ${id}\` in their own terminal, and \`doggo-stack story done ${id}\` writes Done. ` +
+    `\`${cli(`story approve ${id}`)}\` in their own terminal, and \`${cli(`story done ${id}`)}\` writes Done. ` +
     "Leave those lines as they are.";
   if (!was) {
     if (before !== null) return [];
     const fresh = now.status === "Draft" && now.approval === null && (now.record ?? "").trim() === "";
-    return fresh ? [] : [{ kind: "deny", reason: `A new story starts in Draft, with no approval or record. ${cli}` }];
+    return fresh
+      ? []
+      : [{ kind: "deny", reason: `A new story starts in Draft, with no approval or record. ${theirs}` }];
   }
   if (was.status !== now.status || JSON.stringify(was.approval) !== JSON.stringify(now.approval))
-    return [{ kind: "deny", reason: cli }];
-  if ((was.record ?? "") !== (now.record ?? "")) return [{ kind: "deny", reason: cli }];
+    return [{ kind: "deny", reason: theirs }];
+  if ((was.record ?? "") !== (now.record ?? "")) return [{ kind: "deny", reason: theirs }];
   if (was.approval && specHash(was) !== specHash(now))
     return [
       {
         kind: "deny",
         reason:
           `${id}'s type and criteria are locked by its approval of ${was.approval.date}. Changing them is the ` +
-          `person's call: ask them. They edit the story, then approve it again with \`doggo-stack story approve ${id}\` ` +
+          `person's call: ask them. They edit the story, then approve it again with \`${cli(`story approve ${id}`)}\` ` +
           "in their own terminal.",
       },
     ];
@@ -331,9 +335,15 @@ function simpleHits(command: SimpleCommand, cwd: string | null, context: GuardCo
 }
 
 function commandHits(name: string, args: string[], context: GuardContext): Hit[] {
+  // DOGGO Stack's own rules come on top of the others, which its name in another program's arguments turns none of off.
+  return [
+    ...runtimeArgs([name, ...args]).flatMap((own) => runtimeHits(own, context)),
+    ...programHits(name, args, context),
+  ];
+}
+
+function programHits(name: string, args: string[], context: GuardContext): Hit[] {
   const rule = (id: RuleId, subject?: string): Hit[] => [{ kind: "rule", id, ...(subject ? { subject } : {}) }];
-  const runtime = runtimeArgs([name, ...args]);
-  if (runtime) return runtimeHits(runtime, context);
   const { short, long, plain } = flagsOf(args);
   const sub = plain[0] ?? "";
   switch (name) {
@@ -356,11 +366,15 @@ function commandHits(name: string, args: string[], context: GuardContext): Hit[]
   }
 }
 
-// The arguments of DOGGO Stack's own command: what follows `doggo-stack`, or the runtime's path, wherever it stands in
-// the command, so a program run in front of it, such as `script`, hides nothing.
-function runtimeArgs(words: string[]): string[] | null {
-  const at = words.findIndex((word) => programName(word) === "doggo-stack" || /(^|[/\\])doggo-stack\.mjs$/.test(word));
-  return at < 0 ? null : words.slice(at + 1);
+// The arguments of DOGGO Stack's own command: what follows `doggo-stack`, with or without a version as npx takes one,
+// or the runtime's path, wherever it stands in the command, so a program run in front of it, such as `script`, hides
+// nothing. It can stand there more than once, as in `npx -p doggo-stack@1.2.3 doggo-stack next`, so each is read.
+function runtimeArgs(words: string[]): string[][] {
+  return words.flatMap((word, at) =>
+    /^doggo-stack(@\S*)?$/.test(programName(word)) || /(^|[/\\])doggo-stack\.mjs$/.test(word)
+      ? [words.slice(at + 1)]
+      : [],
+  );
 }
 
 function runtimeHits(args: string[], context: GuardContext): Hit[] {
@@ -368,21 +382,24 @@ function runtimeHits(args: string[], context: GuardContext): Hit[] {
   const run = runHits(plain, args, context);
   if (run.length > 0) return run;
   const person = PERSON_COMMANDS.find(([group, sub]) => plain[0] === group && plain[1] === sub);
-  if (person)
+  if (person) {
+    // The command whole, so that it can be given to them as it is: a story's takes the story's id.
+    const id = person[0] === "story" ? [/^S-\d+$/.test(plain[2] ?? "") ? plain[2] : "<id>"] : [];
     return [
       {
         kind: "deny",
         reason:
-          `\`doggo-stack ${person.join(" ")}\` is a person's to run, in their own terminal. ` +
+          `\`${cli([...person, ...id].join(" "))}\` is a person's to run, in their own terminal. ` +
           "Give them the command, and wait for them.",
       },
     ];
+  }
   if ((plain[0] === "init" || plain[0] === "uninstall") && !args.includes("--dry-run"))
     return [
       {
         kind: "rule",
         id: "agent-settings",
-        subject: `\`doggo-stack ${plain[0]}\` changes the agent's settings, so it`,
+        subject: `\`${cli(plain[0])}\` changes the agent's settings, so it`,
       },
     ];
   return [];
@@ -396,9 +413,10 @@ export function armsLoop(call: ToolCall): boolean {
   if (call.kind !== "shell") return false;
   return simpleCommands(call.command).some((command) => {
     const { name, args } = unwrap(command.words);
-    const runtime = runtimeArgs([name, ...args]);
-    const plain = runtime?.filter((arg) => !arg.startsWith("-")) ?? [];
-    return plain[0] === "story" && plain[1] === "start" && (runtime ?? []).includes("--loop");
+    return runtimeArgs([name, ...args]).some((own) => {
+      const plain = own.filter((arg) => !arg.startsWith("-"));
+      return plain[0] === "story" && plain[1] === "start" && own.includes("--loop");
+    });
   });
 }
 
@@ -421,7 +439,7 @@ function runHits(plain: string[], args: string[], context: GuardContext): Hit[] 
       {
         kind: "deny",
         reason:
-          "In an unattended run the agent disarms the loop only when `doggo-stack next` says stop or finished, so " +
+          `In an unattended run the agent disarms the loop only when \`${cli("next")}\` says stop or finished, so ` +
           `that the limits the CLI counts are not reset. It says ${next} now: do that.`,
       },
     ];
@@ -521,7 +539,7 @@ function commitHits(sub: string, short: Set<string>, long: Set<string>, context:
     {
       kind: "deny",
       reason:
-        "In an unattended run the agent commits only a story's work, with the command `doggo-stack next` gives once " +
+        `In an unattended run the agent commits only a story's work, with the command \`${cli("next")}\` gives once ` +
         `the story is Done. ${why}`,
     },
   ];
@@ -541,14 +559,14 @@ function commitHits(sub: string, short: Set<string>, long: Set<string>, context:
   const secret = secretsAmong(uncommitted(context.root) ?? [], context.secrets ?? DEFAULT_SECRET_PATHS);
   if (secret.length > 0)
     return deny(
-      `The work holds ${secret.slice(0, 10).join(", ")}, which ${secret.length === 1 ? "matches" : "match"} paths.secrets, so it is not committed. \`doggo-stack next\` says stop: disarm the loop, which blocks the story for a person, and report it.`,
+      `The work holds ${secret.slice(0, 10).join(", ")}, which ${secret.length === 1 ? "matches" : "match"} paths.secrets, so it is not committed. \`${cli("next")}\` says stop: disarm the loop, which blocks the story for a person, and report it.`,
     );
   const next = context.run?.next() ?? null;
   if (next !== "commit")
     return deny(
       next === null
-        ? "What `doggo-stack next` says cannot be worked out now, so the commit waits."
-        : `\`doggo-stack next\` says ${next} now, not commit: do that.`,
+        ? `What \`${cli("next")}\` says cannot be worked out now, so the commit waits.`
+        : `\`${cli("next")}\` says ${next} now, not commit: do that.`,
     );
   return [];
 }

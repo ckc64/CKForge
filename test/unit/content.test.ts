@@ -497,3 +497,21 @@ test("S-044 AC-3: a guide that recommends the bypass mode, or names no cap, is c
   assert.match(start, BYPASS);
   assert.doesNotMatch(GUIDE.replace(/--max-budget-usd/g, ""), /headless run[^\n]*\n+```sh\n[^\n]*--max-budget-usd/);
 });
+
+// ---------------------------------------------------------------- S-047: commands in a form that runs
+
+const RUNS = "node .doggo-stack/bin/doggo-stack.mjs";
+
+test("S-047 AC-1: the constitution says what its short name stands for, as the CLI prints it, and the skills keep the short name", () => {
+  const constitution = content["rules/doggo-stack.md"] ?? "";
+  assert.ok(constitution.includes(`\`doggo-stack\` means \`${RUNS}\``), "the constitution does not define the name");
+  for (const [key, text] of Object.entries(content))
+    if (key.startsWith("skills/")) assert.ok(!text.includes(RUNS), `${key} writes the long form`);
+});
+
+test("S-047 AC-1: the guide says that the CLI prints commands that run, and what its own short name stands for", () => {
+  const line = GUIDE.split("\n").find((text) => text.includes(RUNS)) ?? "";
+  assert.match(line, /^- /);
+  assert.match(line, /DOGGO Stack prints[^.]*\bruns?\b/);
+  assert.match(line, /`doggo-stack` in this guide as short for that/);
+});

@@ -3,16 +3,18 @@
 // mode does not ask them: a person is there.
 //
 // The hooks an unattended run relies on are checked again at `next` and at `story done` while it is armed (S-035).
+
 import type { Adapter } from "../core/adapter.ts";
 import { gatesHash, readApprovals } from "../core/approvals.ts";
 import { CONFIG_PATH, RUNTIME_PATH } from "../core/bundle.ts";
 import { standing } from "../core/capabilities.ts";
+import { cli } from "../core/command.ts";
 import { ConfigError, readConfig } from "../core/config.ts";
 import { installState, uncommitted } from "../core/detect.ts";
 import { commitBranchProblem, gitBranches } from "../core/guard.ts";
 import { checkInstall } from "../core/health.ts";
 import { readLedger } from "../core/ledger.ts";
-import { describeLoop, LOOP_PATH, PAUSE_COMMAND, readLoop } from "../core/loop.ts";
+import { describeLoop, LOOP_PATH, pauseCommand, readLoop } from "../core/loop.ts";
 import { MANIFEST_PATH, readManifest } from "../core/manifest.ts";
 import { type RouterState, readRouterState } from "../core/router.ts";
 import { adapters, agentSettings } from "./adapters.ts";
@@ -82,9 +84,7 @@ export function agentReady(): Refusal[] {
               : `${capability.name}, from ${capability.since}`,
           )
           .join("; "),
-      todo: needed
-        ? `Update ${adapter.name} to ${needed} or later.`
-        : `Check ${adapter.name} with "doggo-stack doctor".`,
+      todo: needed ? `Update ${adapter.name} to ${needed} or later.` : `Check ${adapter.name} with "${cli("doctor")}".`,
     });
   }
   return refusals;
@@ -96,7 +96,7 @@ export function agentReady(): Refusal[] {
 export function hookProblems(root: string): Refusal[] {
   const install = installState(root);
   if (install.state === "none")
-    return [{ reason: "DOGGO Stack is not installed here, so none of its hooks are", todo: 'Run "doggo-stack init".' }];
+    return [{ reason: "DOGGO Stack is not installed here, so none of its hooks are", todo: `Run "${cli("init")}".` }];
   if (install.state === "newer")
     return [{ reason: install.why.replace(/\.$/, ""), todo: "Use that newer DOGGO Stack here." }];
   const manifest = install.state === "unreadable" ? null : readManifest(root);
@@ -104,7 +104,7 @@ export function hookProblems(root: string): Refusal[] {
     return [
       {
         reason: `the manifest at ${MANIFEST_PATH} cannot be read, so DOGGO Stack's hooks cannot be checked`,
-        todo: 'Run "doggo-stack doctor --repair". It rebuilds the manifest.',
+        todo: `Run "${cli("doctor --repair")}". It rebuilds the manifest.`,
       },
     ];
   const settings = new Set(agentSettings);
@@ -155,12 +155,12 @@ export function loopFree(root: string): Refusal | null {
   if (read.state === "armed")
     return {
       reason: `a loop is armed already in this working tree, ${describeLoop(read.loop)}`,
-      todo: `One loop runs at a time. Disarm it with "${PAUSE_COMMAND}" first.`,
+      todo: `One loop runs at a time. Disarm it with "${pauseCommand()}" first.`,
     };
   if (read.state === "unreadable")
     return {
       reason: `the loop's record, ${LOOP_PATH}, is here and cannot be read (${read.why})`,
-      todo: `Remove it with "${PAUSE_COMMAND}" first.`,
+      todo: `Remove it with "${pauseCommand()}" first.`,
     };
   return null;
 }
@@ -180,12 +180,12 @@ export function approvalsCurrent(root: string): Refusal[] {
   if (gates.length === 0)
     refusals.push({
       reason: `there are no gates in ${CONFIG_PATH}, so nothing can check a story's code`,
-      todo: 'Add the project\'s checks to "gates" in it, and approve them in a terminal with "doggo-stack gate approve".',
+      todo: `Add the project's checks to "gates" in it, and approve them in a terminal with "${cli("gate approve")}".`,
     });
   else if (readApprovals(root).gates?.hash !== hash)
     refusals.push({
       reason: `the gates in ${CONFIG_PATH} are not the ones a person approved`,
-      todo: 'Approve them in a terminal with "doggo-stack gate approve".',
+      todo: `Approve them in a terminal with "${cli("gate approve")}".`,
     });
   for (const file of readLedger(root).stories) {
     if (file.story.status !== "Approved") continue;
@@ -255,7 +255,7 @@ export function hookWarning(problems: Refusal[]): string[] {
   return [
     "Warning: DOGGO Stack's hooks are not all in place, so this run is not guarded as it should be:",
     ...problems.map((problem) => `  - ${refusalText([problem])}`),
-    'Run "doggo-stack doctor" to see the install as a whole. An unattended run would refuse to start or go on.',
+    `Run "${cli("doctor")}" to see the install as a whole. An unattended run would refuse to start or go on.`,
   ];
 }
 

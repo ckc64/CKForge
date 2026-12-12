@@ -1,7 +1,9 @@
 // How a plan is printed. One line per path: what happens, where, whose it is, and why. Then the gates and the
 // workspace that will be in force.
+
 import { ApprovalsError, gatesHash, readApprovals } from "../core/approvals.ts";
 import { CONFIG_PATH } from "../core/bundle.ts";
+import { cli } from "../core/command.ts";
 import { ConfigError, type Gate, type Proposal, parseConfig } from "../core/config.ts";
 import { readProjectFile, UnsafePathError } from "../core/fsx.ts";
 import type { LinterNote } from "../core/linters.ts";
@@ -140,13 +142,13 @@ function approvalLine(view: GateView, route: ApprovalRoute): string {
   const { state, date, why } = view.approval;
   if (state === "same") return `Approved on ${date}.`;
   if (state === "differs")
-    return `They differ from the gates approved on ${date}. Run "doggo-stack gate approve" in a terminal to see how, and to approve them.`;
+    return `They differ from the gates approved on ${date}. Run "${cli("gate approve")}" in a terminal to see how, and to approve them.`;
   if (state === "unreadable") return why ?? "";
   if (route === "yes")
-    return 'With --yes they are written but not approved, because approving needs a person at a terminal. Run "doggo-stack gate approve" there.';
+    return `With --yes they are written but not approved, because approving needs a person at a terminal. Run "${cli("gate approve")}" there.`;
   if (route === "no-terminal")
-    return 'This is not a terminal, so they are written but not approved. Run "doggo-stack gate approve" in a terminal.';
-  return `Confirming this plan approves them. To change them later, edit ${CONFIG_PATH}, then run "doggo-stack gate approve" in a terminal.`;
+    return `This is not a terminal, so they are written but not approved. Run "${cli("gate approve")}" in a terminal.`;
+  return `Confirming this plan approves them. To change them later, edit ${CONFIG_PATH}, then run "${cli("gate approve")}" in a terminal.`;
 }
 
 export function showGates(io: Io, view: GateView, route: ApprovalRoute): void {
@@ -154,7 +156,7 @@ export function showGates(io: Io, view: GateView, route: ApprovalRoute): void {
   if (view.gates === null) io.out(`  Gates: ${view.problem}`);
   else if (view.gates.length === 0) {
     io.out(`  Gates${own}: none.${view.note ? ` ${view.note}` : ""}`);
-    io.out(`  To add one, put it under "gates" in ${CONFIG_PATH}, then run "doggo-stack gate approve" in a terminal.`);
+    io.out(`  To add one, put it under "gates" in ${CONFIG_PATH}, then run "${cli("gate approve")}" in a terminal.`);
   } else {
     io.out(`  Gates${own}, the checks every story must pass, in the order they run:`);
     for (const line of gateLines(view.gates)) io.out(`    ${line}`);

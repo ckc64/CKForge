@@ -3,9 +3,11 @@
 // starts from (S-014), and with --loop arms a loop on it (S-017). `block` records why a story cannot go on, and
 // `unblock`, in a terminal, clears it.
 // `verify`, `signoff`, `review` and `done` close a story (S-015), in story-close.ts.
+
 import { gatesHash, readApprovals } from "../../core/approvals.ts";
 import { CONFIG_PATH } from "../../core/bundle.ts";
 import { today } from "../../core/clock.ts";
+import { cli, named } from "../../core/command.ts";
 import { type Gate, type RunMode, readConfig } from "../../core/config.ts";
 import { blockerTextProblem, checkpointChange } from "../../core/evidence.ts";
 import { takeFingerprint } from "../../core/fingerprint.ts";
@@ -26,7 +28,7 @@ import {
   type Loop,
   type LoopGoal,
   loopChange,
-  PAUSE_COMMAND,
+  pauseCommand,
   startIn,
 } from "../../core/loop.ts";
 import { REFUSED_PATH, RUN_PATH } from "../../core/run.ts";
@@ -67,14 +69,14 @@ const subcommands: Record<string, Subcommand> = {
 export function story(args: string[], io: Io): number {
   const [name, ...rest] = args;
   const names = Object.keys(subcommands).join(", ");
-  if (name === undefined) throw new UsageError(`doggo-stack story: say what to do. It takes: ${names}.`);
+  if (name === undefined) throw new UsageError(`${named("story")}: say what to do. It takes: ${names}.`);
   const run = Object.hasOwn(subcommands, name) ? subcommands[name] : undefined;
-  if (!run) throw new UsageError(`doggo-stack story: unknown subcommand "${name}". It takes: ${names}.`);
+  if (!run) throw new UsageError(`${named("story")}: unknown subcommand "${name}". It takes: ${names}.`);
   try {
     return run(rest, io);
   } catch (error) {
     if (!isExpected(error)) throw error;
-    io.err(`doggo-stack story ${name}: ${error.message}`);
+    io.err(`${named(`story ${name}`)}: ${error.message}`);
     return EXIT.failed;
   }
 }
@@ -88,15 +90,15 @@ function readTitle(args: string[]): string {
   for (const arg of args) {
     if (options && arg === "--") options = false;
     else if (options && arg.startsWith("-") && arg !== "-")
-      throw new UsageError(`doggo-stack story new: unknown option "${arg}". It takes none.`);
+      throw new UsageError(`${named("story new")}: unknown option "${arg}". It takes none.`);
     else words.push(arg);
   }
   const title = words.join(" ").trim();
   if (title === "")
     throw new UsageError(
-      'doggo-stack story new: give the story a title, for example: doggo-stack story new "Sign in with email"',
+      `${named("story new")}: give the story a title, for example: ${cli('story new "Sign in with email"')}`,
     );
-  if (/[\r\n]/.test(title)) throw new UsageError("doggo-stack story new: the title must be one line.");
+  if (/[\r\n]/.test(title)) throw new UsageError(`${named("story new")}: the title must be one line.`);
   return title;
 }
 
@@ -118,7 +120,7 @@ function storyNew(args: string[], io: Io): number {
     applyTransaction(root, "story new", { writes: [{ path, content, expect: null }] });
     io.out(`Created ${path}, story ${id}, in Draft.`);
     io.out(
-      `Next: write the story and its acceptance criteria, then approve it in a terminal with "doggo-stack story approve ${id}".`,
+      `Next: write the story and its acceptance criteria, then approve it in a terminal with "${cli(`story approve ${id}`)}".`,
     );
     return EXIT.ok;
   });
@@ -132,13 +134,13 @@ function approvedGates(root: string, gates: Gate[], hash: string): { date: strin
   if (gates.length === 0)
     throw new LedgerError(
       `there are no gates in ${CONFIG_PATH}, and a story is approved against the project's checks. ` +
-        'Add them under "gates", then approve them in a terminal with "doggo-stack gate approve".',
+        `Add them under "gates", then approve them in a terminal with "${cli("gate approve")}".`,
     );
   const approved = readApprovals(root).gates;
   if (approved?.hash !== hash)
     throw new LedgerError(
       `${approved ? `the gates in ${CONFIG_PATH} differ from the ones approved on ${approved.date}` : "no gates are approved in this project yet"}, ` +
-        'and a story\'s approval binds the approved gates. Approve them first, in a terminal, with "doggo-stack gate approve".',
+        `and a story's approval binds the approved gates. Approve them first, in a terminal, with "${cli("gate approve")}".`,
     );
   return { date: approved.date };
 }
@@ -213,16 +215,16 @@ function storyApprove(args: string[], io: Io): number {
     const now = findStory(root, id);
     if (now.path !== file.path || now.text !== file.text) {
       io.err(
-        `doggo-stack story approve: ${file.path} changed while it was on screen. Nothing was approved. ` +
-          `Run "doggo-stack story approve ${id}" again.`,
+        `${named("story approve")}: ${file.path} changed while it was on screen. Nothing was approved. ` +
+          `Run "${cli(`story approve ${id}`)}" again.`,
       );
       return EXIT.failed;
     }
     const gatesNow = readConfig(root).gates;
     if (gatesHash(gatesNow) !== hash || readApprovals(root).gates?.hash !== hash) {
       io.err(
-        "doggo-stack story approve: the gates changed while the story was on screen. Nothing was approved. " +
-          `Run "doggo-stack story approve ${id}" again.`,
+        `${named("story approve")}: the gates changed while the story was on screen. Nothing was approved. ` +
+          `Run "${cli(`story approve ${id}`)}" again.`,
       );
       return EXIT.failed;
     }
@@ -230,7 +232,7 @@ function storyApprove(args: string[], io: Io): number {
     const content = setApproval(setStatus(file.text, file.path, "Approved"), file.path, approval);
     applyTransaction(root, "story approve", { writes: [{ path: file.path, content, expect: file.text }] });
     io.out(`Approved ${id}. ${file.path} now records the approval: commit it with the story.`);
-    io.out(`Next: start it with "doggo-stack story start ${id}".`);
+    io.out(`Next: start it with "${cli(`story start ${id}`)}".`);
     return EXIT.ok;
   });
 }
@@ -245,14 +247,14 @@ function loopArgs(values: Map<string, string[]>, flags: Set<string>): { mode?: R
   const feature = values.get("--feature")?.[0];
   if (!flags.has("--loop")) {
     if (mode !== undefined || feature !== undefined)
-      throw new UsageError("doggo-stack story start: --mode and --feature arm a loop, and are given with --loop.");
+      throw new UsageError(`${named("story start")}: --mode and --feature arm a loop, and are given with --loop.`);
     return null;
   }
   if (mode !== undefined && mode !== "hitl" && mode !== "unattended")
-    throw new UsageError(`doggo-stack story start: --mode is hitl or unattended, and was given "${mode}".`);
+    throw new UsageError(`${named("story start")}: --mode is hitl or unattended, and was given "${mode}".`);
   if (feature !== undefined && !FEATURE.test(feature))
     throw new UsageError(
-      `doggo-stack story start: "${feature}" is not a feature name: lower case letters, digits and dashes.`,
+      `${named("story start")}: "${feature}" is not a feature name: lower case letters, digits and dashes.`,
     );
   return { ...(mode ? { mode: mode as RunMode } : {}), ...(feature ? { feature } : {}) };
 }
@@ -292,7 +294,7 @@ function storyStart(args: string[], io: Io): number {
     } else if (armed && !inLoopGoal(armed.goal, story))
       throw new LedgerError(
         `a loop is armed with the goal ${goalText(armed.goal)}, and ${id} is not part of it. ` +
-          `Disarm the loop with "${PAUSE_COMMAND}" first, or start a story of its goal.`,
+          `Disarm the loop with "${pauseCommand()}" first, or start a story of its goal.`,
       );
     const started = startedStory(root);
     const at = new Date().toISOString();
@@ -341,8 +343,8 @@ function storyStart(args: string[], io: Io): number {
     for (const line of warning) io.err(line);
     io.out(
       story.type === "feature" || story.type === "fix"
-        ? `Next: write its tests, name them in its "tests" field, and run "doggo-stack gate --red" to see them fail before the code is written.`
-        : `Next: make the change, then run "doggo-stack gate". A ${story.type} needs no failing tests first.`,
+        ? `Next: write its tests, name them in its "tests" field, and run "${cli("gate --red")}" to see them fail before the code is written.`
+        : `Next: make the change, then run "${cli("gate")}". A ${story.type} needs no failing tests first.`,
     );
     return EXIT.ok;
   });
@@ -357,7 +359,7 @@ function noLoopYet(root: string): null {
 
 const armedLine = (run: Loop) =>
   `Armed a loop in ${run.mode} mode, with the goal ${goalText(run.goal)}. Its limits are counted from now. ` +
-  `Disarm it with "${PAUSE_COMMAND}".`;
+  `Disarm it with "${pauseCommand()}".`;
 
 // ---------------------------------------------------------------- block and unblock
 
@@ -366,10 +368,10 @@ function blockerText(values: Map<string, string[]>, option: string): string {
   const value = values.get(option)?.[0];
   if (value === undefined)
     throw new UsageError(
-      'doggo-stack story block: say why, and what a person should do, for example: doggo-stack story block S-001 --reason "The API key is missing." --do "Add it to .env."',
+      `${named("story block")}: say why, and what a person should do, for example: ${cli('story block S-001 --reason "The API key is missing." --do "Add it to .env."')}`,
     );
   const problem = blockerTextProblem(value);
-  if (problem) throw new UsageError(`doggo-stack story block: ${option} ${problem}.`);
+  if (problem) throw new UsageError(`${named("story block")}: ${option} ${problem}.`);
   return value.trim();
 }
 
@@ -392,7 +394,7 @@ function storyBlock(args: string[], io: Io): number {
     applyTransaction(root, "story block", { writes: [checkpointChange({ ...checkpoint, blocked })] });
     io.out(`Blocked ${id}: ${reason}`);
     io.out(`What a person should do: ${todo}`);
-    io.out(`Once that is done, a person unblocks it in a terminal with "doggo-stack story unblock ${id}".`);
+    io.out(`Once that is done, a person unblocks it in a terminal with "${cli(`story unblock ${id}`)}".`);
     return EXIT.ok;
   });
 }
@@ -422,8 +424,8 @@ function storyUnblock(args: string[], io: Io): number {
     const now = checkpoint.blocked;
     if (!now || now.reason !== shown.reason || now.do !== shown.do || now.at !== shown.at) {
       io.err(
-        `doggo-stack story unblock: the blocker of ${id} changed while it was on screen. Nothing was changed. ` +
-          `Run "doggo-stack story unblock ${id}" again.`,
+        `${named("story unblock")}: the blocker of ${id} changed while it was on screen. Nothing was changed. ` +
+          `Run "${cli(`story unblock ${id}`)}" again.`,
       );
       return EXIT.failed;
     }

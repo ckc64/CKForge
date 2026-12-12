@@ -33,7 +33,7 @@ test("AC-5: a test that was there at the start and is deleted is listed, and Don
   assert.equal(refused.status, 1);
   assert.ok(
     reasons(refused).includes(
-      'S-001 changed files that a person must see: test/greet.test.js (deleted). A person confirms them in a terminal with "doggo-stack story signoff S-001".',
+      'S-001 changed files that a person must see: test/greet.test.js (deleted). A person confirms them in a terminal with "node .doggo-stack/bin/doggo-stack.mjs story signoff S-001".',
     ),
     refused.stderr,
   );

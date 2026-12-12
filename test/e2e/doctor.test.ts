@@ -58,7 +58,7 @@ test("a missing file is reported, and init puts it back", (t) => {
   const result = doctor(root);
   assert.equal(result.status, 1);
   assert.match(result.stdout, finding(`missing: ${literal(SKILL)}`));
-  assert.match(result.stdout, /doggo-stack init/);
+  assert.match(result.stdout, /Run "node \.doggo-stack\/bin\/doggo-stack\.mjs init" to put it back\./);
   assert.equal(runCli(root, ["init", "--yes"]).status, 0);
   assert.equal(doctor(root).status, 0);
 });
@@ -338,11 +338,11 @@ test("S-036 AC-1: each precondition that fails is named with what to do, in the 
   );
   assert.match(
     loop,
-    /^ {2}problem {2}a loop is armed already in this working tree, armed at \S+ in hitl mode, .*\. Next: One loop runs at a time\. Disarm it with "doggo-stack loop pause" first\.$/,
+    /^ {2}problem {2}a loop is armed already in this working tree, armed at \S+ in hitl mode, .*\. Next: One loop runs at a time\. Disarm it with "node \.doggo-stack\/bin\/doggo-stack\.mjs loop pause" first\.$/,
   );
   assert.match(
     approval,
-    /^ {2}problem {2}S-002's approval is out of date: .*\. Next: Approve it in a terminal with "doggo-stack story approve S-002"\.$/,
+    /^ {2}problem {2}S-002's approval is out of date: .*\. Next: Approve it in a terminal with "node \.doggo-stack\/bin\/doggo-stack\.mjs story approve S-002"\.$/,
   );
   assert.match(
     agent,
@@ -350,7 +350,7 @@ test("S-036 AC-1: each precondition that fails is named with what to do, in the 
   );
   assert.equal(
     hooks,
-    '  problem  DOGGO Stack\'s entry is missing from .claude/settings.json: the one in hooks.Stop. Next: Run "doggo-stack init" to add it again.',
+    '  problem  DOGGO Stack\'s entry is missing from .claude/settings.json: the one in hooks.Stop. Next: Run "node .doggo-stack/bin/doggo-stack.mjs init" to add it again.',
   );
   assert.match(result.stdout, /\nAn unattended run cannot start here until each problem above is put right\.\n$/);
 
@@ -405,7 +405,7 @@ test("S-036 AC-2: it reports from the project's settings whether the sandbox is 
   const result = unattendedDoctor(root);
   assert.equal(
     part(result.stdout, ASKS)[1],
-    `  warning  DOGGO Stack's runtime is not allowed: no allow rule ${RUNTIME_RULE} is in the project's settings, so its commands ask. Run "doggo-stack init" to add it.`,
+    `  warning  DOGGO Stack's runtime is not allowed: no allow rule ${RUNTIME_RULE} is in the project's settings, so its commands ask. Run "node .doggo-stack/bin/doggo-stack.mjs init" to add it.`,
   );
   assert.ok(result.stdout.includes(`missing from .claude/settings.json: "${RUNTIME_RULE}" in permissions.allow`));
 });

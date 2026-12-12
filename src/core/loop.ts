@@ -10,6 +10,7 @@
 // progress, also block the story, and only a person clears a blocker. Once a run has ended its record stays, saying
 // why, until `loop pause` disarms it, so `next` says stop and the commands that do a story's work refuse.
 // This module builds the changes and reads the record, and writes nothing itself.
+import { cli } from "./command.ts";
 import type { LoopSettings, RunMode } from "./config.ts";
 import {
   type Blocker,
@@ -29,7 +30,7 @@ import { type CheckRun, failingLines, outputLines } from "./gates.ts";
 import { hashContent } from "./hash.ts";
 
 export const LOOP_PATH = `${LOCAL_DIR}/loop.json`;
-export const PAUSE_COMMAND = "doggo-stack loop pause";
+export const pauseCommand = (): string => cli("loop pause");
 
 // What a run works towards: one story, or every story of one feature (TD-43).
 export type LoopGoal = { kind: "story"; story: string } | { kind: "feature"; feature: string };

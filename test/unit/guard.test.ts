@@ -83,11 +83,11 @@ test("the reader keeps quoted text whole and reads redirect targets, and a here 
 test("AC-3: an edit to DOGGO Stack's evidence, local state, manifest, approvals or runtime is denied, naming the command to use", (t) => {
   const at = context(t);
   const cases: [string, RegExp][] = [
-    [".doggo-stack/local/evidence/S-001/gate.test.log", /doggo-stack gate/],
+    [".doggo-stack/local/evidence/S-001/gate.test.log", /node \.doggo-stack\/bin\/doggo-stack\.mjs gate/],
     [".doggo-stack/local/loop.json", /story/],
-    [".doggo-stack/local/HANDOFF.md", /doggo-stack handoff/],
-    [".doggo-stack/manifest.json", /doggo-stack doctor/],
-    [".doggo-stack/approvals.json", /doggo-stack gate approve/],
+    [".doggo-stack/local/HANDOFF.md", /node \.doggo-stack\/bin\/doggo-stack\.mjs handoff/],
+    [".doggo-stack/manifest.json", /node \.doggo-stack\/bin\/doggo-stack\.mjs doctor/],
+    [".doggo-stack/approvals.json", /node \.doggo-stack\/bin\/doggo-stack\.mjs gate approve/],
     [".doggo-stack/bin/doggo-stack.mjs", /installing DOGGO Stack again/],
   ];
   for (const [path, instead] of cases) {
@@ -158,8 +158,14 @@ test("AC-3: a story's status, approval and record are the CLI's, and an approved
     assert.equal(verdict?.decision, "deny");
     assert.match(verdict?.reason ?? "", pattern);
   };
-  deny(edit(STORY, "status: Approved", "status: Done"), /doggo-stack story approve S-001/);
-  deny(edit(STORY, `date: "2026-12-11"`, `date: "2026-12-12"`), /doggo-stack story done S-001/);
+  deny(
+    edit(STORY, "status: Approved", "status: Done"),
+    /node \.doggo-stack\/bin\/doggo-stack\.mjs story approve S-001/,
+  );
+  deny(
+    edit(STORY, `date: "2026-12-11"`, `date: "2026-12-12"`),
+    /node \.doggo-stack\/bin\/doggo-stack\.mjs story done S-001/,
+  );
   deny(write(STORY, setRecord(approved, STORY, "Done on 2026-12-11.")), /written by the CLI/);
   deny(edit(STORY, "| test |", "| manual |"), /locked by its approval of 2026-12-11.*story approve S-001/);
   deny(edit(STORY, "A known email", "Any email"), /locked/);
@@ -311,7 +317,7 @@ test("AC-6: in unattended mode what would be asked is denied, with the reason an
   const verdict = judge(shell("rm -rf build"), at);
   assert.equal(verdict?.decision, "deny");
   assert.match(verdict?.reason ?? "", /^A recursive delete needs a person's approval, and this run is unattended/);
-  assert.match(verdict?.reason ?? "", /doggo-stack story block S-004 --reason/);
+  assert.match(verdict?.reason ?? "", /node \.doggo-stack\/bin\/doggo-stack\.mjs story block S-004 --reason/);
   assert.equal(decided(edit(".claude/settings.json", "a", "b"), at), "deny");
   assert.equal(decided(shell("gh pr merge 1"), at), "deny", "the never list stays denied");
   assert.equal(decided(shell("npm test"), at), null, "and nothing else changes");
@@ -373,7 +379,7 @@ test("S-038 AC-1: in an unattended run the agent's loop pause is denied unless n
     assert.equal(going?.decision, "deny");
     assert.match(
       going?.reason ?? "",
-      /^In an unattended run the agent disarms the loop only when `doggo-stack next` says stop or finished, .* It says implement now: do that\.$/,
+      /^In an unattended run the agent disarms the loop only when `node \.doggo-stack\/bin\/doggo-stack\.mjs next` says stop or finished, .* It says implement now: do that\.$/,
     );
     for (const next of ["stop", "finished"])
       assert.equal(decided(shell(command), context(t, { mode: "unattended", run: run({ next: () => next }) })), null);
@@ -476,13 +482,17 @@ test("S-040 AC-3: in an unattended run the guard denies any other commit", (t) =
     assert.equal(verdict?.decision, "deny", command);
     assert.match(
       verdict?.reason ?? "",
-      /^In an unattended run the agent commits only a story's work, with the command `doggo-stack next` gives once the story is Done\. /,
+      /^In an unattended run the agent commits only a story's work, with the command `node \.doggo-stack\/bin\/doggo-stack\.mjs next` gives once the story is Done\. /,
     );
     assert.match(verdict?.reason ?? "", reason, command);
   };
   const due = run({ next: () => "commit" });
   // Before Done.
-  deny(COMMIT, { run: run({ next: () => "build" }) }, /`doggo-stack next` says build now, not commit: do that\.$/);
+  deny(
+    COMMIT,
+    { run: run({ next: () => "build" }) },
+    /`node \.doggo-stack\/bin\/doggo-stack\.mjs next` says build now, not commit: do that\.$/,
+  );
   deny(COMMIT, { run: run({ next: () => null }) }, /cannot be worked out now, so the commit waits\.$/);
   deny(COMMIT, {}, /cannot be worked out now/);
   // With the authorisation off.
@@ -518,7 +528,7 @@ test("S-041 AC-2: the guard denies a commit that would hold a file that looks li
   assert.equal(verdict?.decision, "deny");
   assert.match(
     verdict?.reason ?? "",
-    /\. The work holds \.env, keys\/deploy\.pem, which match paths\.secrets, so it is not committed\. `doggo-stack next` says stop: disarm the loop, which blocks the story for a person, and report it\.$/,
+    /\. The work holds \.env, keys\/deploy\.pem, which match paths\.secrets, so it is not committed\. `node \.doggo-stack\/bin\/doggo-stack\.mjs next` says stop: disarm the loop, which blocks the story for a person, and report it\.$/,
   );
   // The project's own patterns, in place of the defaults.
   assert.equal(decided(shell(COMMIT), { ...at, secrets: ["private/**"] }), null);

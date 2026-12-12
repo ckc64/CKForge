@@ -213,7 +213,10 @@ test("AC-6: with an unattended loop armed, what would be asked is denied, with t
   const answer = decision(guard(root, bash("rm -rf build")).stdout);
   assert.equal(answer?.permissionDecision, "deny");
   assert.match(answer?.permissionDecisionReason ?? "", /this run is unattended/);
-  assert.match(answer?.permissionDecisionReason ?? "", /doggo-stack story block S-001 --reason/);
+  assert.match(
+    answer?.permissionDecisionReason ?? "",
+    /node \.doggo-stack\/bin\/doggo-stack\.mjs story block S-001 --reason/,
+  );
   assert.equal(guard(root, bash("npm test")).stdout, "");
 });
 
@@ -273,8 +276,8 @@ test("S-030 AC-2: while a loop is armed and the agent has an action left, the st
   const hold = held(result.stdout);
   assert.ok(hold, "the stop is held");
   assert.match(hold?.reason ?? "", /^The armed loop has an action left: build S-001\. /);
-  assert.match(hold?.reason ?? "", /Run: doggo-stack gate/);
-  assert.match(hold?.reason ?? "", /doggo-stack loop pause/);
+  assert.match(hold?.reason ?? "", /Run: `node \.doggo-stack\/bin\/doggo-stack\.mjs gate`\./);
+  assert.match(hold?.reason ?? "", /node \.doggo-stack\/bin\/doggo-stack\.mjs loop pause/);
   assert.ok(estimateTokens(hold?.reason ?? "") <= STOP_REASON_TOKENS);
 });
 
@@ -304,10 +307,10 @@ test("S-030 AC-3: stop, finished, wait and a person's action let the session end
       assert.equal(holdReason(action(name), mode, "Done for now.") === null, ends, `${name} in ${mode} mode`);
   }
   // A long reason is cut to its budget, and keeps its command.
-  const long = { ...action("build"), do: "word ".repeat(200), command: "doggo-stack gate" };
+  const long = { ...action("build"), do: "word ".repeat(200), command: "node .doggo-stack/bin/doggo-stack.mjs gate" };
   const reason = holdReason(long, "unattended", null) ?? "";
   assert.ok(estimateTokens(reason) <= STOP_REASON_TOKENS, `${estimateTokens(reason)} tokens`);
-  assert.match(reason, /Run: doggo-stack gate/);
+  assert.match(reason, /Run: `node \.doggo-stack\/bin\/doggo-stack\.mjs gate`\./);
   assert.ok(asksPerson("Go on to the review?\n"));
   assert.ok(asksPerson("**Shall I go on?**"));
   assert.ok(!asksPerson("Is it done? It is."));
@@ -386,7 +389,7 @@ test("S-038 AC-1: in an unattended run the agent's loop pause is denied until ne
   const pausing = inSession(bash(`${RUNTIME_CALL} loop pause`));
   assert.match(
     deniedWith(root, pausing),
-    /^In an unattended run the agent disarms the loop only when `doggo-stack next` says stop or finished, so that the limits the CLI counts are not reset\. It says \S+ now: do that\.$/,
+    /^In an unattended run the agent disarms the loop only when `node \.doggo-stack\/bin\/doggo-stack\.mjs next` says stop or finished, so that the limits the CLI counts are not reset\. It says \S+ now: do that\.$/,
   );
   editLoop(root, (record) => {
     record.armedAt = minutesAgo(31);

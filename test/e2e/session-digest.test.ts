@@ -82,7 +82,7 @@ test("AC-3: after a compaction the digest says so, routes from disk with next, a
   assert.equal(result.status, 0, result.stderr);
   const [first] = result.stdout.split("\n");
   assert.match(first ?? "", /^The context was compacted\./);
-  assert.match(first ?? "", /`doggo-stack next`/);
+  assert.match(first ?? "", /`node \.doggo-stack\/bin\/doggo-stack\.mjs next`/);
   assert.match(first ?? "", /clear/);
   assert.ok(estimateTokens(result.stdout) <= BRIEF_TOKENS, `${estimateTokens(result.stdout)} tokens`);
   assert.doesNotMatch(start(root, "startup").stdout, /compacted/);
@@ -93,7 +93,7 @@ test("AC-3: after a compaction with a loop armed, the digest says to hand over t
   ok(arm(root));
   const [first] = start(root, "compact").stdout.split("\n");
   assert.match(first ?? "", /^The context was compacted\. Before the next action, hand over to \/stay/);
-  assert.match(first ?? "", /`doggo-stack next`/);
+  assert.match(first ?? "", /`node \.doggo-stack\/bin\/doggo-stack\.mjs next`/);
 });
 
 test("AC-4: the hook fails open: on an error of its own it prints nothing and exits 0", (t) => {

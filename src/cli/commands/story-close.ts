@@ -1,6 +1,7 @@
 // Closing a story (S-015): `story verify` maps each test criterion to a test, `story signoff` has a person sign off
 // each manual criterion and confirm the protected changes, in a terminal, `story review` records a review, and
 // `story done` writes Done, with the record, only when the evidence on the current content says so (TD-09).
+
 import { lstatSync } from "node:fs";
 import { join } from "node:path";
 import { gatesHash } from "../../core/approvals.ts";
@@ -14,8 +15,10 @@ import {
   SEVERITIES,
   type Severity,
   type Signed,
+  verifyCommand,
   WHY_SAYS,
 } from "../../core/closing.ts";
+import { cli, named } from "../../core/command.ts";
 import { readConfig } from "../../core/config.ts";
 import { readDoneInput, readProtectedPaths } from "../../core/done-input.ts";
 import {
@@ -54,7 +57,7 @@ function inProgress(root: string, id: string, doing: string): InProgress {
   const checkpoint = checkpointOf(root, id);
   if (!checkpoint.start)
     throw new LedgerError(
-      `${id} is not started, so there is no start to compare its changes with. Start it with "doggo-stack story start ${id}".`,
+      `${id} is not started, so there is no start to compare its changes with. Start it with "${cli(`story start ${id}`)}".`,
     );
   return { file, checkpoint: checkpoint as InProgress["checkpoint"], gates };
 }
@@ -81,10 +84,10 @@ function pairs(command: string, words: string[], what: string, example: string):
     const match = /^(AC-\d+)[:=](.*)$/.exec(word);
     if (!match)
       throw new UsageError(
-        `doggo-stack story ${command}: "${word}" is not a criterion and ${what}, such as ${example}.`,
+        `${named(`story ${command}`)}: "${word}" is not a criterion and ${what}, such as ${example}.`,
       );
     const [, criterion = "", value = ""] = match;
-    if (result.has(criterion)) throw new UsageError(`doggo-stack story ${command}: ${criterion} is given twice.`);
+    if (result.has(criterion)) throw new UsageError(`${named(`story ${command}`)}: ${criterion} is given twice.`);
     result.set(criterion, value);
   }
   return result;
@@ -106,7 +109,7 @@ export function storyVerify(args: string[], io: Io): number {
   const example = "AC-1:test/sign-in.test.ts";
   if (extras.length === 0)
     throw new UsageError(
-      `doggo-stack story verify: name a test for each test criterion, for example: doggo-stack story verify ${id} ${example}`,
+      `${named("story verify")}: name a test for each test criterion, for example: ${cli(`story verify ${id} ${example}`)}`,
     );
   const map = pairs("verify", extras, "a test file", example);
   const root = projectRoot(io, "story verify");
@@ -121,7 +124,7 @@ export function storyVerify(args: string[], io: Io): number {
       if (!found) throw new LedgerError(`${id} has no criterion ${criterion}.`);
       if (found.kind === "manual")
         throw new LedgerError(
-          `${criterion} is manual, so no test shows it. A person signs it off in a terminal with "doggo-stack story signoff ${id}".`,
+          `${criterion} is manual, so no test shows it. A person signs it off in a terminal with "${cli(`story signoff ${id}`)}".`,
         );
     }
     const missing = story.criteria.filter((item) => item.kind === "test" && !map.has(item.id)).map((item) => item.id);
@@ -147,7 +150,7 @@ export function storyVerify(args: string[], io: Io): number {
       if (!holds)
         throw new LedgerError(
           `red has not been seen for ${id} with its criteria and gates as they are now, so no test of it can be mapped yet. ` +
-            'Run "doggo-stack gate --red" before the code is written.',
+            `Run "${cli("gate --red")}" before the code is written.`,
         );
       const seen = Array.isArray(red.evidence.detail.files) ? (red.evidence.detail.files as string[]) : [];
       for (const [criterion, test] of map)
@@ -171,7 +174,7 @@ export function storyVerify(args: string[], io: Io): number {
 export function storyReview(args: string[], io: Io): number {
   const { id, values, flags } = storyArgs("review", args, { repeated: ["--finding"], flags: ["--clean"] });
   const given = values.get("--finding") ?? [];
-  const label = "doggo-stack story review";
+  const label = named("story review");
   if (flags.has("--clean") && given.length > 0) throw new UsageError(`${label}: give --clean or --finding, not both.`);
   if (!flags.has("--clean") && given.length === 0)
     throw new UsageError(
@@ -228,14 +231,14 @@ export function storySignoff(args: string[], io: Io): number {
     const problem = pathProblem(path);
     if (problem)
       throw new UsageError(
-        `doggo-stack story signoff: the evidence ${JSON.stringify(path)} cannot be used: ${problem}.`,
+        `${named("story signoff")}: the evidence ${JSON.stringify(path)} cannot be used: ${problem}.`,
       );
     evidence.set(criterion, [...(evidence.get(criterion) ?? []), path]);
   }
   const notes = pairs("signoff", values.get("--note") ?? [], "a note", '"AC-3=Checked on a phone"');
   for (const [criterion, note] of notes) {
     const problem = blockerTextProblem(note);
-    if (problem) throw new UsageError(`doggo-stack story signoff: the note for ${criterion} ${problem}.`);
+    if (problem) throw new UsageError(`${named("story signoff")}: the note for ${criterion} ${problem}.`);
   }
   const root = projectRoot(io, "story signoff");
   if (!root) return EXIT.failed;
@@ -248,7 +251,7 @@ export function storySignoff(args: string[], io: Io): number {
     if (!found) throw new LedgerError(`${id} has no criterion ${criterion}.`);
     if (found.kind !== "manual")
       throw new LedgerError(
-        `${criterion} is a test criterion. A test shows it, mapped with "doggo-stack story verify".`,
+        `${criterion} is a test criterion. A test shows it, mapped with "${verifyCommand(story)}".`,
       );
   }
   for (const [criterion, paths] of evidence)
@@ -306,7 +309,7 @@ export function storySignoff(args: string[], io: Io): number {
     const again = findStory(root, id);
     if (now.fingerprint !== shown.fingerprint || specHash(again.story) !== specHash(story)) {
       io.err(
-        `doggo-stack story signoff: files changed while the sign off was on screen. Nothing was recorded. Run "doggo-stack story signoff ${id}" again.`,
+        `${named("story signoff")}: files changed while the sign off was on screen. Nothing was recorded. Run "${cli(`story signoff ${id}`)}" again.`,
       );
       return EXIT.failed;
     }
@@ -353,7 +356,7 @@ export function storyDone(args: string[], io: Io): number {
     const verdict = judgeDone(input);
     for (const line of hookWarning(problems)) io.err(line);
     if (verdict.problems.length > 0) {
-      io.err(`doggo-stack story done: ${id} cannot be Done yet.`);
+      io.err(`${named("story done")}: ${id} cannot be Done yet.`);
       for (const problem of verdict.problems) io.err(`  - ${problem.text}`);
       return EXIT.failed;
     }

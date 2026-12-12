@@ -568,7 +568,9 @@ test("an approval record is read only when it is whole and matches itself", () =
         error instanceof ApprovalsError &&
         why.test(error.message) &&
         error.message.startsWith(`${APPROVALS_PATH} cannot be read (`) &&
-        error.message.endsWith('Approve the gates again with "doggo-stack gate approve" in a terminal.'),
+        error.message.endsWith(
+          'Approve the gates again with "node .doggo-stack/bin/doggo-stack.mjs gate approve" in a terminal.',
+        ),
       bad,
     );
   }

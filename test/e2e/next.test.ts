@@ -53,7 +53,7 @@ test("AC-7 and S-023 AC-4: with no stories at all, next is to plan, with a comma
       "Who: the agent",
       "Why: There are no stories yet.",
       "Do: Draft stories, each with criteria that can be checked, from the idea or the requirements. They start in Draft, for a person to approve.",
-      'Run: doggo-stack story new "<title>"',
+      'Run: node .doggo-stack/bin/doggo-stack.mjs story new "<title>"',
       "",
     ].join("\n"),
   );
@@ -84,7 +84,7 @@ test("AC-1 and AC-8: the JSON carries schema 1 and exactly the fields it promise
     story: "S-001",
     reason: "S-001 is in Draft.",
     do: "A person reads its criteria and approves them in a terminal.",
-    command: "doggo-stack story approve S-001",
+    command: "node .doggo-stack/bin/doggo-stack.mjs story approve S-001",
     waitingFor: null,
     mode: "hitl",
     goal: { kind: "project", name: null },
@@ -113,7 +113,7 @@ test("AC-3: with nothing in progress, the next eligible story is named: approved
   const data = json(root);
   assert.equal(data.action, "start");
   assert.equal(data.story, "S-002");
-  assert.equal(data.command, "doggo-stack story start S-002");
+  assert.equal(data.command, "node .doggo-stack/bin/doggo-stack.mjs story start S-002");
   assert.match(String(data.reason), /^S-002 is approved, every story it comes after is Done/);
 });
 
@@ -121,7 +121,7 @@ test("AC-4: a person's action says so, and in unattended mode it is a wait that 
   const root = await project(t, [{ id: "S-001", fields: [], draft: true }]);
   const hitl = next(root);
   assert.match(hitl.stdout, /^Next: approve S-001\nWho: a person\n/);
-  assert.match(hitl.stdout, /\nRun: doggo-stack story approve S-001\n$/);
+  assert.match(hitl.stdout, /\nRun: node \.doggo-stack\/bin\/doggo-stack\.mjs story approve S-001\n$/);
   const unattended = next(root, "--mode", "unattended");
   assert.equal(
     unattended.stdout,
@@ -130,7 +130,7 @@ test("AC-4: a person's action says so, and in unattended mode it is a wait that 
       "Who: a person",
       "Why: S-001 is in Draft.",
       "Do: End the run, and report what a person must do: A person reads its criteria and approves them in a terminal.",
-      "Run: doggo-stack story approve S-001",
+      "Run: node .doggo-stack/bin/doggo-stack.mjs story approve S-001",
       "",
     ].join("\n"),
   );
@@ -184,7 +184,7 @@ test("AC-6: an interrupted command is reported, and left for doctor --repair to 
   const data = json(root);
   assert.equal(data.action, "recover");
   assert.equal(data.who, "agent");
-  assert.equal(data.command, "doggo-stack doctor --repair");
+  assert.equal(data.command, "node .doggo-stack/bin/doggo-stack.mjs doctor --repair");
   assert.equal(firstDifference(before, snapshot(root)), null);
 });
 
@@ -203,7 +203,7 @@ test("AC-1: next names each step of a started story before it is taken, until Do
   expect("build");
   steps.gate(root);
   expect("verify");
-  assert.equal(json(root).command, "doggo-stack story verify S-001 AC-1:<test file>");
+  assert.equal(json(root).command, "node .doggo-stack/bin/doggo-stack.mjs story verify S-001 AC-1:<test file>");
   steps.verify(root);
   expect("review");
   steps.review(root, "high: the token is logged");
@@ -222,7 +222,7 @@ test("AC-1: the gates come first: none set, or not approved", (t) => {
   const unapproved = json(root);
   assert.equal(unapproved.action, "approve-gates");
   assert.equal(unapproved.who, "person");
-  assert.equal(unapproved.command, "doggo-stack gate approve");
+  assert.equal(unapproved.command, "node .doggo-stack/bin/doggo-stack.mjs gate approve");
   setGates(root, []);
   assert.equal(actionOf(root), "add-gates");
 });

@@ -2,8 +2,10 @@
 // People and agents write the file. The CLI owns three parts of it, `status`, `approval` and the record block, and
 // writes each as whole lines, so the author's own text is never rewritten (TD-44, item 1). Every write is read back,
 // and is refused if anything but its own part would change.
+
 import { isDeepStrictEqual } from "node:util";
 import { CORE_SCHEMA, load, YAMLException } from "js-yaml";
+import { cli } from "./command.ts";
 import { pathProblem } from "./fsx.ts";
 import { hashContent } from "./hash.ts";
 
@@ -274,7 +276,7 @@ function readFields(texts: string[], close: number, fail: Fail): Omit<Story, "cr
 
 function readApproval(value: unknown, line: number | null, id: string, fail: Fail): Approval | null {
   if (value === undefined || value === null) return null;
-  const again = `The CLI writes this field. Take it out, and approve the story again with "doggo-stack story approve ${id}".`;
+  const again = `The CLI writes this field. Take it out, and approve the story again with "${cli(`story approve ${id}`)}".`;
   const keys = isObject(value) ? Object.keys(value).sort().join(",") : "";
   if (keys !== "date,gates,spec") fail(line, `"approval" must hold spec, gates and date, and nothing else. ${again}`);
   const { spec, gates, date } = value as Record<string, unknown>;

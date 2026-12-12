@@ -1,7 +1,9 @@
 // `doggo-stack status` (S-018): one board of every story, with its phase, what blocks it and what needs a person, and
 // progress for each feature and for the project. `--brief` gives the session digest, in 300 tokens or less (TD-14),
 // and `--json` the board in a versioned shape (TD-48 item 7). It only reads, as `next` does.
+
 import { type Board, board, type Need, type Progress, type Row, readBoard } from "../../core/board.ts";
+import { cli, cutText, givesCommand, named } from "../../core/command.ts";
 import type { EvidenceRead } from "../../core/evidence.ts";
 import { estimateTokens, GATE_SUMMARY_TOKENS } from "../../core/gates.ts";
 import { goalText } from "../../core/loop.ts";
@@ -18,7 +20,7 @@ export const STATUS_SCHEMA = 1;
 // The digest's budget, the same as the gate's summary (TD-14).
 export const BRIEF_TOKENS = GATE_SUMMARY_TOKENS;
 
-const LABEL = "doggo-stack status";
+const LABEL = named("status");
 
 function statusArgs(args: string[]): { brief: boolean; json: boolean } {
   const given = new Set<string>();
@@ -152,19 +154,26 @@ function briefLines(view: Board, most: number): string[] {
       : "Active: no story is started.",
   ];
   if (active?.blocked)
-    lines.push(`Blocked: ${clip(active.blocked.reason, most)} What to do: ${clip(active.blocked.do, most)}`);
+    lines.push(`Blocked: ${cutText(active.blocked.reason, most)} What to do: ${cutText(active.blocked.do, most)}`);
   // With no story started, the last gate is one run outside any story, which the label says.
-  lines.push(`${active ? "Last gate" : "Last gate outside a story"}: ${ended(clip(gateText(view.lastGate), most))}`);
-  if (view.loop.state !== "none") lines.push(`Loop: ${ended(clip(loopText(view.loop), most))}`);
+  lines.push(`${active ? "Last gate" : "Last gate outside a story"}: ${ended(cutText(gateText(view.lastGate), most))}`);
+  if (view.loop.state !== "none") lines.push(`Loop: ${ended(cutText(loopText(view.loop), most))}`);
   const next = view.next;
+  // A command is given whole or not at all. A long one, when there is little room, is left for `next` to give, and so
+  // is one that the reason names, as a review's does, when the reason is cut before it.
+  const reason = cutText(next.reason, most);
+  const left = next.command
+    ? next.command.length > Math.max(most, 80)
+    : givesCommand(next.reason) && !givesCommand(reason);
+  const run = left ? `what "${cli("next")}" gives` : next.command;
   lines.push(
-    `Next: ${next.action}${next.story ? ` ${next.story}` : ""}, by ${next.who === "agent" ? "the agent" : "a person"}: ${clip(next.reason, most)}` +
-      (next.command ? ` Run: ${clip(next.command, most)}` : ""),
+    `Next: ${next.action}${next.story ? ` ${next.story}` : ""}, by ${next.who === "agent" ? "the agent" : "a person"}: ${reason}` +
+      (run ? ` Run: ${run}` : ""),
   );
   const others = view.needs.filter((need) => need.story !== active?.story.id || need.action !== "unblock");
   if (others.length > 0)
     lines.push(
-      `Needs a person: ${others.length === 1 ? "1 thing" : `${others.length} things`}. "doggo-stack status" lists them.`,
+      `Needs a person: ${others.length === 1 ? "1 thing" : `${others.length} things`}. "${cli("status")}" lists them.`,
     );
   return lines;
 }

@@ -12,6 +12,7 @@
 //   review    the content and the spec: a reviewer read this code against these criteria
 //
 // This module only judges what it is given, and reads and writes nothing.
+import { cli } from "./command.ts";
 import type { Binding, EvidenceRead } from "./evidence.ts";
 import { matchesAny } from "./glob.ts";
 import type { Story } from "./story.ts";
@@ -156,6 +157,16 @@ export function reviewFindings(detail: Record<string, unknown>): Finding[] | nul
   return ok ? (findings as Finding[]) : null;
 }
 
+// The command that maps a story's tests, with every test criterion in it, since it takes no fewer.
+export const verifyCommand = (story: Story): string => {
+  const pairs = story.criteria.filter((item) => item.kind === "test").map((item) => `${item.id}:<test file>`);
+  return cli(`story verify ${story.id} ${pairs.join(" ")}`);
+};
+
+// The command that records a review, with what its placeholder stands for, since it records nothing without it.
+export const reviewCommand = (id: string): string =>
+  `"${cli(`story review ${id} <findings>`)}", where <findings> is --finding "<severity>: <what>" for each one, or --clean for none`;
+
 // ---------------------------------------------------------------- what Done needs
 
 export interface DoneInput {
@@ -238,7 +249,7 @@ export function judgeDone(input: DoneInput): DoneVerdict {
   let checks: CheckLine[] = [];
   let storyTests: string[] = [];
   const gate = input.gate;
-  const runGate = 'Run "doggo-stack gate".';
+  const runGate = `Run "${cli("gate")}".`;
   if (gate.state === "missing") add("gate-missing", `The gate was not run for ${id}. ${runGate}`);
   else if (gate.state === "unreadable") unreadable("gate-stale", "the gate", gate);
   else if (gate.state === "stale")
@@ -262,7 +273,7 @@ export function judgeDone(input: DoneInput): DoneVerdict {
     if (gate.evidence.bindings.gates !== input.approvedGates)
       add(
         "gate-unapproved",
-        'The gate ran with settings that are not approved, so its result cannot close a story. Approve them in a terminal with "doggo-stack gate approve".',
+        `The gate ran with settings that are not approved, so its result cannot close a story. Approve them in a terminal with "${cli("gate approve")}".`,
       );
     const missed = story.tests.filter((test) => !storyTests.includes(test));
     if (gate.evidence.outcome === "pass" && missed.length > 0)
@@ -332,13 +343,13 @@ export function judgeDone(input: DoneInput): DoneVerdict {
     add(
       "verify",
       `${listed(unmapped)} ${unmapped.length === 1 ? "has" : "have"} no test named for ${unmapped.length === 1 ? "it" : "them"}. ` +
-        `Map each to one of ${id}'s tests with "doggo-stack story verify ${id} ${unmapped[0]}:<test file>".`,
+        `Map each to one of ${id}'s tests with "${verifyCommand(story)}".`,
     );
   if (unsigned.length > 0)
     add(
       "signoff",
       `${listed(unsigned)} ${unsigned.length === 1 ? "is" : "are"} not signed off.${signoffStale} ` +
-        `A person signs off in a terminal with "doggo-stack story signoff ${id}".`,
+        `A person signs off in a terminal with "${cli(`story signoff ${id}`)}".`,
     );
 
   // Protected changes, confirmed by a person in the same step as sign off (T12).
@@ -348,14 +359,14 @@ export function judgeDone(input: DoneInput): DoneVerdict {
     add(
       "signoff",
       `${id} changed files that a person must see: ${shown.join(", ")}${more}.${signoffStale} ` +
-        `A person confirms them in a terminal with "doggo-stack story signoff ${id}".`,
+        `A person confirms them in a terminal with "${cli(`story signoff ${id}`)}".`,
     );
   }
 
   // The review, on this content: no open critical or high finding (T10).
   let findings: Finding[] = [];
   const review = input.review;
-  const again = `Record a review of the current code with "doggo-stack story review ${id}".`;
+  const again = `Record a review of the current code with ${reviewCommand(id)}.`;
   if (review.state === "missing") add("review", `No review of ${id} is recorded. ${again}`);
   else if (review.state === "unreadable") unreadable("review", "the review", review);
   else if (!holds(review, ["gates"]))

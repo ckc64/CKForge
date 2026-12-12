@@ -105,7 +105,7 @@ test("AC-2: a refactor reaches Done without an observed red, and a feature canno
   assert.equal(verify.status, 1);
   assert.equal(
     verify.stderr,
-    'doggo-stack story verify: red has not been seen for S-001 with its criteria and gates as they are now, so no test of it can be mapped yet. Run "doggo-stack gate --red" before the code is written.\n',
+    'doggo-stack story verify: red has not been seen for S-001 with its criteria and gates as they are now, so no test of it can be mapped yet. Run "node .doggo-stack/bin/doggo-stack.mjs gate --red" before the code is written.\n',
   );
   const done = cli(feature.root, "story", "done", "S-001");
   assert.equal(done.status, 1);

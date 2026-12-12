@@ -1,10 +1,11 @@
 // What an install consists of: the content bundle handed to adapters, and the files core itself owns.
 import type { Adapter, Bundle, FileOp, TaggedOp } from "./adapter.ts";
+import { RUNTIME_PATH } from "./command.ts";
 import { type Policy, permissionsOf } from "./policy.ts";
 
 // The adapter id recorded for what core installs itself.
 export const CORE = "core";
-export const RUNTIME_PATH = ".doggo-stack/bin/doggo-stack.mjs";
+export { RUNTIME_PATH };
 export const CONFIG_PATH = ".doggo-stack/config.json";
 // State that belongs to one machine: the lock, the journal and, later, checkpoints. Never committed.
 export const LOCAL_STATE = ".doggo-stack/local/";
@@ -98,7 +99,7 @@ export function desiredOps(
   workspace: string | null = null,
   policy: Policy | null = null,
 ): TaggedOp[] {
-  const bundle = { ...buildBundle(content), permissions: policy ? permissionsOf(policy, RUNTIME_PATH) : null };
+  const bundle = { ...buildBundle(content), permissions: policy ? permissionsOf(policy) : null };
   return [
     ...coreOps(runtime, config).map((op) => ({ ...op, adapter: CORE })),
     ...(workspace === null ? [] : memoryOps(content, workspace)).map((op) => ({ ...op, adapter: CORE })),

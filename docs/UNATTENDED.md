@@ -8,7 +8,7 @@ A few words first, if DOGGO Stack is new to you:
 - The **gates** are your project's checks, such as its tests and its linter, set in `.doggo-stack/config.json`. You approve them once, and again whenever they change.
 - The **guard** is a hook that Claude Code runs before each command and each edit. It checks them against the **policy**, the list in `.doggo-stack/config.json` of what the agent may never do and what needs your approval.
 - A **loop** is armed when a run starts, and stays armed until it is disarmed, by the run as it ends or by you with `doggo-stack loop pause`. While it is armed, no other run can start in the same working tree.
-- The commands below start with `doggo-stack`. That name is not on a project's PATH: in a project, type `node .doggo-stack/bin/doggo-stack.mjs` wherever this guide says `doggo-stack`.
+- DOGGO Stack prints each command in the form that runs from the project's root: `node .doggo-stack/bin/doggo-stack.mjs`, and then the command. Read `doggo-stack` in this guide as short for that. The short name itself is not on a project's PATH.
 
 ## What a run does
 

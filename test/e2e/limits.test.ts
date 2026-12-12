@@ -41,7 +41,7 @@ test("AC-2: fix attempts are counted for each failed gate, and past loop.maxFixA
   const reason = "lint has failed 2 gate runs in a row on S-001, after 1 fix attempt, and loop.maxFixAttempts is 1.";
   assert.ok(
     output.includes(
-      `A limit of the loop was reached. ${reason} The run has ended, and S-001 is blocked for a person to look. Disarm the loop with "doggo-stack loop pause".`,
+      `A limit of the loop was reached. ${reason} The run has ended, and S-001 is blocked for a person to look. Disarm the loop with "node .doggo-stack/bin/doggo-stack.mjs loop pause".`,
     ),
     output,
   );
@@ -302,7 +302,7 @@ test("AC-4: next says stop with the reason in unattended mode too, and stop is t
     text.stdout,
     /^Next: stop S-001\nWho: the agent\nWhy: The loop's run has reached a limit\. The run has gone on for 90 minutes/,
   );
-  assert.match(text.stdout, /\nRun: doggo-stack loop pause\n$/);
+  assert.match(text.stdout, /\nRun: node \.doggo-stack\/bin\/doggo-stack\.mjs loop pause\n$/);
 });
 
 test("AC-2: a limit keeps a blocker that is there already: the first reason is not replaced", async (t) => {

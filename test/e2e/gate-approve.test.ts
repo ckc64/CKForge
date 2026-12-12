@@ -20,7 +20,7 @@ const TEST_GATE: Gate = { ...gate("test", "npm test"), files: "npm test {files}"
 const PROPOSED = [gate("lint", "npm run lint"), TEST_GATE];
 const QUESTION = "Approve these gates? [y/N] ";
 const NO_TERMINAL =
-  'doggo-stack gate approve: approving the gates needs a person at a terminal, and this is not one. Nothing was changed. Run "doggo-stack gate approve" yourself, in a terminal.\n';
+  'doggo-stack gate approve: approving the gates needs a person at a terminal, and this is not one. Nothing was changed. Run "node .doggo-stack/bin/doggo-stack.mjs gate approve" yourself, in a terminal.\n';
 
 // A Node project with a lint and a test script, set up with --yes, so its gates are written and not approved.
 function installed(t: Parameters<typeof makeRepo>[1]): string {
@@ -145,7 +145,7 @@ test("AC-4: the gates approved are the gates shown: a change while they are on s
   assert.equal(result.status, 1);
   assert.equal(
     result.stderr,
-    'doggo-stack gate approve: the gates changed while they were on screen. Nothing was approved. Run "doggo-stack gate approve" again.',
+    'doggo-stack gate approve: the gates changed while they were on screen. Nothing was approved. Run "node .doggo-stack/bin/doggo-stack.mjs gate approve" again.',
   );
   assert.equal(readMaybe(root, APPROVALS_PATH), null);
 });
@@ -237,7 +237,7 @@ test("gate approve needs a git repo with DOGGO Stack set up in it, and its confi
   const plain = makeRepo("node-agent", t);
   assert.equal(
     runCli(plain, ["gate", "approve"]).stderr,
-    'doggo-stack gate approve: DOGGO Stack is not set up in this project. Run "doggo-stack init" first.\n',
+    'doggo-stack gate approve: DOGGO Stack is not set up in this project. Run "npx doggo-stack init" first.\n',
   );
 
   const root = installed(t);
@@ -246,7 +246,7 @@ test("gate approve needs a git repo with DOGGO Stack set up in it, and its confi
   assert.equal(missing.status, 1);
   assert.equal(
     missing.stderr,
-    'doggo-stack gate approve: .doggo-stack/config.json is missing. Run "doggo-stack init" to put it back, then try again.\n',
+    'doggo-stack gate approve: .doggo-stack/config.json is missing. Run "node .doggo-stack/bin/doggo-stack.mjs init" to put it back, then try again.\n',
   );
 
   const dir = realpathSync(mkdtempSync(join(tmpdir(), "doggo-stack-nogit-")));

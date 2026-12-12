@@ -517,7 +517,7 @@ test("S-023 AC-4: every plan carries the command a person can run too, in both m
     for (const [at, goal] of plans) {
       const plan = route(at, goal, mode);
       assert.equal(plan.action, "plan");
-      assert.equal(plan.command, 'doggo-stack story new "<title>"');
+      assert.equal(plan.command, 'node .doggo-stack/bin/doggo-stack.mjs story new "<title>"');
     }
 });
 
@@ -537,7 +537,7 @@ test("S-035: while an unattended run is armed, hooks that are not in place stop 
     stop.reason,
     `The unattended run relies on DOGGO Stack's hooks, and they are not all in place. ${unguarded}`,
   );
-  assert.equal(stop.command, "doggo-stack loop pause");
+  assert.equal(stop.command, "node .doggo-stack/bin/doggo-stack.mjs loop pause");
   // A limit that was reached first is the reason given.
   const limit = route({ ...started(), loop: unattended(TIME_UP), unguarded }, { kind: "project" }, "unattended");
   assert.match(limit.reason, /^The loop's run has reached a limit\./);
@@ -594,14 +594,14 @@ test("S-017: while a loop is armed, finished and stop carry the command that dis
   for (const mode of modes) {
     const stop = route({ ...started(), loop: armed(TIME_UP) }, { kind: "project" }, mode);
     assert.equal(stop.action, "stop");
-    assert.equal(stop.command, "doggo-stack loop pause");
+    assert.equal(stop.command, "node .doggo-stack/bin/doggo-stack.mjs loop pause");
     const met = route(
       state([s("S-001", { status: "Done" })], { loop: armed() }),
       { kind: "story", story: "S-001" },
       mode,
     );
     assert.equal(met.action, "finished");
-    assert.equal(met.command, "doggo-stack loop pause");
+    assert.equal(met.command, "node .doggo-stack/bin/doggo-stack.mjs loop pause");
     assert.match(met.do, /^Disarm the loop/);
     // With no loop armed there is nothing to disarm.
     const unarmed = route(state([s("S-001", { status: "Done" })]), { kind: "story", story: "S-001" }, mode);

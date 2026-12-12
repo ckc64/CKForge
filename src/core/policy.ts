@@ -1,3 +1,4 @@
+import { cli, pinned } from "./command.ts";
 // The policy (ARCHITECTURE section 10, TD-15, S-029): what the agent may never do, what needs a person's approval
 // first, and what the project authorises standing. It lives in `.doggo-stack/config.json`. `init` renders it into
 // the agent's own permission rules, and the guard hook reads it on every call, to catch what those rules miss.
@@ -170,23 +171,22 @@ export const POLICY_DEFAULTS: Policy = {
 export const RECORDS: { path: string; instead: string; native: boolean }[] = [
   {
     path: ".doggo-stack/local/HANDOFF.md",
-    instead: 'The handoff note is written with `doggo-stack handoff --step "<...>" --first "<...>"`.',
+    instead: `The handoff note is written with \`${cli('handoff --step "<...>" --first "<...>"')}\`.`,
     native: false,
   },
   {
     path: ".doggo-stack/local/**",
-    instead:
-      "Evidence and local state are written by the CLI: `doggo-stack gate` records a gate run, and the `story` commands record the rest.",
+    instead: `Evidence and local state are written by the CLI: \`${cli("gate")}\` records a gate run, and the \`story\` commands record the rest.`,
     native: false,
   },
   {
     path: ".doggo-stack/manifest.json",
-    instead: "The manifest is the CLI's record of the install: `doggo-stack doctor` checks it.",
+    instead: `The manifest is the CLI's record of the install: \`${cli("doctor")}\` checks it.`,
     native: true,
   },
   {
     path: ".doggo-stack/approvals.json",
-    instead: "Gates are approved by a person, with `doggo-stack gate approve` in their own terminal.",
+    instead: `Gates are approved by a person, with \`${cli("gate approve")}\` in their own terminal.`,
     native: true,
   },
   {
@@ -223,7 +223,7 @@ function ruleTerms(ids: RuleId[]): Permission[] {
 // What `init` renders. The records only a person's command writes are denied first. DOGGO Stack's own runtime is
 // allowed, so the loop's commands do not prompt: the CLI still refuses what is a person's when no one is at a
 // terminal (T9).
-export function permissionsOf(policy: Policy, runtime: string): Permissions {
+export function permissionsOf(policy: Policy): Permissions {
   const records: Permission[] = RECORDS.filter((record) => record.native).map((record) => ({
     kind: "path",
     pattern: record.path,
@@ -231,6 +231,6 @@ export function permissionsOf(policy: Policy, runtime: string): Permissions {
   return {
     deny: [...records, ...ruleTerms(policy.never)],
     ask: ruleTerms(policy.approval),
-    allow: [{ kind: "command", pattern: `node ${runtime} *` }],
+    allow: [{ kind: "command", pattern: pinned("*") }],
   };
 }
